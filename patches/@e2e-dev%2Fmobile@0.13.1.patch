@@ -1,0 +1,16 @@
+diff --git a/dist/surface.js b/dist/surface.js
+index 00fbbfe1738ff1d9d132cb976844773c9b38fbd9..19d11fee24ab5f2ea2660231016aafb25804cf01 100644
+--- a/dist/surface.js
++++ b/dist/surface.js
+@@ -235,9 +235,9 @@ function transitionMs(transition) {
+     }
+     return budget;
+ }
+-/** The stabilization wait a gesture carries: none for a test's own step, agent-device's default for the agent. */
++/** The stabilization wait a gesture carries: agent-device's default, so the next read waits until the content rests. */
+ function gestureStabilization(operation) {
+-    return operation.origin === 'test' ? { postGestureStabilization: false } : {};
++    return {};
+ }
+ /** True when two bounds are the same; a control without bounds has nothing to compare, so it counts as unmoved. */
+ function sameBounds(a, b) {

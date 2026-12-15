@@ -1,0 +1,29 @@
+# What the cart must look like on every iPhone, in every language and text size.
+# Rules come from the design, not from docs/bugs.md. See ../README.md for the format.
+screen: cart
+when: cart-summary
+
+rules:
+  # The summary is pinned between the list and the tab bar.
+  - stacked: [cart-list, cart-summary, $tab-bar]
+  - stacked: [cart-subtotal, cart-discount?, cart-shipping, cart-total, cart-checkout]
+  - align-right: [cart-subtotal, cart-discount?, cart-shipping, cart-total, cart-checkout]
+  - inside: [cart-checkout, cart-summary]
+  - in-row: [promo-input?, promo-apply?]
+    gap: 8
+  - min-size: [cart-checkout]
+    width: 44
+    height: 44
+
+each:
+  cart-line-*:
+    - stacked: [name, price, quantity-value]
+    - align-left: [name, price]
+    - inside: [name, $self]
+    - inside: [remove, $self]
+    - in-row: [quantity-decrease, quantity-value, quantity-increase, remove]
+    - same-size: [quantity-decrease, quantity-increase]
+    - min-size: [quantity-decrease, quantity-increase, remove]
+      width: 44
+      height: 44
+      why: Apple's minimum touch target

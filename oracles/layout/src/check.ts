@@ -1,0 +1,84 @@
+import { readRun, type CaptureRecord } from './capture/format.ts';
+import { genericRules } from './rules/generic.ts';
+import type { Finding, Rule } from './rules/rule.ts';
+import { toScreen } from './screen.ts';
+import { appliesTo, specRules, type Spec } from './spec.ts';
+
+/** A finding, and where it was first seen. The same one on later screens only adds to `seen`. */
+export interface ReportedFinding extends Finding {
+  layer: 'generic' | 'spec';
+  test: string;
+  step: number;
+  before: string;
+  seen: number;
+}
+
+export interface RunReport {
+  bugs: string[];
+  screens: number;
+  findings: ReportedFinding[];
+  /** Spec rules that no screen of this run could check, with the reasons. */
+  unchecked: Record<string, string[]>;
+  /** Screens and tests this run says nothing about. */
+  gaps: string[];
+}
+
+/** Checks every saved screen of a run. The same captures and rules always give the same report. */
+export function checkRun(dir: string, specs: Spec[]): RunReport {
+  const { info, records } = readRun(dir);
+  const specified = specs.map((spec) => ({ spec, rules: specRules(spec) }));
+  const findings = new Map<string, ReportedFinding>();
+  const reasons = new Map<string, Set<string>>(specified.flatMap(({ rules }) => rules.map((rule) => [rule.name, new Set()])));
+  const checked = new Set<string>();
+  const gaps: string[] = [];
+  let screens = 0;
+
+  for (const [id, test] of Object.entries(info.tests)) {
+    if (!records.some((record) => record.attemptId === id)) gaps.push(`${test.title}: nothing was captured`);
+    if (test.status !== 'passed') gaps.push(`${test.title}: the test ${test.status}, so its later screens were not reached`);
+  }
+
+  for (const record of records) {
+    const test = info.tests[record.attemptId]!.title;
+    const problem = unusable(record);
+    if (problem) {
+      gaps.push(`${test}, step ${record.step} (${record.before}): ${problem}`);
+      continue;
+    }
+    if (!('snapshot' in record)) continue;
+    const screen = toScreen(record.snapshot);
+    screens++;
+
+    const run = (rule: Rule, layer: ReportedFinding['layer']) => {
+      const result = rule.check(screen);
+      if (result.notChecked) reasons.get(rule.name)?.add(result.notChecked);
+      else checked.add(rule.name);
+      for (const finding of result.findings) {
+        const key = fingerprint(finding);
+        const known = findings.get(key);
+        if (known) known.seen++;
+        else findings.set(key, { ...finding, layer, test, step: record.step, before: record.before, seen: 1 });
+      }
+    };
+    for (const rule of genericRules) run(rule, 'generic');
+    for (const { spec, rules } of specified) if (appliesTo(spec, screen)) for (const rule of rules) run(rule, 'spec');
+  }
+
+  return {
+    bugs: info.bugs,
+    screens,
+    findings: [...findings.values()],
+    unchecked: Object.fromEntries(
+      [...reasons].filter(([name]) => !checked.has(name)).map(([name, why]) => [name, why.size ? [...why] : ['its screen never appeared']]),
+    ),
+    gaps,
+  };
+}
+
+function unusable(record: CaptureRecord): string | undefined {
+  if ('error' in record) return record.error;
+  return record.settled ? undefined : 'the screen never stopped moving';
+}
+
+/** What makes two findings the same: the rule and the elements, not where they were. */
+export const fingerprint = ({ rule, elements }: Finding) => [rule, ...Object.keys(elements)].join('|');

@@ -1,0 +1,78 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+
+/**
+ * Bump when the meaning of a capture changes. Captures keep agent-device's
+ * answer as it came, so a better screen model can be run on old ones.
+ */
+export const CAPTURE_VERSION = 1;
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The fields of an agent-device node that the screen model reads. Captures hold all of them. */
+export interface RawNode {
+  index: number;
+  parentIndex?: number;
+  kind?: string;
+  type?: string;
+  identifier?: string;
+  label?: string;
+  value?: string;
+  rect?: Rect;
+  enabled?: boolean;
+  focused?: boolean;
+}
+
+export interface RawSnapshot {
+  nodes: RawNode[];
+  viewport?: { width: number; height: number };
+  keyboard?: { kind: string; frame?: Rect };
+}
+
+export interface Capture {
+  version: number;
+  attemptId: string;
+  /** Order within the attempt, from 0. */
+  step: number;
+  /** What was about to happen, such as `tap` or `end`. */
+  before: string;
+  /** False when the screen was still moving when the capture gave up waiting. */
+  settled: boolean;
+  snapshot: RawSnapshot;
+}
+
+/** A capture that could not be taken. Kept, so a gap never looks like a pass. */
+export interface CaptureFailure {
+  version: number;
+  attemptId: string;
+  step: number;
+  before: string;
+  error: string;
+}
+
+export type CaptureRecord = Capture | CaptureFailure;
+
+export interface RunInfo {
+  bugs: string[];
+  /** Attempt id to the test that ran in it. */
+  tests: Record<string, { title: string; file: string; status: string; durationMs: number }>;
+}
+
+/** Reads every capture of a run directory, one `<attempt id>.jsonl` per test attempt. */
+export function readRun(dir: string): { info: RunInfo; records: CaptureRecord[] } {
+  const info = JSON.parse(readFileSync(join(dir, 'run.json'), 'utf8')) as RunInfo;
+  const records = readdirSync(dir)
+    .filter((file) => file.endsWith('.jsonl') && info.tests[basename(file, '.jsonl')])
+    .sort()
+    .flatMap((file) => readFileSync(join(dir, file), 'utf8').split('\n').filter(Boolean))
+    .map((line) => JSON.parse(line) as CaptureRecord);
+  for (const { version } of records) {
+    if (version !== CAPTURE_VERSION) throw new Error(`${dir}: capture version ${version}, expected ${CAPTURE_VERSION}`);
+  }
+  return { info, records };
+}

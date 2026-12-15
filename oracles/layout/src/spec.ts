@@ -1,0 +1,159 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { parse } from 'yaml';
+
+import type { Rect } from './capture/format.ts';
+import { relations, type Named } from './rules/relations.ts';
+import type { Rule } from './rules/rule.ts';
+import { isEmpty, overlap, type Screen } from './screen.ts';
+
+/** One line of a spec: a relation, the elements it is about, and its settings. */
+interface SpecRule {
+  relation: string;
+  elements: string[];
+  settings: Record<string, number>;
+  why?: string;
+}
+
+/** `*.layout.yaml`, checked. `each` holds the rules for repeated elements, by the pattern of their ids. */
+export interface Spec {
+  screen: string;
+  when: string;
+  rules: SpecRule[];
+  each: Record<string, SpecRule[]>;
+}
+
+export function loadSpecs(dir: string): Spec[] {
+  return readdirSync(dir)
+    .filter((file) => file.endsWith('.layout.yaml'))
+    .sort()
+    .map((file) => parseSpec(readFileSync(join(dir, file), 'utf8'), basename(file)));
+}
+
+/** Parses a spec and refuses anything it does not know, so a typo is an error and not a rule that never runs. */
+export function parseSpec(text: string, file: string): Spec {
+  const fail = (message: string): never => {
+    throw new Error(`${file}: ${message}`);
+  };
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
+  function rule(value: unknown): SpecRule {
+    if (!isRecord(value)) return fail(`a rule must look like "- stacked: [a, b]", got ${JSON.stringify(value)}`);
+    const { why, ...rest } = value;
+    const names = Object.keys(rest).filter((key) => Object.hasOwn(relations, key));
+    const name = names[0];
+    if (!name || names.length > 1) {
+      return fail(`a rule needs exactly one of ${Object.keys(relations).join(', ')}, got ${JSON.stringify(value)}`);
+    }
+    const { [name]: elements, ...settings } = rest;
+    const relation = relations[name]!;
+    if (!Array.isArray(elements) || !elements.every((element) => typeof element === 'string')) {
+      return fail(`${name} needs a list of elements`);
+    }
+    const least = relation.elements === 'one or more' ? 1 : 2;
+    if (elements.length < least || (relation.elements === 'two' && elements.length > 2)) {
+      return fail(`${name} takes ${relation.elements} elements, got ${elements.length}`);
+    }
+    const allowed = [...(relation.settings ?? []), ...(relation.optional ?? [])];
+    for (const [key, setting] of Object.entries(settings)) {
+      if (!allowed.includes(key)) fail(`${name} does not know "${key}"`);
+      if (typeof setting !== 'number') fail(`${key} of ${name} must be a number of points`);
+    }
+    for (const key of relation.settings ?? []) if (!(key in settings)) fail(`${name} needs "${key}"`);
+    if (why !== undefined && typeof why !== 'string') fail(`why must be text`);
+    return { relation: name, elements, settings: settings as Record<string, number>, ...(why ? { why: why as string } : {}) };
+  }
+
+  const list = (value: unknown, where: string) => (Array.isArray(value) ? value.map(rule) : fail(`${where} must be a list`));
+
+  const spec: unknown = parse(text);
+  if (!isRecord(spec)) return fail('must be a map with screen, when and rules');
+  const { screen, when, rules = [], each = {}, ...unknown } = spec;
+  if (Object.keys(unknown).length) fail(`does not know "${Object.keys(unknown).join('", "')}"`);
+  if (typeof screen !== 'string' || typeof when !== 'string') return fail('needs "screen" and "when"');
+  if (!isRecord(each)) return fail('"each" must map id patterns to rules');
+  return {
+    screen,
+    when,
+    rules: list(rules, 'rules'),
+    each: Object.fromEntries(Object.entries(each).map(([pattern, value]) => [pattern, list(value, pattern)])),
+  };
+}
+
+/** Whether a screen is the one the spec is about: its `when` element is there, and on-screen. */
+export function appliesTo(spec: Spec, screen: Screen): boolean {
+  return screen.elements.some(({ id, box }) => id === spec.when && !isEmpty(box) && overlap(box, screen.box) > 0);
+}
+
+/** The rules of a spec, ready to check like the generic ones. */
+export function specRules(spec: Spec): Rule[] {
+  return [
+    ...spec.rules.map((rule) => toRule(spec.screen, rule, () => [''])),
+    ...Object.entries(spec.each).flatMap(([pattern, rules]) =>
+      rules.map((rule) => toRule(`${spec.screen}: ${pattern}`, rule, (screen) => instances(screen, pattern))),
+    ),
+  ];
+}
+
+/**
+ * The repeated elements a pattern such as `cart-line-*` stands for. The ids of
+ * their parts match it too (`cart-line-p13-name`), so only ids that do not
+ * extend another match count.
+ */
+function instances(screen: Screen, pattern: string): string[] {
+  const regex = new RegExp(`^${pattern.split('*').map((part) => part.replace(/[^\w-]/g, '\\$&')).join('.+')}$`);
+  const ids = [...new Set(screen.elements.flatMap(({ id }) => (id && regex.test(id) ? [id] : [])))];
+  return ids.filter((id) => !ids.some((other) => other !== id && id.startsWith(`${other}-`)));
+}
+
+function toRule(scope: string, rule: SpecRule, owners: (screen: Screen) => string[]): Rule {
+  const name = `${scope}: ${rule.relation} [${rule.elements.join(', ')}]`;
+  return {
+    name,
+    check(screen) {
+      const missing = new Set<string>();
+      let checked = 0;
+      const findings = owners(screen).flatMap((owner) => {
+        const found: Named[] = [];
+        for (const element of rule.elements) {
+          const optional = element.endsWith('?');
+          const target = resolve(screen, optional ? element.slice(0, -1) : element, owner);
+          if (typeof target === 'string') {
+            if (!optional) missing.add(target);
+          } else found.push(target);
+        }
+        const least = relations[rule.relation]!.elements === 'one or more' ? 1 : 2;
+        if (missing.size || found.length < least) return [];
+        checked++;
+        return relations[rule.relation]!.check(found, rule.settings).map((message) => ({
+          rule: name,
+          elements: Object.fromEntries(found.map((element) => [element.name, element.box])),
+          message: rule.why ? `${message} (${rule.why})` : message,
+        }));
+      });
+      if (missing.size) return { findings, notChecked: [...missing].join(', ') };
+      return checked ? { findings } : { findings, notChecked: 'none of its elements were on the screen' };
+    },
+  };
+}
+
+/** Finds an element by what the spec calls it, or says why it can't. `owner` is the repeated element, if any. */
+function resolve(screen: Screen, name: string, owner: string): Named | string {
+  const regions: Record<string, Rect | undefined> = {
+    $screen: screen.box,
+    $header: screen.header,
+    '$tab-bar': screen.tabBar,
+    $keyboard: screen.keyboard,
+  };
+  if (name.startsWith('$') && name !== '$self') {
+    if (!(name in regions)) throw new Error(`there is no area called ${name}; use ${Object.keys(regions).join(', ')} or $self`);
+    const box = regions[name];
+    return box ? { name, box } : `no ${name}`;
+  }
+  const id = name === '$self' ? owner : owner ? `${owner}-${name}` : name;
+  const matches = screen.elements.filter((element) => element.id === id);
+  if (matches.length > 1) return `${matches.length} elements are called ${id}`;
+  const match = matches[0];
+  return match && !isEmpty(match.box) ? { name: id, box: match.box } : `no ${id}`;
+}

@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@e2e-dev/mobile": "^0.13.1",
+    "@oracles/layout": "workspace:*",
     "@types/node": "^26.6.12",
     "agent-device": "0.21.45",
     "e2e": "^0.26.1",

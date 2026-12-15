@@ -1,5 +1,6 @@
 import type { E2EConfig } from 'e2e';
 import { mobile } from '@e2e-dev/mobile';
+import { layoutRunReporter, withLayoutCapture } from '@oracles/layout/capture';
 
 import pool from './devices.json' with { type: 'json' };
 import { launchArguments } from './launch-arguments.ts';
@@ -22,15 +23,23 @@ const slow = Boolean(process.env.CI);
 const app = { bundleId: 'dev.testingoracles.shop', launchArguments };
 const devices = process.env.E2E_DEVICE?.split(',') ?? pool.ios.map((device) => device.udid);
 
+const engine = mobile({
+  platform: 'ios',
+  device: devices,
+  session: process.env.E2E_SESSION,
+});
+
+/**
+ * E2E_LAYOUT_DIR=<dir> saves the layout of every screen the tests act on, for
+ * the layout oracle to check after the run. See oracles/layout/README.md.
+ */
+const layoutDir = process.env.E2E_LAYOUT_DIR;
+
 export default {
   targets: [
     {
       name: 'ios',
-      engine: mobile({
-        platform: 'ios',
-        device: devices,
-        session: process.env.E2E_SESSION,
-      }),
+      engine: layoutDir ? withLayoutCapture(engine, layoutDir) : engine,
       app,
     },
     {
@@ -46,4 +55,7 @@ export default {
   timeout: slow ? 300_000 : 120_000,
   launchTimeout: slow ? 180_000 : 60_000,
   assertionTimeout: slow ? 30_000 : 5_000,
+  ...(layoutDir
+    ? { reporters: ['list', layoutRunReporter(layoutDir, process.env.E2E_BUGS?.split(',') ?? [])] }
+    : {}),
 } satisfies E2EConfig;

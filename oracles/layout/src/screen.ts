@@ -1,0 +1,114 @@
+import type { RawNode, RawSnapshot, Rect } from './capture/format.ts';
+
+/** One element of the app, with its whole box, also where that is off-screen or scrolled away. */
+export interface Element {
+  id?: string;
+  kind: string;
+  label: string;
+  box: Rect;
+  focused: boolean;
+  parent?: Element;
+  /** The scroll view it scrolls in. Elements of different layers may overlap: content scrolls under bars. */
+  scroller?: Element;
+}
+
+export interface Screen {
+  box: Rect;
+  elements: Element[];
+  header?: Rect;
+  tabBar?: Rect;
+  keyboard?: Rect;
+}
+
+const CONTROLS = new Set(['button', 'link', 'switch', 'slider', 'text-field', 'securetextfield', 'search-field', 'text-view']);
+
+export const isControl = (element: Element) => CONTROLS.has(element.kind);
+export const isText = (element: Element) => element.kind === 'text';
+
+/**
+ * Reads agent-device's nodes into elements. This is the only place that knows
+ * how iOS and agent-device report a screen.
+ */
+export function toScreen({ nodes, keyboard }: RawSnapshot): Screen {
+  const root = nodes[0];
+  if (!root?.rect) throw new Error('the capture has no application node with a box');
+  const box = root.rect;
+  const byIndex = new Map<number, Element>();
+  const elements: Element[] = [];
+  const skipped = new Set<number>();
+
+  for (const node of nodes) {
+    const parent = node.parentIndex === undefined ? undefined : byIndex.get(node.parentIndex);
+    // The keyboard and system sheets are applications of their own inside the app's tree.
+    const foreign = node !== root && kindOf(node) === 'application';
+    // React Native reports each text twice, as the view and as the text in it.
+    const repeated = kindOf(node) === 'text' && parent?.kind === 'text';
+    if (foreign || repeated || (node.parentIndex !== undefined && skipped.has(node.parentIndex))) {
+      skipped.add(node.index);
+      continue;
+    }
+    const element: Element = {
+      ...(node.identifier ? { id: node.identifier } : {}),
+      kind: kindOf(node),
+      label: node.label ?? '',
+      box: node.rect ?? { x: 0, y: 0, width: 0, height: 0 },
+      focused: node.focused === true,
+      ...(parent ? { parent } : {}),
+    };
+    const scroller = parent?.kind === 'scroll-area' ? parent : parent?.scroller;
+    if (scroller) element.scroller = scroller;
+    byIndex.set(node.index, element);
+    elements.push(element);
+  }
+
+  const header = elements.find((element) => element.kind === 'navigation-bar')?.box;
+  const tabBar = findTabBar(elements, box);
+  return {
+    box,
+    elements,
+    ...(header ? { header } : {}),
+    ...(tabBar ? { tabBar } : {}),
+    ...(keyboard?.frame ? { keyboard: withSuggestions(keyboard.frame, nodes) } : {}),
+  };
+}
+
+const kindOf = (node: RawNode) => node.kind ?? 'other';
+
+/** iOS does not name its tab bar, so this looks for a full-width group of buttons at the bottom edge. */
+function findTabBar(elements: Element[], screen: Rect): Rect | undefined {
+  return elements.find(
+    (element) =>
+      element.kind === 'other' &&
+      element.box.y > screen.height * 0.75 &&
+      bottom(element.box) >= screen.height - 1 &&
+      element.box.width >= screen.width - 1 &&
+      elements.filter((child) => child.parent === element && child.kind === 'button').length > 1,
+  )?.box;
+}
+
+/** The keyboard's frame leaves out the suggestion strip above the keys, which covers content too. */
+function withSuggestions(frame: Rect, nodes: RawNode[]): Rect {
+  const strip = nodes.find((node) => node.identifier === 'SystemInputAssistantView')?.rect;
+  if (!strip || strip.height === 0 || strip.y >= frame.y) return frame;
+  return { ...frame, y: strip.y, height: bottom(frame) - strip.y };
+}
+
+export const right = (box: Rect) => box.x + box.width;
+export const bottom = (box: Rect) => box.y + box.height;
+export const isEmpty = (box: Rect) => box.width <= 0 || box.height <= 0;
+
+/** How far two boxes reach into each other, on the axis where they do so least. Negative when apart. */
+export function overlap(a: Rect, b: Rect): number {
+  return Math.min(
+    Math.min(right(a), right(b)) - Math.max(a.x, b.x),
+    Math.min(bottom(a), bottom(b)) - Math.max(a.y, b.y),
+  );
+}
+
+export function isAncestor(ancestor: Element, element: Element): boolean {
+  for (let e = element.parent; e; e = e.parent) if (e === ancestor) return true;
+  return false;
+}
+
+/** A name for reports: the test id, or what the element is and says. */
+export const nameOf = (element: Element) => element.id ?? `${element.kind} "${element.label.slice(0, 40)}"`;

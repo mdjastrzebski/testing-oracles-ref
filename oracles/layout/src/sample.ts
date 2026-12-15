@@ -1,0 +1,31 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+
+import { readRun, type RawSnapshot } from './capture/format.ts';
+
+/** One screen kept in the repo to test the rules with. It is not a baseline: no app run is compared with it. */
+export interface Sample {
+  test: string;
+  bugs: string[];
+  snapshot: RawSnapshot;
+}
+
+const path = (name: string) => new URL(`../samples/${name}.json`, import.meta.url).pathname;
+
+export const loadSample = (name: string) => JSON.parse(readFileSync(path(name), 'utf8')) as Sample;
+
+/** Copies a screen from a run, without the parts that change on every run. Nodes keep their layout fields. */
+export function saveSample(dir: string, title: string, step: number, name: string): string {
+  const { info, records } = readRun(dir);
+  const record = records.find((r) => r.step === step && info.tests[r.attemptId]!.title.includes(title));
+  if (!record || !('snapshot' in record)) throw new Error(`${dir} has no screen at step ${step} of "${title}"`);
+  const { nodes, viewport, keyboard } = record.snapshot;
+  const fields = nodes.map((node) => {
+    const { ref: _ref, pid: _pid, ...rest } = node as typeof node & { ref?: string; pid?: number };
+    return JSON.stringify(rest);
+  });
+  const head = JSON.stringify({ test: info.tests[record.attemptId]!.title, bugs: info.bugs }).slice(1, -1);
+  const around = JSON.stringify({ viewport, keyboard }).slice(1, -1);
+  // One node per line, so a diff shows which elements changed.
+  writeFileSync(path(name), `{${head},\n"snapshot":{${around ? `${around},` : ''}"nodes":[\n${fields.join(',\n')}\n]}}\n`);
+  return path(name);
+}

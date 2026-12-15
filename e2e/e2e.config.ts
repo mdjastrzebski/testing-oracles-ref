@@ -4,6 +4,10 @@ import { mobile } from '@e2e-dev/mobile';
 import pool from './devices.json' with { type: 'json' };
 import { launchArguments } from './launch-arguments.ts';
 
+// GitHub's macOS runners take several times longer than a Mac to launch the
+// app and read its first screen.
+const slow = Boolean(process.env.CI);
+
 /**
  * Runs against the Release build of apps/shop installed on the simulators
  * (`bun run ios:release`, then `bun run ios:install` from the repo root).
@@ -34,4 +38,7 @@ export default {
   ],
   workers: devices.length,
   retries: 0,
+  // The local values are e2e's defaults.
+  timeout: slow ? 300_000 : 120_000,
+  launchTimeout: slow ? 180_000 : 60_000,
 } satisfies E2EConfig;

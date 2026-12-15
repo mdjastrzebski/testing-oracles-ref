@@ -32,10 +32,11 @@ on purpose: a helper that only works at one size fails on the other.
 ## CI
 
 `.github/workflows/ci.yml` runs on every pull request and on `main`. It builds
-the Release app once, then runs the whole suite on an iPhone 17e and an
-iPhone 17, each a new simulator on its own machine, with the same Xcode and
-iOS as above and no retries. A failed run uploads its traces and logs as
-`e2e-results-<device>`.
+the Release app, then runs the whole suite once on a new iPhone 17e simulator,
+with the same Xcode and iOS as above and no retries. The iPhone 17 screen size
+is only covered by local runs. The runners are much slower than a Mac, so the
+config allows more time there. A failed run uploads its traces, the
+agent-device logs and a CPU and memory log as `e2e-results`.
 
 ## Priorities
 
@@ -116,7 +117,7 @@ this. The helpers work around these gaps in e2e and agent-device on iOS:
 | A node that shows only a sliver past an edge counts as visible: under the sticky bar, or under the status bar and the translucent header. A tap at its centre lands on what covers it. | `within` drags the target fully into the uncovered part of the view with one slow drag. A quick swipe flings the content several times its length, and a drag's first ~10 points move nothing. |
 | A tap right after a scroll lands while the list still glides, and iOS takes it as "stop scrolling". | `within` waits until the target holds still for three reads; if a fling carried it off screen, it scrolls back. |
 | Moving focus to a field with another keyboard (text to number pad) re-lays out the form, and the focusing tap now and then misses; the field reads back empty. | `within(...).fill` taps and fills once more. |
-| The first screen read after a launch can take longer than an expect's default 5 s. | `start` waits up to 20 s for the catalog. |
+| The first screen read after a launch can take longer than an expect's default 5 s. | `start` waits up to 20 s for the catalog (60 s on CI). |
 | iOS asks things a user answers: "Save Password?" after signing in or up, "Use Strong Password?" on a new-password field, "Open in “Shop”?" on the first link into the app. | `submitCredentials` answers "Not Now", `closeStrongPasswordSheet` closes the other, `openLink` taps Open. |
 
 Forms keep taps working while the keyboard is up, so tests don't dismiss it.

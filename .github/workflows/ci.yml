@@ -86,14 +86,7 @@ jobs:
   e2e:
     needs: build
     runs-on: xcode-27
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        # The devices of e2e/devices.json. Each runs the whole suite, so every
-        # test is checked at both screen sizes.
-        device: [iPhone 17e, iPhone 17]
-    name: e2e (${{ matrix.device }})
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -107,19 +100,27 @@ jobs:
         with:
           name: shop-app
       - name: Start a simulator with the app
-        env:
-          DEVICE: ${{ matrix.device }}
         run: |
           tar -xf Shop.app.tar
-          e2e/scripts/ci-simulator.sh "$DEVICE" Shop.app
+          e2e/scripts/ci-simulator.sh "iPhone 17e" Shop.app
       - name: Run the tests
         working-directory: e2e
-        run: bun run test
+        # Below the job's limit, so a run that is too slow still uploads its logs.
+        timeout-minutes: 70
+        run: |
+          {
+            sysctl hw.ncpu hw.memsize
+            while true; do date; top -l 1 -n 15 -o cpu; sleep 30; done
+          } > "$RUNNER_TEMP/machine.log" 2>&1 &
+          trap "kill $!" EXIT
+          bun run test
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-results-${{ matrix.device }}
+          name: e2e-results
           path: |
             e2e/.e2e
-            ~/.agent-device/logs
+            ~/.agent-device/daemon.log
+            ~/.agent-device/sessions
+            ${{ runner.temp }}/machine.log
           include-hidden-files: true

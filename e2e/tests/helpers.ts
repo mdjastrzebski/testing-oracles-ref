@@ -56,8 +56,9 @@ export async function start(
   }
   // Wait for the first screen: a deep link sent while the app is still
   // starting arrives before its router listens, and is dropped.
-  // The first read after a launch can take longer than an expect's default.
-  await expect(screen.getByTestId('catalog-list')).toBeVisible({ timeout: 20_000 });
+  // The first read after a launch can take longer than an expect's default,
+  // and on CI's slow simulators often longer than 20 s.
+  await expect(screen.getByTestId('catalog-list')).toBeVisible({ timeout: process.env.CI ? 60_000 : 20_000 });
 }
 
 /**

@@ -81,8 +81,10 @@ export default function CheckoutScreen() {
       orders.map((o) => o.number),
       values.card,
     );
-    setPlacing(false);
+    // On success the button keeps its spinner until the confirmation replaces
+    // this screen: the cart is emptied first, so its label would show $0.00.
     if (!result.ok) {
+      setPlacing(false);
       setPaymentError(result.error);
       return;
     }

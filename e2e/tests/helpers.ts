@@ -109,15 +109,21 @@ async function boxOf(target: Locator) {
  * the box has to hold for three reads in a row.
  */
 async function untilStill(target: Locator) {
-  let last = JSON.stringify(await boxOf(target));
+  // Compare the numbers, not the object as JSON: agent-device returns the
+  // box's keys in a random order.
+  const position = async () => {
+    const box = await boxOf(target);
+    return box && [box.x, box.y, box.width, box.height].join();
+  };
+  let last = await position();
   let same = 0;
   for (let i = 0; i < 12 && same < 2; i++) {
     await new Promise((resolve) => setTimeout(resolve, 250));
-    const now = JSON.stringify(await boxOf(target));
+    const now = await position();
     same = now === last ? same + 1 : 0;
     last = now;
   }
-  return last !== 'null';
+  return last !== null;
 }
 
 /**

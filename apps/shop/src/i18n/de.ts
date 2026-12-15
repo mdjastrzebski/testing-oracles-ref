@@ -77,6 +77,7 @@ export const de: Messages = {
   'orders.empty.title': 'Noch keine Bestellungen',
   'orders.empty.body': 'Ihre Bestellungen werden hier angezeigt.',
   'orders.number': 'Bestellung Nr. {number}',
+  'orders.itemsOne': '1 Artikel',
   'orders.items': '{count} Artikel',
   'orders.status.processing': 'In Bearbeitung',
   'orders.status.shipped': 'Versandt',

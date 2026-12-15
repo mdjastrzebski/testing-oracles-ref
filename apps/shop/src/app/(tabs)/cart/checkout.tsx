@@ -99,7 +99,8 @@ export default function CheckoutScreen() {
       style={[styles.screen, { backgroundColor: colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
-      <ScrollView testID="checkout-scroll" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView testID="checkout-scroll"
+      contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <SectionTitle>{t('checkout.contact')}</SectionTitle>
         <Card style={styles.card}>
           <TextField

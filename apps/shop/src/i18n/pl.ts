@@ -77,6 +77,7 @@ export const pl: Messages = {
   'orders.empty.title': 'Brak zamówień',
   'orders.empty.body': 'Tutaj pojawią się złożone zamówienia.',
   'orders.number': 'Zamówienie nr {number}',
+  'orders.itemsOne': 'Liczba produktów: 1',
   'orders.items': 'Liczba produktów: {count}',
   'orders.status.processing': 'W realizacji',
   'orders.status.shipped': 'Wysłane',

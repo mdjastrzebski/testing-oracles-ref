@@ -70,7 +70,10 @@ export default function AddressFormScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
       <Stack.Screen options={{ title: isNew ? t('address.newTitle') : t('address.editTitle') }} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled">
         <Card style={styles.card}>
           <TextField testID="address-label" label={t('address.label')} value={values.label} onChangeText={set('label')} error={error('label')} />
           <TextField testID="address-name" label={t('checkout.name')} value={values.name} onChangeText={set('name')} error={error('name')} />

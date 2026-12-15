@@ -17,6 +17,7 @@ export default function SettingsScreen() {
   return (
     <ScrollView
       testID="settings"
+      contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}>
       <SectionTitle>{t('settings.language')}</SectionTitle>

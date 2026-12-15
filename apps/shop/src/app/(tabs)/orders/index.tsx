@@ -16,6 +16,7 @@ export default function OrdersScreen() {
   return (
     <FlatList
       testID="orders-list"
+      contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={[styles.content, orders.length === 0 && styles.grow]}
       data={orders}
@@ -55,7 +56,7 @@ function OrderRow({ order }: { order: Order }) {
       <AppText muted>{formatDate(order.placedAt)}</AppText>
       <View style={styles.rowTop}>
         <AppText muted style={styles.flex}>
-          {t('orders.items', { count })}
+          {count === 1 ? t('orders.itemsOne') : t('orders.items', { count })}
         </AppText>
         <AppText testID={`order-${order.number}-total`} variant="bodyStrong">
           {money(order.totalUsd)}

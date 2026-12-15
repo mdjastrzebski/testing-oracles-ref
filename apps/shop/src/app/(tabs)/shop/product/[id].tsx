@@ -54,7 +54,8 @@ export default function ProductScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ title: product.name }} />
-      <ScrollView testID="product-scroll" contentContainerStyle={styles.content}>
+      <ScrollView testID="product-scroll"
+      contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
         <Image
           testID="product-image"
           source={product.image}

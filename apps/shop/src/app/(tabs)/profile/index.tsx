@@ -20,6 +20,7 @@ export default function ProfileScreen() {
   return (
     <ScrollView
       testID="profile"
+      contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}>
       <View style={styles.header}>

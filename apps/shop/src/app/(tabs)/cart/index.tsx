@@ -36,6 +36,7 @@ export default function CartScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <FlatList
         testID="cart-list"
+      contentInsetAdjustmentBehavior="automatic"
         data={cart}
         keyExtractor={(l) => l.key}
         contentContainerStyle={styles.list}

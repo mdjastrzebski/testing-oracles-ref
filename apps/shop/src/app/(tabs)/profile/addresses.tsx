@@ -15,6 +15,7 @@ export default function AddressesScreen() {
   return (
     <FlatList
       testID="addresses-list"
+      contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
       data={addresses}

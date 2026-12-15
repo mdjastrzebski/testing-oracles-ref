@@ -1,37 +1,31 @@
-import { DarkTheme, DefaultTheme, ThemeProvider, type Theme } from 'expo-router';
-import { Tabs } from 'expo-router/js-tabs';
-import { StatusBar } from 'expo-status-bar';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
-import type { ColorValue } from 'react-native';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
+import { useEffect } from 'react';
+import { Appearance } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { useColors, useScheme, useT } from '@/state/prefs';
-import { cartCount } from '@/state/pricing';
+import { useColors, useScheme } from '@/state/prefs';
 import { AppStateProvider, useAppState } from '@/state/store';
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppStateProvider>
-        <ThemedTabs />
+        <Themed />
       </AppStateProvider>
     </SafeAreaProvider>
   );
 }
 
-function tabIcon(name: SFSymbol) {
-  return function TabIcon({ color, size }: { color: ColorValue; size: number }) {
-    return <SymbolView name={name} tintColor={color} size={size} />;
-  };
-}
+function Themed() {
+  const { prefs } = useAppState();
+  // Tell iOS about the in-app appearance too, so native UI (status bar,
+  // headers, keyboard, switches) matches the React views.
+  useEffect(() => {
+    Appearance.setColorScheme(prefs.appearance === 'system' ? 'auto' : prefs.appearance);
+  }, [prefs.appearance]);
 
-function ThemedTabs() {
   const scheme = useScheme();
   const colors = useColors();
-  const t = useT();
-  const { cart } = useAppState();
-  const count = cartCount(cart);
-
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const theme: Theme = {
     ...base,
@@ -45,53 +39,11 @@ function ThemedTabs() {
     },
   };
 
+  // The root stack only holds the tabs and the "/" redirect, so the redirect
+  // never shows up as a tab (or as a fifth tab to VoiceOver).
   return (
     <ThemeProvider value={theme}>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Tabs
-        screenOptions={{
-          headerShown: false,
-          tabBarActiveTintColor: colors.primary,
-          tabBarInactiveTintColor: colors.textMuted,
-        }}>
-        <Tabs.Screen
-          name="shop"
-          options={{
-            title: t('tab.shop'),
-            tabBarButtonTestID: 'tab-shop',
-            tabBarIcon: tabIcon('bag'),
-          }}
-        />
-        <Tabs.Screen
-          name="cart"
-          options={{
-            title: t('tab.cart'),
-            tabBarButtonTestID: 'tab-cart',
-            tabBarIcon: tabIcon('cart'),
-            tabBarBadge: count > 0 ? count : undefined,
-            tabBarBadgeStyle: { backgroundColor: colors.badge },
-            // Leaving the tab after an order drops the confirmation screen.
-            popToTopOnBlur: true,
-          }}
-        />
-        <Tabs.Screen
-          name="orders"
-          options={{
-            title: t('tab.orders'),
-            tabBarButtonTestID: 'tab-orders',
-            tabBarIcon: tabIcon('shippingbox'),
-          }}
-        />
-        <Tabs.Screen
-          name="profile"
-          options={{
-            title: t('tab.profile'),
-            tabBarButtonTestID: 'tab-profile',
-            tabBarIcon: tabIcon('person.crop.circle'),
-          }}
-        />
-        <Tabs.Screen name="index" options={{ href: null }} />
-      </Tabs>
+      <Stack screenOptions={{ headerShown: false }} />
     </ThemeProvider>
   );
 }

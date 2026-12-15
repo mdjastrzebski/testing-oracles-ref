@@ -25,6 +25,7 @@ export default function OrderDetailsScreen() {
   return (
     <ScrollView
       testID="order-details"
+      contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}>
       <Stack.Screen options={{ title: t('order.title', { number: order.number }) }} />

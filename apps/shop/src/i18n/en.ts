@@ -75,6 +75,7 @@ export const en = {
   'orders.empty.title': 'No orders yet',
   'orders.empty.body': 'Orders you place will appear here.',
   'orders.number': 'Order #{number}',
+  'orders.itemsOne': '1 item',
   'orders.items': '{count} items',
   'orders.status.processing': 'Processing',
   'orders.status.shipped': 'Shipped',

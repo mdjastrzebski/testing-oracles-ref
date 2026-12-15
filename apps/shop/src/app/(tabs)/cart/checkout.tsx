@@ -123,8 +123,7 @@ export default function CheckoutScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
         testID="checkout-scroll"
         contentInsetAdjustmentBehavior="automatic"

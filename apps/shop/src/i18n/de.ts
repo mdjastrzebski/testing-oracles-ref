@@ -5,6 +5,8 @@ export const de: Messages = {
   'tab.cart': 'Warenkorb',
   'tab.orders': 'Bestellungen',
   'tab.profile': 'Profil',
+  'tab.cartCountOne': 'Warenkorb, 1 Artikel',
+  'tab.cartCount': 'Warenkorb, {count} Artikel',
 
   'common.loading': 'Wird geladen…',
   'common.save': 'Speichern',

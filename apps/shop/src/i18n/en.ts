@@ -3,6 +3,8 @@ export const en = {
   'tab.cart': 'Cart',
   'tab.orders': 'Orders',
   'tab.profile': 'Profile',
+  'tab.cartCountOne': 'Cart, 1 item',
+  'tab.cartCount': 'Cart, {count} items',
 
   'common.loading': 'Loading…',
   'common.save': 'Save',

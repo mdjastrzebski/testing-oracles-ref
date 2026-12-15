@@ -36,6 +36,9 @@ export default function TabsLayout() {
           tabBarButtonTestID: 'tab-cart',
           tabBarIcon: tabIcon('cart'),
           tabBarBadge: count > 0 ? count : undefined,
+          // The badge is drawn only, so screen readers hear the count from the label.
+          tabBarAccessibilityLabel:
+            count === 0 ? undefined : count === 1 ? t('tab.cartCountOne') : t('tab.cartCount', { count }),
           tabBarBadgeStyle: { backgroundColor: colors.badge },
           // Leaving the tab after an order drops the confirmation screen.
           popToTopOnBlur: true,

@@ -260,6 +260,8 @@ const styles = StyleSheet.create({
     bottom: 0,
     minHeight: BAR_HEIGHT,
     flexDirection: 'row',
+    // With large text or long translations the button moves below the message.
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: space.md,
     paddingHorizontal: space.lg,
@@ -267,5 +269,5 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   added: { flexShrink: 1 },
-  addButton: { flex: 1 },
+  addButton: { flexGrow: 1, flexShrink: 1 },
 });

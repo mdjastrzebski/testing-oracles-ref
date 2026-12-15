@@ -62,15 +62,17 @@ marker. `e2e run --tag p0` selects a tier.
 | P2 | `orders.e2e.ts` | No orders | Empty order history |
 | P2 | `localization.e2e.ts` | German | Tabs, buttons and confirmation in German |
 | P2 | `localization.e2e.ts` | Dark + PLN | Settings selected, cart prices in PLN |
+| P2 | `large-text.e2e.ts` | Large text | At an accessibility text size: add to cart, line price, checkout with the default address |
 | P2 | `deep-links.e2e.ts` | Product link | `oracleshop://shop/product/p07` opens the product |
 | P2 | `deep-links.e2e.ts` | Unknown product | Link to `p99` shows "not found" |
 | P2 | `deep-links.e2e.ts` | Order link | Opens order #1042 when signed in |
 | P2 | `deep-links.e2e.ts` | Order link, guest | Asks to sign in |
 | P2 | `promo.e2e.ts` | Promo codes | Invalid, expired, minimum spend, then `SAVE10` → discount in cart and order |
+| P2 | `promo.e2e.ts` | Promo in a full cart | Three products, `SAVE10` submitted with the keyboard → discount and total |
 | P2 | `wishlist.e2e.ts` | Wishlist | Heart a product, see it in the wishlist, remove it |
 | P2 | `reviews.e2e.ts` | Review, guest | "Sign in to write a review" |
 | P2 | `reviews.e2e.ts` | Write a review | Rating and length errors, then the review and new average appear |
-| P2 | `stock.e2e.ts` | Sold out | "Out of stock" in the grid and product, "Notify me" instead of add to cart |
+| P2 | `stock.e2e.ts` | Sold out | "Out of stock" in the grid and product, "Notify me" instead of add to cart, "No reviews yet" at the end of the page |
 | P2 | `stock.e2e.ts` | Stock limits | Sold-out size disabled, "Only 2 left", quantity capped at 2 |
 
 ## Test data
@@ -81,6 +83,10 @@ provider declines (`4000 0000 0000 0002`), a successful one uses
 `4242 4242 4242 4242`. Seeded accounts (`alex.morgan@example.com`,
 `sam.taylor@example.com`, password `shop1234`) are signed in through the
 `-user` launch argument when a test is not about signing in.
+
+Arguments for every launch live in `launch-arguments.ts`. A `device.openApp`
+call with its own arguments replaces the config's, so `start` adds these
+back; do the same in any other relaunch.
 
 ## Writing tests
 

@@ -16,6 +16,9 @@ test('[P2] a sold-out product offers a back-in-stock alert instead of add to car
 
   await screen.getByTestId('notify-me').tap();
   await expect(screen.getByTestId('notify-me')).toHaveText("We'll let you know when it's back");
+
+  await screen.getByTestId('product-scroll').scrollTo('bottom');
+  await expect(screen.getByTestId('reviews-summary')).toHaveText('No reviews yet');
 });
 
 test('[P2] sold-out sizes are disabled and quantity is capped by stock', P2, async ({ app, device, screen }) => {

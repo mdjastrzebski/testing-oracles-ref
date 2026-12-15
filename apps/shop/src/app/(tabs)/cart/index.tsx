@@ -40,6 +40,8 @@ export default function CartScreen() {
       <FlatList
         testID="cart-list"
         contentInsetAdjustmentBehavior="automatic"
+        // Keeps the promo code field above the keyboard when the cart is full.
+        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         data={cart}
         keyExtractor={(l) => l.key}

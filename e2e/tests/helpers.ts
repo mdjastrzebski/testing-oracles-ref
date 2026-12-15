@@ -1,6 +1,8 @@
 import type { Device } from '@e2e-dev/mobile';
 import { expect, type Screen } from 'e2e';
 
+import { launchArguments } from '../launch-arguments.ts';
+
 export const BUNDLE_ID = 'dev.testingoracles.shop';
 
 /** Seeded products used across journeys. Prices are USD. */
@@ -33,15 +35,24 @@ export const cards = {
 /**
  * Starts the app on fresh seed data. The app reads `-user` and `-orders`
  * when it builds its seed, so a test that needs them relaunches right after
- * the reset, before anything is saved.
+ * the reset, before anything is saved. `largeText` starts the app at iOS's
+ * first accessibility text size, for this launch only: the simulator's own
+ * setting stays as it is.
  */
 export async function start(
   { app, device, screen }: { app: { clearState(): Promise<void> }; device: Device; screen: Screen },
-  seed: { user?: 'alex' | 'sam'; orders?: 'none' } = {},
+  { largeText, ...seed }: { user?: 'alex' | 'sam'; orders?: 'none'; largeText?: boolean } = {},
 ) {
   await app.clearState();
-  if (seed.user || seed.orders) {
-    await device.openApp(BUNDLE_ID, { relaunch: true, launchArguments: { latency: 0, ...seed } });
+  if (seed.user || seed.orders || largeText) {
+    await device.openApp(BUNDLE_ID, {
+      relaunch: true,
+      launchArguments: {
+        ...launchArguments,
+        ...seed,
+        ...(largeText ? { UIPreferredContentSizeCategoryName: 'UICTContentSizeCategoryAccessibilityM' } : {}),
+      },
+    });
   }
   // Wait for the first screen: a deep link sent while the app is still
   // starting arrives before its router listens, and is dropped.

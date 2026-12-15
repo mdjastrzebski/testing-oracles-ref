@@ -2,6 +2,7 @@ import type { E2EConfig } from 'e2e';
 import { mobile } from '@e2e-dev/mobile';
 
 import pool from './devices.json' with { type: 'json' };
+import { launchArguments } from './launch-arguments.ts';
 
 /**
  * Runs against the Release build of apps/shop installed on the simulators
@@ -27,8 +28,7 @@ export default {
       }),
       app: {
         bundleId: 'dev.testingoracles.shop',
-        // No simulated API latency: tests stay fast and deterministic.
-        launchArguments: { latency: 0 },
+        launchArguments,
       },
     },
   ],

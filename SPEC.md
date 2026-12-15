@@ -54,38 +54,51 @@ docs/               bug catalog, research notes
 
 ## App
 
-Fixed, hard-coded user. No auth, no real payments.
+Scope was widened after step 1 to cover the scenarios a typical shop's e2e
+suite tests (see the tests table below).
 
 | Tab | Screens |
 |---|---|
-| **Shop** | Catalog (grid, category chips, search, empty state) → Product details (image, title, price, size picker, quantity, sticky "Add to cart" bar) |
-| **Cart** (badge = item count) | Cart (lines, quantity stepper, remove, totals, Checkout) → Checkout form (name, address — pick saved or type, card fields, validation) → Confirmation |
-| **Orders** | Order history (empty state, status pills) → Order details |
-| **Profile** | Header (avatar, name, email) → Edit profile form; Saved addresses (list, add/edit, default); Settings: Language EN/DE/PL, Appearance light/dark/system, Currency USD/EUR/PLN, Notification switches, About |
+| **Shop** | Catalog (grid, category chips, search, empty state, sold-out badges) → Product details (image, price, wishlist heart, size picker with sold-out sizes, low-stock note, quantity capped by stock, reviews, sticky "Add to cart" or "Notify me" bar) |
+| **Cart** (badge = item count) | Cart (lines, quantity stepper, remove, promo code, totals with discount) → Checkout (guest or signed in; saved or new address; card) → Confirmation |
+| **Orders** | Order history (sign-in required) → Order details |
+| **Profile** | Signed out: sign in / create account. Signed in: header, Edit profile, Saved addresses, Order history, Sign out. Always: Wishlist, Settings (language, appearance, currency, notifications, about) |
+| Modals | Sign in, Create account, Write a review |
 
-- Data: in-app seeded mock API, ~24 products in 4 categories, some with
-  deliberately long names/descriptions. Simulated latency.
-- Locale and theme default to the device ("System"); in-app settings override.
-- State in memory per launch (a fresh launch is a clean state), so tests
-  don't need data resets.
-- Every interactive and asserted element has a stable `testID` and an
-  accessibility label.
+Mock backend (in-app, deterministic):
+
+- **Users**: `alex.morgan@example.com` (2 orders, 2 addresses) and
+  `sam.taylor@example.com` (no orders, 1 address), password `shop1234`.
+  New accounts can be created.
+- **Payments** behave like a payment provider's test mode — the card number
+  decides the outcome: `4242 4242 4242 4242` succeeds, `4000 0000 0000 0002`
+  is declined, `4000 0000 0000 9995` has insufficient funds,
+  `4000 0000 0000 0119` fails with a processing error.
+- **Promo codes**: `SAVE10` (10% off), `WELCOME5` ($5 off from $25),
+  `FREESHIP`, and the expired `SUMMER24`.
+- **Stock**: Chino Trousers and Minimalist Watch are sold out, Trail Hiking
+  Shoes have sold-out sizes and 2 left in size 42, Pour-over Coffee Set has 2
+  left.
+- **Reviews** seeded on a few products; signed-in users can add one.
+- ~24 products in 4 categories, some with long names and descriptions.
+
+State is saved on the device (cart, session, orders, wishlist…), so it
+survives a restart; clearing app data (`app.clearState()`) resets it to the
+seed. Launch arguments shape the seed: `-user alex|sam` starts signed in,
+`-orders none` starts with no orders, `-latency 0` removes simulated latency.
+Deep links use the `oracleshop://` scheme, e.g. `oracleshop://shop/product/p07`.
+
+Locale and theme default to the device; in-app settings override. Every
+interactive and asserted element has a stable `testID` and an accessibility
+label.
 
 ## Tests (step 2)
 
 Exact locators only (`getByRole`/`getByText`/`getByTestId` + `expect`), no
-`agent.*` steps for now. Realistic, not exhaustive assertions. Journeys:
-
-1. Browse category → product → add to cart → badge shows 1
-2. Search → no-results empty state
-3. Cart: change quantity, remove item → total updates
-4. Checkout with saved address → confirmation → order in Orders
-5. Checkout validation errors on empty form
-6. Order history → order details
-7. Edit profile → name in header
-8. Add address → selectable in checkout
-9. Language DE → browse and checkout
-10. Dark mode + PLN → browse cart
+`agent.*` steps for now. Realistic, not exhaustive assertions: tests act like
+a user (e.g. a failing payment uses a declining test card). Every test is
+tagged with its priority (`@p0`, `@p1`, `@p2`) so `e2e run --tag @p0` runs
+the money path only. The full list lives in `e2e/README.md`.
 
 ## Bugs (step 3)
 

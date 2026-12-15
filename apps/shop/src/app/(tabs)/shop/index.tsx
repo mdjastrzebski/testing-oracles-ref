@@ -5,7 +5,7 @@ import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 're
 
 import { AppText, Button, Chip, EmptyState, Loading } from '@/components/ui';
 import { fetchProducts } from '@/data/api';
-import { CATEGORIES, type CategoryId, type Product } from '@/data/products';
+import { CATEGORIES, isSoldOut, type CategoryId, type Product } from '@/data/products';
 import { useColors, useMoney, useT } from '@/state/prefs';
 import { radius, space } from '@/theme/tokens';
 
@@ -108,14 +108,16 @@ export default function CatalogScreen() {
 }
 
 function ProductCard({ product }: { product: Product }) {
+  const t = useT();
   const colors = useColors();
   const money = useMoney();
   const price = money(product.priceUsd);
+  const soldOut = isSoldOut(product);
   return (
     <Pressable
       testID={`product-card-${product.id}`}
       accessibilityRole="button"
-      accessibilityLabel={`${product.name}, ${price}`}
+      accessibilityLabel={soldOut ? `${product.name}, ${price}, ${t('product.outOfStock')}` : `${product.name}, ${price}`}
       onPress={() => router.push({ pathname: '/shop/product/[id]', params: { id: product.id } })}
       style={({ pressed }) => [
         styles.card,
@@ -129,6 +131,11 @@ function ProductCard({ product }: { product: Product }) {
         <AppText testID={`product-card-${product.id}-price`} variant="price">
           {price}
         </AppText>
+        {soldOut ? (
+          <AppText testID={`product-card-${product.id}-sold-out`} variant="caption" color={colors.danger}>
+            {t('product.outOfStock')}
+          </AppText>
+        ) : null}
       </View>
     </Pressable>
   );

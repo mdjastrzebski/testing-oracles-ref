@@ -6,7 +6,8 @@ import { OrderStatusPill } from '@/components/order-status';
 import { AppText, Card, EmptyState, SectionTitle } from '@/components/ui';
 import { getProduct } from '@/data/api';
 import { useColors, useFormatDate, useMoney, useT } from '@/state/prefs';
-import { useAppState } from '@/state/store';
+import { useCurrentUser, useMyOrders } from '@/state/store';
+import { SignedOut } from '@/components/signed-out';
 import { radius, space } from '@/theme/tokens';
 
 export default function OrderDetailsScreen() {
@@ -15,8 +16,10 @@ export default function OrderDetailsScreen() {
   const colors = useColors();
   const money = useMoney();
   const formatDate = useFormatDate();
-  const { orders } = useAppState();
-  const order = orders.find((o) => o.number === number);
+  const user = useCurrentUser();
+  const order = useMyOrders().find((o) => o.number === number);
+
+  if (!user) return <SignedOut testID="order-signed-out" body={t('orders.signedOut.body')} />;
 
   if (!order) {
     return <EmptyState testID="order-not-found" title={t('order.notFound')} body="" />;
@@ -41,10 +44,14 @@ export default function OrderDetailsScreen() {
       <Card style={styles.card}>
         {order.lines.map((line, index) => {
           const product = getProduct(line.productId);
+          const detail = `${line.size ? `${t('cart.size', { size: line.size })} · ` : ''}× ${line.quantity}`;
+          const price = money(line.unitPriceUsd * line.quantity);
           return (
             <View
               key={`${line.productId}-${line.size ?? ''}`}
               testID={`order-line-${line.productId}`}
+              accessible
+              accessibilityLabel={`${line.name}, ${detail}, ${price}`}
               style={[
                 styles.line,
                 index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
@@ -53,10 +60,10 @@ export default function OrderDetailsScreen() {
               <View style={styles.flex}>
                 <AppText numberOfLines={2}>{line.name}</AppText>
                 <AppText variant="caption" muted>
-                  {line.size ? `${t('cart.size', { size: line.size })} · ` : ''}× {line.quantity}
+                  {detail}
                 </AppText>
               </View>
-              <AppText variant="bodyStrong">{money(line.unitPriceUsd * line.quantity)}</AppText>
+              <AppText variant="bodyStrong">{price}</AppText>
             </View>
           );
         })}
@@ -75,6 +82,13 @@ export default function OrderDetailsScreen() {
 
       <Card style={[styles.card, styles.padded, styles.totals]}>
         <Row label={t('cart.subtotal')} value={money(order.subtotalUsd)} />
+        {order.discountUsd > 0 ? (
+          <Row
+            label={order.promoCode ? `${t('cart.discount')} (${order.promoCode})` : t('cart.discount')}
+            value={`−${money(order.discountUsd)}`}
+            testID="order-details-discount"
+          />
+        ) : null}
         <Row
           label={t('cart.shipping')}
           value={order.shippingUsd === 0 ? t('cart.shippingFree') : money(order.shippingUsd)}

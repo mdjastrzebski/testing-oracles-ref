@@ -1,15 +1,15 @@
 import { Image } from 'expo-image';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Chip, EmptyState, Loading, Stepper } from '@/components/ui';
+import { AppText, Button, Card, Chip, EmptyState, Loading, Stepper } from '@/components/ui';
 import { fetchProduct } from '@/data/api';
-import type { Product } from '@/data/products';
-import { useColors, useMoney, useT } from '@/state/prefs';
+import { isSoldOut, LOW_STOCK, stockFor, type Product } from '@/data/products';
+import { useColors, useFormatDate, useMoney, useT } from '@/state/prefs';
 import { FREE_SHIPPING_THRESHOLD_USD } from '@/state/pricing';
-import { useDispatch } from '@/state/store';
-import { space } from '@/theme/tokens';
+import { lineKey, useAppState, useCurrentUser, useDispatch } from '@/state/store';
+import { MIN_TOUCH, space } from '@/theme/tokens';
 
 const BAR_HEIGHT = 76;
 
@@ -19,6 +19,7 @@ export default function ProductScreen() {
   const colors = useColors();
   const money = useMoney();
   const dispatch = useDispatch();
+  const { cart, wishlist, restockAlerts } = useAppState();
 
   const [product, setProduct] = useState<Product | null | undefined>(null);
   const [size, setSize] = useState<string | undefined>();
@@ -38,6 +39,15 @@ export default function ProductScreen() {
   }
 
   const needsSize = product.sizes.length > 0;
+  const soldOut = isSoldOut(product);
+  const inCart = cart.find((l) => l.key === lineKey(product.id, size))?.quantity ?? 0;
+  // Stock left for the chosen size (or the product), minus what is in the cart.
+  const available = needsSize && !size ? Infinity : stockFor(product, size) - inCart;
+  const maxQuantity = Math.max(1, Math.min(10, available));
+  const lowStock = Number.isFinite(available) && available > 0 && available <= LOW_STOCK;
+  const onWishlist = wishlist.includes(product.id);
+  const alertKey = lineKey(product.id, size);
+  const alertOn = restockAlerts.includes(alertKey);
 
   function addToCart() {
     if (!product) return;
@@ -45,7 +55,8 @@ export default function ProductScreen() {
       setSizeError(true);
       return;
     }
-    dispatch({ type: 'cart/add', productId: product.id, size, quantity });
+    dispatch({ type: 'cart/add', productId: product.id, size, quantity: Math.min(quantity, available) });
+    setQuantity(1);
     setAdded(true);
     clearTimeout(addedTimer.current);
     addedTimer.current = setTimeout(() => setAdded(false), 2000);
@@ -54,8 +65,10 @@ export default function ProductScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ title: product.name }} />
-      <ScrollView testID="product-scroll"
-      contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+      <ScrollView
+        testID="product-scroll"
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}>
         <Image
           testID="product-image"
           source={product.image}
@@ -64,30 +77,58 @@ export default function ProductScreen() {
           accessibilityLabel={product.name}
         />
         <View style={styles.body}>
-          <AppText testID="product-name" variant="title" accessibilityRole="header">
-            {product.name}
-          </AppText>
+          <View style={styles.titleRow}>
+            <AppText testID="product-name" variant="title" accessibilityRole="header" style={styles.flex}>
+              {product.name}
+            </AppText>
+            <Pressable
+              testID="wishlist-toggle"
+              accessibilityRole="button"
+              accessibilityLabel={onWishlist ? t('wishlist.remove') : t('wishlist.add')}
+              accessibilityState={{ selected: onWishlist }}
+              onPress={() => dispatch({ type: 'wishlist/toggle', productId: product.id })}
+              style={styles.heart}>
+              <AppText variant="title" color={onWishlist ? colors.badge : colors.textMuted}>
+                {onWishlist ? '♥' : '♡'}
+              </AppText>
+            </Pressable>
+          </View>
           <AppText testID="product-price" variant="display">
             {money(product.priceUsd)}
           </AppText>
+          {soldOut ? (
+            <AppText testID="product-sold-out" variant="bodyStrong" color={colors.danger}>
+              {t('product.outOfStock')}
+            </AppText>
+          ) : lowStock ? (
+            <AppText testID="product-low-stock" variant="bodyStrong" color={colors.warning}>
+              {t('product.lowStock', { count: available })}
+            </AppText>
+          ) : null}
           <AppText muted>{t('product.freeShipping', { amount: money(FREE_SHIPPING_THRESHOLD_USD) })}</AppText>
 
           {needsSize ? (
             <View style={styles.section}>
               <AppText variant="bodyStrong">{t('product.size')}</AppText>
               <View style={styles.sizes}>
-                {product.sizes.map((s) => (
-                  <Chip
-                    key={s}
-                    testID={`size-${s}`}
-                    label={s}
-                    selected={size === s}
-                    onPress={() => {
-                      setSize(s);
-                      setSizeError(false);
-                    }}
-                  />
-                ))}
+                {product.sizes.map((s) => {
+                  const sizeSoldOut = stockFor(product, s) === 0;
+                  return (
+                    <Chip
+                      key={s}
+                      testID={`size-${s}`}
+                      label={s}
+                      accessibilityLabel={sizeSoldOut ? t('product.sizeSoldOut', { size: s }) : s}
+                      selected={size === s}
+                      disabled={sizeSoldOut}
+                      onPress={() => {
+                        setSize(s);
+                        setQuantity(1);
+                        setSizeError(false);
+                      }}
+                    />
+                  );
+                })}
               </View>
               {sizeError ? (
                 <AppText testID="size-error" variant="caption" color={colors.danger}>
@@ -97,16 +138,19 @@ export default function ProductScreen() {
             </View>
           ) : null}
 
-          <View style={styles.section}>
-            <AppText variant="bodyStrong">{t('product.quantity')}</AppText>
-            <Stepper
-              testID="product-quantity"
-              value={quantity}
-              onChange={setQuantity}
-              decreaseLabel={t('cart.decrease', { name: product.name })}
-              increaseLabel={t('cart.increase', { name: product.name })}
-            />
-          </View>
+          {!soldOut ? (
+            <View style={styles.section}>
+              <AppText variant="bodyStrong">{t('product.quantity')}</AppText>
+              <Stepper
+                testID="product-quantity"
+                value={quantity}
+                onChange={setQuantity}
+                max={maxQuantity}
+                decreaseLabel={t('cart.decrease', { name: product.name })}
+                increaseLabel={t('cart.increase', { name: product.name })}
+              />
+            </View>
+          ) : null}
 
           <View style={styles.section}>
             <AppText variant="bodyStrong">{t('product.description')}</AppText>
@@ -114,6 +158,8 @@ export default function ProductScreen() {
               {product.description}
             </AppText>
           </View>
+
+          <Reviews productId={product.id} />
         </View>
       </ScrollView>
 
@@ -125,13 +171,72 @@ export default function ProductScreen() {
             ✓ {t('product.added')}
           </AppText>
         ) : null}
-        <Button
-          testID="add-to-cart"
-          label={t('product.addToCart')}
-          onPress={addToCart}
-          style={styles.addButton}
-        />
+        {soldOut ? (
+          <Button
+            testID="notify-me"
+            variant={alertOn ? 'secondary' : 'primary'}
+            label={alertOn ? t('product.notifyOn') : t('product.notifyMe')}
+            onPress={() => dispatch({ type: 'restock/toggle', key: alertKey })}
+            style={styles.addButton}
+          />
+        ) : (
+          <Button
+            testID="add-to-cart"
+            label={t('product.addToCart')}
+            onPress={addToCart}
+            disabled={available <= 0}
+            style={styles.addButton}
+          />
+        )}
       </View>
+    </View>
+  );
+}
+
+function Reviews({ productId }: { productId: string }) {
+  const t = useT();
+  const colors = useColors();
+  const formatDate = useFormatDate();
+  const user = useCurrentUser();
+  const reviews = useAppState().reviews.filter((r) => r.productId === productId);
+  const average = reviews.length ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : 0;
+
+  return (
+    <View testID="reviews" style={styles.section}>
+      <AppText variant="bodyStrong" accessibilityRole="header">
+        {t('reviews.title')}
+      </AppText>
+      <AppText testID="reviews-summary" muted>
+        {reviews.length
+          ? t('reviews.summary', { rating: average.toFixed(1), count: reviews.length })
+          : t('reviews.none')}
+      </AppText>
+      {reviews.map((r) => (
+        <Card key={r.id} style={styles.review}>
+          <View
+            testID={`review-${r.id}`}
+            accessible
+            accessibilityLabel={`${t('review.stars', { count: r.rating })}, ${r.title}, ${r.body}, ${r.author}`}>
+            <AppText color={colors.warning}>
+              {'★'.repeat(r.rating)}
+              <AppText color={colors.border}>{'★'.repeat(5 - r.rating)}</AppText>
+            </AppText>
+            {r.title ? <AppText variant="bodyStrong">{r.title}</AppText> : null}
+            <AppText>{r.body}</AppText>
+            <AppText variant="caption" muted>
+              {r.author} · {formatDate(r.date)}
+            </AppText>
+          </View>
+        </Card>
+      ))}
+      <Button
+        testID="write-review"
+        variant="secondary"
+        label={user ? t('reviews.write') : t('reviews.signIn')}
+        onPress={() =>
+          user ? router.push({ pathname: '/review/[id]', params: { id: productId } }) : router.push('/sign-in')
+        }
+      />
     </View>
   );
 }
@@ -142,8 +247,12 @@ const styles = StyleSheet.create({
   content: { paddingBottom: BAR_HEIGHT + space.xl },
   image: { width: '100%', aspectRatio: 1 },
   body: { padding: space.lg, gap: space.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  flex: { flex: 1 },
+  heart: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
   section: { marginTop: space.lg, gap: space.sm },
   sizes: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  review: { padding: space.md, gap: space.xs },
   bar: {
     position: 'absolute',
     left: 0,

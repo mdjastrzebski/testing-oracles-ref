@@ -2,16 +2,20 @@ import { router } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { OrderStatusPill } from '@/components/order-status';
+import { SignedOut } from '@/components/signed-out';
 import { AppText, EmptyState } from '@/components/ui';
 import { useColors, useFormatDate, useMoney, useT } from '@/state/prefs';
-import { useAppState } from '@/state/store';
+import { useCurrentUser, useMyOrders } from '@/state/store';
 import type { Order } from '@/state/types';
 import { radius, space } from '@/theme/tokens';
 
 export default function OrdersScreen() {
   const t = useT();
   const colors = useColors();
-  const { orders } = useAppState();
+  const user = useCurrentUser();
+  const orders = useMyOrders();
+
+  if (!user) return <SignedOut testID="orders-signed-out" body={t('orders.signedOut.body')} />;
 
   return (
     <FlatList

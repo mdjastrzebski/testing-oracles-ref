@@ -35,7 +35,11 @@ The app is Expo SDK 58 with Expo Router. `apps/shop/ios` is generated
 | Argument | Effect |
 |---|---|
 | `-latency <ms>` | Simulated API latency. Default `300`, `0` disables it. |
+| `-user alex\|sam` | Start signed in as a seeded user (password `shop1234`). Default: signed out. |
 | `-orders none` | Start with an empty order history. |
+
+`-user` and `-orders` only shape the seed. Once anything changes, the app
+saves its state, and that saved state wins until the app data is cleared.
 
 Example:
 
@@ -47,9 +51,10 @@ xcrun simctl launch booted dev.testingoracles.shop -latency 0 -orders none
 
 | Tab | Screens |
 |---|---|
-| Shop | Catalog (search, category chips) → Product (size, quantity, sticky Add to cart) |
-| Cart | Cart (stepper, remove, totals) → Checkout (saved or new address, card) → Confirmation |
+| Shop | Catalog (search, category chips) → Product (size and stock, quantity, wishlist, reviews, sticky Add to cart) |
+| Cart | Cart (stepper, remove, promo code, totals) → Checkout (guest or signed in, saved or new address, card) → Confirmation |
 | Orders | Order history → Order details |
-| Profile | Edit profile, Saved addresses (add/edit/default), Settings (language EN/DE/PL, appearance, currency USD/EUR/PLN, notifications) |
+| Profile | Sign in / create account, Edit profile, Saved addresses, Wishlist, Settings (language EN/DE/PL, appearance, currency USD/EUR/PLN, notifications), Sign out |
 
-State is in memory, so every launch starts from the same seed.
+See [SPEC.md](SPEC.md#app) for the mock backend: users, test cards, promo
+codes, stock and reviews.

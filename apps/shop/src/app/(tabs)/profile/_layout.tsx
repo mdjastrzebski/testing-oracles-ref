@@ -12,6 +12,7 @@ export default function ProfileLayout() {
       <Stack.Screen name="addresses" options={{ title: t('addresses.title') }} />
       <Stack.Screen name="address/[id]" options={{ title: '' }} />
       <Stack.Screen name="settings" options={{ title: t('settings.title') }} />
+      <Stack.Screen name="wishlist" options={{ title: t('wishlist.title') }} />
     </Stack>
   );
 }

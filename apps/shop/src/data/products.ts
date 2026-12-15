@@ -1,5 +1,3 @@
-
-
 export type CategoryId = 'apparel' | 'shoes' | 'home' | 'accessories';
 
 export type Product = {
@@ -13,7 +11,23 @@ export type Product = {
   sizes: string[];
   /** A bundled asset (`require` result). */
   image: number;
+  /** Units in stock per size, or under ONE_SIZE for products without sizes. */
+  stock: Record<string, number>;
 };
+
+/** Stock key for products without a size choice. */
+export const ONE_SIZE = 'one';
+
+export function stockFor(product: Product, size?: string): number {
+  return product.stock[size ?? ONE_SIZE] ?? 0;
+}
+
+export function isSoldOut(product: Product): boolean {
+  return Object.values(product.stock).every((n) => n === 0);
+}
+
+/** Below this many units, the product page shows "Only N left". */
+export const LOW_STOCK = 3;
 
 export const CATEGORIES: CategoryId[] = ['apparel', 'shoes', 'home', 'accessories'];
 
@@ -47,7 +61,11 @@ const images: Record<string, number> = {
   p24: require('@/assets/products/p24.png'),
 };
 
-type Seed = Omit<Product, 'image' | 'sizes'> & { sizes?: string[] };
+type Seed = Omit<Product, 'image' | 'sizes' | 'stock'> & {
+  sizes?: string[];
+  /** Overrides for the default stock of 10 per size. */
+  stock?: Record<string, number>;
+};
 
 // Some names and descriptions are deliberately long, so that truncation and
 // overflow have realistic material to work with.
@@ -61,6 +79,7 @@ const seeds: Seed[] = [
   { id: 'p04', category: 'apparel', name: 'Waterproof Lightweight Packable Rain Jacket', priceUsd: 12900, sizes: APPAREL_SIZES,
     description: 'Fully taped seams, adjustable hood and a jacket that packs into its own chest pocket. Ideal for commuting, hiking and travelling light.' },
   { id: 'p05', category: 'apparel', name: 'Chino Trousers', priceUsd: 5900, sizes: APPAREL_SIZES,
+    stock: { XS: 0, S: 0, M: 0, L: 0, XL: 0 },
     description: 'Slim-fit stretch chinos for the office or the weekend.' },
   { id: 'p06', category: 'apparel', name: 'Hoodie', priceUsd: 6400, sizes: APPAREL_SIZES,
     description: 'Heavyweight brushed fleece hoodie with a kangaroo pocket.' },
@@ -72,6 +91,7 @@ const seeds: Seed[] = [
   { id: 'p09', category: 'shoes', name: 'Canvas Sneakers', priceUsd: 5900, sizes: SHOE_SIZES,
     description: 'Low-top canvas sneakers with a vulcanised sole.' },
   { id: 'p10', category: 'shoes', name: 'Trail Hiking Shoes with Vibram Megagrip Outsole', priceUsd: 15900, sizes: SHOE_SIZES,
+    stock: { '38': 0, '39': 0, '42': 2, '45': 0 },
     description: 'Aggressive lugs, a protective toe cap and a waterproof membrane keep you steady and dry on muddy, rocky trails.' },
   { id: 'p11', category: 'shoes', name: 'Slip-on Loafers', priceUsd: 9900, sizes: SHOE_SIZES,
     description: 'Suede loafers with a cushioned footbed.' },
@@ -86,7 +106,7 @@ const seeds: Seed[] = [
     description: 'A generous throw woven from recycled cotton yarns, finished with knotted tassels. Perfect for the sofa, the bed or a picnic in the park.' },
   { id: 'p16', category: 'home', name: 'Linen Cushion Cover', priceUsd: 2900,
     description: '50 × 50 cm stonewashed linen cover with a hidden zip.' },
-  { id: 'p17', category: 'home', name: 'Pour-over Coffee Set', priceUsd: 4500,
+  { id: 'p17', category: 'home', name: 'Pour-over Coffee Set', priceUsd: 4500, stock: { one: 2 },
     description: 'Glass carafe and ceramic dripper for a clean, bright cup.' },
   { id: 'p18', category: 'home', name: 'Desk Plant', priceUsd: 2200,
     description: 'Easy-care pothos in a terracotta pot.' },
@@ -99,14 +119,17 @@ const seeds: Seed[] = [
     description: 'Lightweight acetate frames with polarised, UV400 lenses that cut glare on water, snow and roads. Comes with a hard case and cleaning cloth.' },
   { id: 'p22', category: 'accessories', name: 'Wool Beanie', priceUsd: 2500,
     description: 'Ribbed merino beanie in one size.' },
-  { id: 'p23', category: 'accessories', name: 'Minimalist Watch', priceUsd: 16900,
+  { id: 'p23', category: 'accessories', name: 'Minimalist Watch', priceUsd: 16900, stock: { one: 0 },
     description: 'Sapphire crystal, stainless steel case and a leather strap.' },
   { id: 'p24', category: 'accessories', name: 'Umbrella', priceUsd: 3400,
     description: 'Windproof compact umbrella with automatic open and close.' },
 ];
 
-export const PRODUCTS: Product[] = seeds.map((s) => ({
-  ...s,
-  sizes: s.sizes ?? [],
-  image: images[s.id],
-}));
+const DEFAULT_STOCK = 10;
+
+export const PRODUCTS: Product[] = seeds.map((s) => {
+  const sizes = s.sizes ?? [];
+  const keys = sizes.length > 0 ? sizes : [ONE_SIZE];
+  const stock = Object.fromEntries(keys.map((k) => [k, s.stock?.[k] ?? DEFAULT_STOCK]));
+  return { ...s, sizes, stock, image: images[s.id] };
+});

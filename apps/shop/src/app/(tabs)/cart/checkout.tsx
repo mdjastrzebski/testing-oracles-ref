@@ -2,16 +2,16 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, Chip, SectionTitle, TextField } from '@/components/ui';
-import { getProduct, submitOrder } from '@/data/api';
+import { AppText, Banner, Button, Card, Chip, SectionTitle, TextField } from '@/components/ui';
+import { getProduct, submitOrder, type PaymentError } from '@/data/api';
 import { useColors, useMoney, useT } from '@/state/prefs';
 import { cartTotals } from '@/state/pricing';
-import { useAppState, useDispatch } from '@/state/store';
+import { useAppState, useCurrentUser, useDispatch, useMyAddresses } from '@/state/store';
 import type { Order } from '@/state/types';
-import { cardNumber, cvc, expiry, required, validate, type Errors } from '@/state/validation';
+import { cardNumber, cvc, email, expiry, required, validate, type Errors } from '@/state/validation';
 import { space } from '@/theme/tokens';
 
-type Field = 'name' | 'street' | 'city' | 'postalCode' | 'card' | 'expiry' | 'cvc';
+type Field = 'name' | 'email' | 'street' | 'city' | 'postalCode' | 'card' | 'expiry' | 'cvc';
 
 const NEW_ADDRESS = 'new';
 
@@ -20,13 +20,19 @@ export default function CheckoutScreen() {
   const colors = useColors();
   const money = useMoney();
   const dispatch = useDispatch();
-  const { cart, profile, addresses } = useAppState();
-  const totals = cartTotals(cart);
+  const { cart, orders, promoCode } = useAppState();
+  const user = useCurrentUser();
+  const addresses = useMyAddresses();
+  const totals = cartTotals(cart, promoCode);
 
   const defaultAddress = addresses.find((a) => a.isDefault) ?? addresses[0];
-  const [addressId, setAddressId] = useState(defaultAddress?.id ?? NEW_ADDRESS);
+  const [chosenAddress, setChosenAddress] = useState<string | undefined>();
+  // Until the user picks one, follow the default address of whoever is
+  // signed in, so signing in from this screen fills it in.
+  const addressId = chosenAddress ?? defaultAddress?.id ?? NEW_ADDRESS;
   const [values, setValues] = useState<Record<Field, string>>({
-    name: profile.name,
+    name: '',
+    email: '',
     street: '',
     city: '',
     postalCode: '',
@@ -35,14 +41,17 @@ export default function CheckoutScreen() {
     cvc: '',
   });
   const [errors, setErrors] = useState<Errors<Field>>({});
+  const [paymentError, setPaymentError] = useState<PaymentError | undefined>();
   const [placing, setPlacing] = useState(false);
 
   const usingNewAddress = addressId === NEW_ADDRESS;
+  const name = values.name || user?.name || '';
 
   function set(field: Field) {
     return (text: string) => {
       setValues((v) => ({ ...v, [field]: text }));
       if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined }));
+      if (field === 'card') setPaymentError(undefined);
     };
   }
 
@@ -52,21 +61,37 @@ export default function CheckoutScreen() {
   }
 
   async function placeOrder() {
-    const found = validate(values, {
-      name: required,
-      card: cardNumber,
-      expiry,
-      cvc,
-      ...(usingNewAddress ? { street: required, city: required, postalCode: required } : {}),
-    });
+    const found = validate(
+      { ...values, name },
+      {
+        name: required,
+        card: cardNumber,
+        expiry,
+        cvc,
+        ...(user ? {} : { email }),
+        ...(usingNewAddress ? { street: required, city: required, postalCode: required } : {}),
+      },
+    );
     setErrors(found);
+    setPaymentError(undefined);
     if (Object.keys(found).length > 0) return;
 
     setPlacing(true);
-    const number = await submitOrder();
-    const saved = addresses.find((a) => a.id === addressId);
+    const result = await submitOrder(
+      orders.map((o) => o.number),
+      values.card,
+    );
+    setPlacing(false);
+    if (!result.ok) {
+      setPaymentError(result.error);
+      return;
+    }
+
+    const saved = usingNewAddress ? undefined : addresses.find((a) => a.id === addressId);
     const order: Order = {
-      number,
+      number: result.number,
+      userId: user?.id ?? null,
+      email: user?.email ?? values.email.trim(),
       placedAt: new Date().toISOString(),
       status: 'processing',
       lines: cart.map((line) => {
@@ -80,16 +105,17 @@ export default function CheckoutScreen() {
         };
       }),
       address: {
-        name: values.name.trim(),
-        street: saved && !usingNewAddress ? saved.street : values.street.trim(),
-        city: saved && !usingNewAddress ? saved.city : values.city.trim(),
-        postalCode: saved && !usingNewAddress ? saved.postalCode : values.postalCode.trim(),
+        name: name.trim(),
+        street: saved?.street ?? values.street.trim(),
+        city: saved?.city ?? values.city.trim(),
+        postalCode: saved?.postalCode ?? values.postalCode.trim(),
       },
+      promoCode: promoCode ?? undefined,
       ...totals,
     };
     dispatch({ type: 'orders/add', order });
     dispatch({ type: 'cart/clear' });
-    router.replace({ pathname: '/cart/confirmation', params: { number } });
+    router.replace({ pathname: '/cart/confirmation', params: { number: result.number } });
   }
 
   const hasErrors = Object.values(errors).some(Boolean);
@@ -99,39 +125,70 @@ export default function CheckoutScreen() {
       style={[styles.screen, { backgroundColor: colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
-      <ScrollView testID="checkout-scroll"
-      contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        testID="checkout-scroll"
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled">
         <SectionTitle>{t('checkout.contact')}</SectionTitle>
         <Card style={styles.card}>
+          {user ? null : (
+            <View style={styles.guest}>
+              <AppText testID="checkout-guest" muted>
+                {t('checkout.guest')}
+              </AppText>
+              <Button
+                testID="checkout-sign-in"
+                variant="secondary"
+                label={t('checkout.signInPrompt')}
+                onPress={() => router.push('/sign-in')}
+              />
+            </View>
+          )}
           <TextField
             testID="checkout-name"
             label={t('checkout.name')}
-            value={values.name}
+            value={name}
             onChangeText={set('name')}
             error={error('name')}
             textContentType="name"
           />
+          {user ? null : (
+            <TextField
+              testID="checkout-email"
+              label={t('checkout.email')}
+              value={values.email}
+              onChangeText={set('email')}
+              error={error('email')}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              textContentType="emailAddress"
+            />
+          )}
         </Card>
 
         <SectionTitle>{t('checkout.address')}</SectionTitle>
         <Card style={styles.card}>
-          <View style={styles.addressChips}>
-            {addresses.map((a) => (
+          {addresses.length > 0 ? (
+            <View style={styles.addressChips}>
+              {addresses.map((a) => (
+                <Chip
+                  key={a.id}
+                  testID={`checkout-address-${a.id}`}
+                  label={a.label}
+                  selected={addressId === a.id}
+                  onPress={() => setChosenAddress(a.id)}
+                />
+              ))}
               <Chip
-                key={a.id}
-                testID={`checkout-address-${a.id}`}
-                label={a.label}
-                selected={addressId === a.id}
-                onPress={() => setAddressId(a.id)}
+                testID="checkout-address-new"
+                label={t('checkout.newAddress')}
+                selected={usingNewAddress}
+                onPress={() => setChosenAddress(NEW_ADDRESS)}
               />
-            ))}
-            <Chip
-              testID="checkout-address-new"
-              label={t('checkout.newAddress')}
-              selected={usingNewAddress}
-              onPress={() => setAddressId(NEW_ADDRESS)}
-            />
-          </View>
+            </View>
+          ) : null}
           {usingNewAddress ? (
             <>
               <TextField
@@ -202,11 +259,14 @@ export default function CheckoutScreen() {
           </View>
         </Card>
 
-        {hasErrors ? (
-          <AppText testID="checkout-error-summary" color={colors.danger} style={styles.summary}>
-            {t('checkout.error.summary')}
-          </AppText>
-        ) : null}
+        <View style={styles.messages}>
+          {paymentError ? <Banner testID="checkout-payment-error" tone="error" message={t(paymentError)} /> : null}
+          {hasErrors ? (
+            <AppText testID="checkout-error-summary" color={colors.danger}>
+              {t('checkout.error.summary')}
+            </AppText>
+          ) : null}
+        </View>
 
         <Button
           testID="checkout-place-order"
@@ -221,11 +281,14 @@ export default function CheckoutScreen() {
 }
 
 function SelectedAddress({ id }: { id: string }) {
-  const { addresses } = useAppState();
+  const addresses = useMyAddresses();
   const address = addresses.find((a) => a.id === id);
   if (!address) return null;
   return (
-    <View testID="checkout-selected-address">
+    <View
+      testID="checkout-selected-address"
+      accessible
+      accessibilityLabel={`${address.name}, ${address.street}, ${address.postalCode} ${address.city}`}>
       <AppText variant="bodyStrong">{address.name}</AppText>
       <AppText muted>{address.street}</AppText>
       <AppText muted>
@@ -239,9 +302,10 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingBottom: space.xxl },
   card: { marginHorizontal: space.lg, padding: space.lg, gap: space.md },
+  guest: { gap: space.sm },
   addressChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   inline: { flexDirection: 'row', gap: space.md },
   flex: { flex: 1 },
-  summary: { marginHorizontal: space.lg, marginTop: space.lg },
-  place: { marginHorizontal: space.lg, marginTop: space.xl },
+  messages: { marginHorizontal: space.lg, marginTop: space.lg, gap: space.sm },
+  place: { marginHorizontal: space.lg, marginTop: space.lg },
 });

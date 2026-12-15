@@ -4,26 +4,26 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-na
 
 import { Button, Card, SwitchRow, TextField } from '@/components/ui';
 import { useColors, useT } from '@/state/prefs';
-import { useAppState, useDispatch } from '@/state/store';
+import { useAppState, useCurrentUser, useDispatch, useMyAddresses } from '@/state/store';
 import { required, validate, type Errors } from '@/state/validation';
 import { space } from '@/theme/tokens';
 
 type Field = 'label' | 'name' | 'street' | 'city' | 'postalCode';
-
-let nextId = 100;
 
 export default function AddressFormScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useT();
   const colors = useColors();
   const dispatch = useDispatch();
-  const { addresses, profile } = useAppState();
+  const user = useCurrentUser();
+  const addresses = useMyAddresses();
+  const allAddresses = useAppState().addresses;
   const existing = addresses.find((a) => a.id === id);
   const isNew = !existing;
 
   const [values, setValues] = useState<Record<Field, string>>({
     label: existing?.label ?? '',
-    name: existing?.name ?? profile.name,
+    name: existing?.name ?? user?.name ?? '',
     street: existing?.street ?? '',
     city: existing?.city ?? '',
     postalCode: existing?.postalCode ?? '',
@@ -48,11 +48,12 @@ export default function AddressFormScreen() {
       postalCode: required,
     });
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0 || !user) return;
     dispatch({
       type: 'addresses/upsert',
       address: {
-        id: existing?.id ?? `a${nextId++}`,
+        id: existing?.id ?? `a${100 + allAddresses.length}`,
+        userId: user.id,
         label: values.label.trim(),
         name: values.name.trim(),
         street: values.street.trim(),

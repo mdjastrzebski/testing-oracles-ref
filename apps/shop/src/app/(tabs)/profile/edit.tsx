@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-na
 
 import { Button, Card, TextField } from '@/components/ui';
 import { useColors, useT } from '@/state/prefs';
-import { useAppState, useDispatch } from '@/state/store';
+import { useCurrentUser, useDispatch } from '@/state/store';
 import type { Profile } from '@/state/types';
 import { email, required, validate, type Errors } from '@/state/validation';
 import { space } from '@/theme/tokens';
@@ -13,8 +13,12 @@ export default function EditProfileScreen() {
   const t = useT();
   const colors = useColors();
   const dispatch = useDispatch();
-  const { profile } = useAppState();
-  const [values, setValues] = useState<Profile>(profile);
+  const user = useCurrentUser();
+  const [values, setValues] = useState<Profile>({
+    name: user?.name ?? '',
+    email: user?.email ?? '',
+    phone: user?.phone ?? '',
+  });
   const [errors, setErrors] = useState<Errors<keyof Profile>>({});
 
   function set(field: keyof Profile) {

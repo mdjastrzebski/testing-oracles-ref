@@ -9,6 +9,17 @@ export type Prefs = {
   notifications: { orders: boolean; promotions: boolean; restock: boolean };
 };
 
+export type User = {
+  id: string;
+  email: string;
+  /** Plain text: this is a mock backend for testing only. */
+  password: string;
+  name: string;
+  phone: string;
+};
+
+export type Profile = Pick<User, 'name' | 'email' | 'phone'>;
+
 export type CartLine = {
   /** productId plus size, so two sizes of one product are two lines. */
   key: string;
@@ -19,6 +30,7 @@ export type CartLine = {
 
 export type Address = {
   id: string;
+  userId: string;
   label: string;
   name: string;
   street: string;
@@ -39,13 +51,26 @@ export type OrderLine = {
 
 export type Order = {
   number: string;
+  /** null for a guest order. */
+  userId: string | null;
+  email: string;
   placedAt: string;
   status: OrderStatus;
   lines: OrderLine[];
-  address: Omit<Address, 'id' | 'isDefault' | 'label'>;
+  address: { name: string; street: string; city: string; postalCode: string };
+  promoCode?: string;
   subtotalUsd: number;
+  discountUsd: number;
   shippingUsd: number;
   totalUsd: number;
 };
 
-export type Profile = { name: string; email: string; phone: string };
+export type Review = {
+  id: string;
+  productId: string;
+  author: string;
+  rating: number;
+  title: string;
+  body: string;
+  date: string;
+};

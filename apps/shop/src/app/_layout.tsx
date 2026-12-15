@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { Appearance } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { useColors, useScheme } from '@/state/prefs';
+import { useColors, useScheme, useT } from '@/state/prefs';
 import { AppStateProvider, useAppState } from '@/state/store';
 
 export default function RootLayout() {
@@ -26,6 +26,7 @@ function Themed() {
 
   const scheme = useScheme();
   const colors = useColors();
+  const t = useT();
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const theme: Theme = {
     ...base,
@@ -39,11 +40,23 @@ function Themed() {
     },
   };
 
-  // The root stack only holds the tabs and the "/" redirect, so the redirect
-  // never shows up as a tab (or as a fifth tab to VoiceOver).
+  // The root stack holds the tabs, the "/" redirect (outside the tabs, so it
+  // is never announced as a fifth tab) and screens that open as modals from
+  // anywhere, such as sign-in from checkout.
+  const modal = {
+    presentation: 'modal' as const,
+    headerShown: true,
+    statusBarStyle: scheme === 'dark' ? ('light' as const) : ('dark' as const),
+  };
   return (
     <ThemeProvider value={theme}>
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="index" />
+        <Stack.Screen name="sign-in" options={{ ...modal, title: t('auth.signIn') }} />
+        <Stack.Screen name="sign-up" options={{ ...modal, title: t('auth.signUp') }} />
+        <Stack.Screen name="review/[id]" options={{ ...modal, title: t('review.title') }} />
+      </Stack>
     </ThemeProvider>
   );
 }

@@ -28,3 +28,9 @@ export function validate<K extends string>(
   }
   return errors;
 }
+
+export const password = (v: string): MessageKey | undefined =>
+  required(v) ?? (v.length >= 8 ? undefined : 'auth.error.password');
+
+export const minLength = (n: number, key: MessageKey) => (v: string): MessageKey | undefined =>
+  v.trim().length >= n ? undefined : key;

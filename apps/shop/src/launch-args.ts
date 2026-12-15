@@ -19,5 +19,14 @@ export const API_LATENCY_MS = (() => {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 300;
 })();
 
+/*
+ * The arguments below only shape the seed data, which the app uses until its
+ * state first changes and gets saved. After that, the saved state wins until
+ * the app data is cleared.
+ */
+
+/** `-user alex` or `-user sam` starts signed in as a seeded user. */
+export const SEED_USER = launchArg('user');
+
 /** `-orders none` starts with an empty order history. */
 export const SEED_ORDERS = launchArg('orders') !== 'none';

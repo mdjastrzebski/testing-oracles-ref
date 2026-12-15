@@ -122,28 +122,38 @@ export function Chip({
   selected,
   onPress,
   testID,
+  disabled,
+  accessibilityLabel,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   testID?: string;
+  disabled?: boolean;
+  accessibilityLabel?: string;
 }) {
   const colors = useColors();
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected }}
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ selected, disabled: !!disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={[
         styles.chip,
         {
           backgroundColor: selected ? colors.primary : colors.surface,
           borderColor: selected ? colors.primary : colors.border,
+          opacity: disabled ? 0.4 : 1,
         },
       ]}>
-      <AppText variant="bodyStrong" color={selected ? colors.onPrimary : colors.text} numberOfLines={1}>
+      <AppText
+        variant="bodyStrong"
+        color={selected ? colors.onPrimary : colors.text}
+        numberOfLines={1}
+        style={disabled ? { textDecorationLine: 'line-through' } : undefined}>
         {label}
       </AppText>
     </Pressable>
@@ -350,7 +360,7 @@ export function Pill({ label, tone, testID }: { label: string; tone: 'info' | 's
   const colors = useColors();
   const color = tone === 'success' ? colors.success : tone === 'warning' ? colors.warning : colors.primary;
   return (
-    <View testID={testID} style={[styles.pill, { borderColor: color }]}>
+    <View testID={testID} accessible accessibilityLabel={label} style={[styles.pill, { borderColor: color }]}>
       <AppText variant="caption" color={color} style={{ fontWeight: '600' }}>
         {label}
       </AppText>
@@ -358,7 +368,32 @@ export function Pill({ label, tone, testID }: { label: string; tone: 'info' | 's
   );
 }
 
+/** An inline message, such as a payment error or a confirmation notice. */
+export function Banner({
+  message,
+  tone,
+  testID,
+}: {
+  message: string;
+  tone: 'error' | 'success' | 'info';
+  testID?: string;
+}) {
+  const colors = useColors();
+  const color = tone === 'error' ? colors.danger : tone === 'success' ? colors.success : colors.primary;
+  return (
+    <View
+      testID={testID}
+      accessible
+      accessibilityRole={tone === 'error' ? 'alert' : 'text'}
+      accessibilityLabel={message}
+      style={[styles.banner, { borderColor: color, backgroundColor: colors.surface }]}>
+      <AppText color={color}>{message}</AppText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  banner: { borderWidth: 1, borderRadius: radius.md, padding: space.md },
   button: {
     minHeight: MIN_TOUCH + 4,
     borderRadius: radius.md,

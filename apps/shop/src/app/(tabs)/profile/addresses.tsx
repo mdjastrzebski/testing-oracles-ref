@@ -3,14 +3,14 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Pill } from '@/components/ui';
 import { useColors, useT } from '@/state/prefs';
-import { useAppState } from '@/state/store';
+import { useMyAddresses } from '@/state/store';
 import type { Address } from '@/state/types';
 import { radius, space } from '@/theme/tokens';
 
 export default function AddressesScreen() {
   const t = useT();
   const colors = useColors();
-  const { addresses } = useAppState();
+  const addresses = useMyAddresses();
 
   return (
     <FlatList

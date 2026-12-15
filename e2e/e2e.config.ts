@@ -5,7 +5,7 @@ import pool from './devices.json' with { type: 'json' };
 import { launchArguments } from './launch-arguments.ts';
 
 // GitHub's macOS runners take several times longer than a Mac to launch the
-// app and read its first screen.
+// app, read a screen or finish a transition.
 const slow = Boolean(process.env.CI);
 
 /**
@@ -41,4 +41,5 @@ export default {
   // The local values are e2e's defaults.
   timeout: slow ? 300_000 : 120_000,
   launchTimeout: slow ? 180_000 : 60_000,
+  assertionTimeout: slow ? 30_000 : 5_000,
 } satisfies E2EConfig;

@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { bug } from '@/bugs';
 import { AppText, Button, Card, Chip, EmptyState, Loading, Stepper } from '@/components/ui';
 import { fetchProduct } from '@/data/api';
 import { isSoldOut, LOW_STOCK, stockFor, type Product } from '@/data/products';
@@ -68,12 +69,12 @@ export default function ProductScreen() {
       <ScrollView
         testID="product-scroll"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}>
+        contentContainerStyle={[styles.content, soldOut && bug('bar-covers-review') && { paddingBottom: 0 }]}>
         <Image
           testID="product-image"
           source={product.image}
-          style={styles.image}
-          contentFit="cover"
+          style={[styles.image, bug('image-stretched') && { aspectRatio: 1.5 }]}
+          contentFit={bug('image-stretched') ? 'fill' : 'cover'}
           accessibilityLabel={product.name}
         />
         <View style={styles.body}>
@@ -110,7 +111,7 @@ export default function ProductScreen() {
           {needsSize ? (
             <View style={styles.section}>
               <AppText variant="bodyStrong">{t('product.size')}</AppText>
-              <View style={styles.sizes}>
+              <View style={[styles.sizes, bug('sizes-off-screen') && { flexWrap: 'nowrap' }]}>
                 {product.sizes.map((s) => {
                   const sizeSoldOut = stockFor(product, s) === 0;
                   return (

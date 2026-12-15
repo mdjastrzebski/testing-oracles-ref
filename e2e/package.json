@@ -10,7 +10,8 @@
     "test:android": "e2e run --target android",
     "doctor": "e2e doctor --target ios",
     "typecheck": "tsc --noEmit",
-    "install-app": "node scripts/install-app.mjs"
+    "install-app": "node scripts/install-app.mjs",
+    "bugs": "node scripts/bug-matrix.mjs"
   },
   "devDependencies": {
     "@e2e-dev/mobile": "^0.13.1",

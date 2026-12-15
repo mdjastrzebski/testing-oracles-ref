@@ -6,4 +6,6 @@
 export const launchArguments = {
   // No simulated API latency: tests stay fast and deterministic.
   latency: 0,
+  // Seeded bugs to turn on, such as E2E_BUGS=sizes-off-screen. See docs/bugs.md.
+  ...(process.env.E2E_BUGS ? { bugs: process.env.E2E_BUGS } : {}),
 };

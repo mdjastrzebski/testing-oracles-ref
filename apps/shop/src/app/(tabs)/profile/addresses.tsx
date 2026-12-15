@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
+import { bug } from '@/bugs';
 import { AppText, Button, Pill } from '@/components/ui';
 import { useColors, useT } from '@/state/prefs';
 import { useMyAddresses } from '@/state/store';
@@ -15,7 +16,7 @@ export default function AddressesScreen() {
   return (
     <FlatList
       testID="addresses-list"
-      contentInsetAdjustmentBehavior="automatic"
+      contentInsetAdjustmentBehavior={bug('address-under-header') ? 'never' : 'automatic'}
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
       data={addresses}

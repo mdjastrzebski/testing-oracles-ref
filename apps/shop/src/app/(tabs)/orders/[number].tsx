@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { bug } from '@/bugs';
 import { OrderStatusPill } from '@/components/order-status';
 import { AppText, Card, EmptyState, SectionTitle } from '@/components/ui';
 import { getProduct } from '@/data/api';
@@ -102,7 +103,10 @@ export default function OrderDetailsScreen() {
 function Row({ label, value, testID, strong }: { label: string; value: string; testID?: string; strong?: boolean }) {
   return (
     <View style={styles.totalRow}>
-      <AppText muted={!strong} variant={strong ? 'bodyStrong' : 'body'} style={styles.flex}>
+      <AppText
+        muted={!strong}
+        variant={strong ? 'bodyStrong' : 'body'}
+        style={!testID && bug('totals-misaligned') ? undefined : styles.flex}>
         {label}
       </AppText>
       <AppText testID={testID} variant={strong ? 'price' : 'body'}>

@@ -1,0 +1,18 @@
+{
+  "card-name-clipped": ["category filter"],
+  "card-price-overlap": ["category filter"],
+  "card-price-truncated": ["dark mode with PLN"],
+  "sizes-off-screen": ["sold-out sizes"],
+  "image-stretched": ["a product link"],
+  "cart-row-overflow": ["sold-out sizes"],
+  "tiny-decrease": ["change quantity"],
+  "summary-label-truncated": ["switch to German"],
+  "dark-total-label": ["dark mode with PLN"],
+  "confirmation-overlap": ["signed-in purchase"],
+  "address-under-header": ["add an address"],
+  "switch-off-screen": ["switch to German"],
+  "totals-misaligned": ["open a past order"],
+  "bar-covers-review": ["sold-out product offers"],
+  "keyboard-covers-promo": ["full cart"],
+  "large-text-clipped": ["large system text"]
+}

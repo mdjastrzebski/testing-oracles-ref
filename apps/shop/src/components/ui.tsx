@@ -13,6 +13,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { bug } from '@/bugs';
 import { useColors } from '@/state/prefs';
 import { MIN_TOUCH, radius, space, type } from '@/theme/tokens';
 
@@ -224,7 +225,11 @@ export function Stepper({
         accessibilityLabel={decreaseLabel}
         onPress={() => onChange(value - 1)}
         disabled={value <= min}
-        style={[styles.stepperButton, value <= min && { opacity: 0.4 }]}>
+        style={[
+          styles.stepperButton,
+          bug('tiny-decrease') && { width: 20, height: 20 },
+          value <= min && { opacity: 0.4 },
+        ]}>
         <AppText variant="title">−</AppText>
       </Pressable>
       <AppText testID={`${testID}-value`} variant="bodyStrong" style={styles.stepperValue}>
@@ -317,7 +322,7 @@ export function SwitchRow({
         styles.row,
         !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
       ]}>
-      <AppText style={styles.rowTitle}>{title}</AppText>
+      <AppText style={bug('switch-off-screen') ? undefined : styles.rowTitle}>{title}</AppText>
       <Switch testID={testID} accessibilityLabel={title} value={value} onValueChange={onChange} />
     </View>
   );

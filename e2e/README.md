@@ -29,6 +29,14 @@ simulators. Each test starts with `app.clearState()`, so tests never depend
 on each other and any test can run on any simulator. The two screen sizes are
 on purpose: a helper that only works at one size fails on the other.
 
+## CI
+
+`.github/workflows/ci.yml` runs on every pull request and on `main`. It builds
+the Release app once, then runs the whole suite on an iPhone 17e and an
+iPhone 17, each a new simulator on its own machine, with the same Xcode and
+iOS as above and no retries. A failed run uploads its traces and logs as
+`e2e-results-<device>`.
+
 ## Priorities
 
 Every test is tagged `p0`, `p1` or `p2` and starts its title with the same

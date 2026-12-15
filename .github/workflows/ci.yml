@@ -1,0 +1,125 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  BUN_VERSION: 1.4.5
+  NODE_VERSION: 24
+  # Match e2e/README.md: tests are written against this Xcode and iOS.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  IOS_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-27-2
+  E2E_TELEMETRY_DISABLED: 1
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run --cwd apps/shop lint
+
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      # The app only changes with its own files or a dependency, so a change to
+      # tests alone reuses the last build.
+      - uses: actions/cache@v6
+        id: app
+        with:
+          path: Shop.app.tar
+          key: shop-app-xcode27.2-${{ hashFiles('apps/shop/**', 'bun.lock', '.github/workflows/ci.yml') }}
+      - if: steps.app.outputs.cache-hit != 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - if: steps.app.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Build the Release app
+        if: steps.app.outputs.cache-hit != 'true'
+        run: |
+          bun install --frozen-lockfile
+          cd apps/shop
+          bunx expo prebuild --platform ios
+          set -o pipefail
+          xcodebuild build \
+            -workspace ios/Shop.xcworkspace -scheme Shop \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/build" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E '^(error|fatal|\*\*)|: error:'
+          # A tar keeps the executable bits that an artifact upload drops.
+          tar -cf "$GITHUB_WORKSPACE/Shop.app.tar" \
+            -C "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator" Shop.app
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: xcodebuild-log
+          path: ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shop-app
+          path: Shop.app.tar
+          retention-days: 3
+
+  e2e:
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # The devices of e2e/devices.json. Each runs the whole suite, so every
+        # test is checked at both screen sizes.
+        device: [iPhone 17e, iPhone 17]
+    name: e2e (${{ matrix.device }})
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: shop-app
+      - name: Start a simulator with the app
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          tar -xf Shop.app.tar
+          e2e/scripts/ci-simulator.sh "$DEVICE" Shop.app
+      - name: Run the tests
+        working-directory: e2e
+        run: bun run test
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results-${{ matrix.device }}
+          path: |
+            e2e/.e2e
+            ~/.agent-device/logs
+          include-hidden-files: true

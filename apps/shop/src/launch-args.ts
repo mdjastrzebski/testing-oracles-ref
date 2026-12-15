@@ -1,0 +1,23 @@
+import { Platform, Settings } from 'react-native';
+
+/**
+ * Reads a launch argument. On iOS, `-name value` process arguments land in
+ * NSUserDefaults, which React Native's `Settings` reads. e2e passes them via
+ * `app.launchArguments`. Other platforms return undefined for now.
+ */
+export function launchArg(name: string): string | undefined {
+  if (Platform.OS !== 'ios') return undefined;
+  const value = Settings.get(name);
+  if (value === undefined || value === null) return undefined;
+  return String(value);
+}
+
+/** Simulated API latency in ms. `-latency 0` disables it. */
+export const API_LATENCY_MS = (() => {
+  const raw = launchArg('latency');
+  const parsed = raw === undefined ? NaN : Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 300;
+})();
+
+/** `-orders none` starts with an empty order history. */
+export const SEED_ORDERS = launchArg('orders') !== 'none';

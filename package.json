@@ -1,0 +1,10 @@
+{
+  "name": "testing-oracles-ref",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "typecheck": "bun run --filter '*' typecheck",
+    "ios": "bun run --cwd apps/shop ios",
+    "ios:release": "bun run --cwd apps/shop ios:release"
+  }
+}

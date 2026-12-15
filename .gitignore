@@ -1,3 +1,7 @@
 node_modules/
 .DS_Store
 *.log
+
+# e2e run output (reports, traces, screenshots). Recordings in .e2e/cache are meant to be committed.
+**/.e2e/*
+!**/.e2e/cache/

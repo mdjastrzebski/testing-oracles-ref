@@ -9,7 +9,7 @@ See [SPEC.md](SPEC.md) for goals, scope and plan.
 ## Status
 
 - [x] Shop app (`apps/shop`)
-- [ ] e2e journey tests
+- [x] e2e journey tests (`e2e/`)
 - [ ] Seeded bugs behind launch-argument toggles
 - [ ] Oracles
 
@@ -25,7 +25,9 @@ bun run ios:release    # Release build, no Metro (what e2e tests run against)
 
 Xcode 27 has no `Simulator.app`; open the simulator window with
 `open /Applications/Xcode.app/Contents/Applications/DeviceHub.app`.
-The project is tested on an iPhone 17e simulator with iOS 27.2.
+The project is tested on an iPhone 17e and an iPhone 17 simulator with
+iOS 27.2 (`e2e/devices.json`). To run the e2e tests, see
+[`e2e/README.md`](e2e/README.md).
 
 The app is Expo SDK 58 with Expo Router. `apps/shop/ios` is generated
 (Continuous Native Generation) and not committed.

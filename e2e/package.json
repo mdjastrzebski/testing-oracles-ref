@@ -1,0 +1,21 @@
+{
+  "name": "@oracles/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "e2e run --target ios",
+    "test:p0": "e2e run --target ios --tag p0",
+    "test:p1": "e2e run --target ios --tag p1",
+    "test:p2": "e2e run --target ios --tag p2",
+    "doctor": "e2e doctor --target ios",
+    "typecheck": "tsc --noEmit",
+    "install-app": "node scripts/install-app.mjs"
+  },
+  "devDependencies": {
+    "@e2e-dev/mobile": "^0.13.1",
+    "@types/node": "^26.6.12",
+    "agent-device": "0.21.45",
+    "e2e": "^0.26.1",
+    "typescript": "^7.0.2"
+  }
+}

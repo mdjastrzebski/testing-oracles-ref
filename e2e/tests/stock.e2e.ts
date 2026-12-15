@@ -1,0 +1,38 @@
+import { test } from '@e2e-dev/mobile';
+import { expect } from 'e2e';
+
+import { openProduct, pickSize, products, start, within } from './helpers.ts';
+import { P2 } from './priority.ts';
+
+test('[P2] a sold-out product offers a back-in-stock alert instead of add to cart', P2, async ({ app, device, screen }) => {
+  await start({ app, device, screen });
+  await screen.getByTestId('category-accessories').tap();
+  await within(screen, 'catalog').scrollTo(`product-card-${products.watch.id}`);
+  await expect(screen.getByTestId(`product-card-${products.watch.id}-sold-out`)).toHaveText('Out of stock');
+
+  await openProduct(screen, products.watch.id);
+  await expect(screen.getByTestId('product-sold-out')).toHaveText('Out of stock');
+  await expect(screen.getByTestId('add-to-cart')).toBeHidden();
+
+  await screen.getByTestId('notify-me').tap();
+  await expect(screen.getByTestId('notify-me')).toHaveText("We'll let you know when it's back");
+});
+
+test('[P2] sold-out sizes are disabled and quantity is capped by stock', P2, async ({ app, device, screen }) => {
+  await start({ app, device, screen });
+  await screen.getByTestId('category-shoes').tap();
+  await openProduct(screen, products.trail.id);
+
+  await pickSize(screen, '42');
+  await expect(screen.getByTestId('size-38')).toBeDisabled();
+  await expect(screen.getByTestId('product-low-stock')).toHaveText('Only 2 left');
+
+  await within(screen, 'product').tap('product-quantity-increase');
+  await expect(screen.getByTestId('product-quantity-value')).toHaveText('2');
+  await expect(screen.getByTestId('product-quantity-increase')).toBeDisabled();
+
+  await screen.getByTestId('add-to-cart').tap();
+  await screen.getByTestId('tab-cart').tap();
+  await expect(screen.getByTestId('cart-line-p10-42-quantity-value')).toHaveText('2');
+  await expect(screen.getByTestId('cart-line-p10-42-quantity-increase')).toBeDisabled();
+});

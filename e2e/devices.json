@@ -1,0 +1,7 @@
+{
+  "//": "Simulators the e2e run uses, one worker each. Same iOS on all; the second has another screen size on purpose.",
+  "ios": [
+    { "name": "iPhone 17e (iOS 27.2)", "udid": "7D0026FF-35C6-4570-BD48-31AB9048FBDA" },
+    { "name": "iPhone 17 (iOS 27.2)", "udid": "359B5E7E-F835-4BD4-BD0F-6D91BACD1323" }
+  ]
+}

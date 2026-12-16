@@ -29,14 +29,17 @@ simulators. Each test starts with `app.clearState()`, so tests never depend
 on each other and any test can run on any simulator. The two screen sizes are
 on purpose: a helper that only works at one size fails on the other.
 
+On Android, build and install the Release app on a booted emulator, then run
+`bun run test:android --workers 1`. Tests marked `fixme` there still run on iOS.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on every pull request and on `main`. It builds
-the Release app, then runs the whole suite once on a new iPhone 17e simulator,
-with the same Xcode and iOS as above and no retries. The iPhone 17 screen size
-is only covered by local runs. The runners are much slower than a Mac, so the
-config allows more time there. A failed run uploads its traces, the
-agent-device logs and a CPU and memory log as `e2e-results`.
+the Android Release app, then runs the whole suite once on a new Pixel 7
+emulator (Android 16, API 36), with no retries. iOS is only covered by local
+runs. The runners are slower than a Mac, so the config allows more time there.
+A failed run uploads its traces, the agent-device logs, the device log and a
+CPU and memory log as `e2e-results`.
 
 ## Priorities
 

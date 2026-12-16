@@ -131,7 +131,9 @@ function ProductCard({ product }: { product: Product }) {
       ]}>
       <Image source={product.image} style={styles.image} contentFit="cover" />
       <View style={styles.cardBody}>
-        {bug('card-name-clipped') ? <View style={styles.bugNameClip}>{name}</View> : name}
+        <View testID={`product-card-${product.id}-name-box`} style={bug('card-name-clipped') && styles.bugNameClip}>
+          {name}
+        </View>
         <AppText
           testID={`product-card-${product.id}-price`}
           variant="price"

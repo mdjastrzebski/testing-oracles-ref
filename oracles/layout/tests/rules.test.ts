@@ -180,3 +180,7 @@ test('generic: a text that is wider than its box', () => {
 test('generic: the same at a large text size', () => {
   includes(broken('cart-large-text', 'cart-total', () => ({ width: 60 })), 'text-fit: cart-total');
 });
+
+test('spec: a product name cut by the box around it', () => {
+  includes(findings(toScreen(loadSample('catalog-names-clipped').snapshot)), 'inside [name, name-box]');
+});

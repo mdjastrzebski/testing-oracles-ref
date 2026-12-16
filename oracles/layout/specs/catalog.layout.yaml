@@ -5,4 +5,5 @@ when: catalog-list
 each:
   product-card-*:
     - stacked: [name, price, sold-out?]
+    - inside: [name, name-box]
     - align-left: [name, price, sold-out?]

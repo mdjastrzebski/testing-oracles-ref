@@ -17,6 +17,10 @@ rules:
   # The labels next to the amounts are muted. The total stands out, and so does the button.
   - text-color: [cart-subtotal, cart-discount?, cart-shipping, cart-total]
     is: text
+  - text-color: [promo-error?]
+    is: danger
+  - text-color: [promo-applied?]
+    is: success
   - background: [cart-checkout]
     is: primary
   - background: [cart-summary]

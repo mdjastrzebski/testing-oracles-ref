@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "apps/*",
-    "e2e"
+    "e2e",
+    "oracles/*"
   ],
   "scripts": {
     "typecheck": "bun run --filter '*' typecheck",

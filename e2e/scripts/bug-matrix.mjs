@@ -7,14 +7,16 @@
 //   node scripts/bug-matrix.mjs id1 none         some bugs; "none" = no bug,
 //                                                with the tests of the others
 //   --record <dir>                               save a video of each run
+//   --layout <dir>                               save the layout of each run's
+//                                                screens, for oracles/layout
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { all: { type: 'boolean' }, record: { type: 'string' } },
+  options: { all: { type: 'boolean' }, record: { type: 'string' }, layout: { type: 'string' } },
 });
 const root = new URL('..', import.meta.url).pathname;
 const json = (file) => JSON.parse(readFileSync(join(root, file), 'utf8'));
@@ -39,7 +41,7 @@ async function run(bug, device) {
     : undefined;
   const e2e = spawn(join(root, 'node_modules/.bin/e2e'), args, {
     cwd: root,
-    env: { ...process.env, E2E_DEVICE: device, E2E_SESSION: `bugs-${device.slice(0, 8)}`, E2E_BUGS: bug === 'none' ? '' : bug },
+    env: { ...process.env, E2E_DEVICE: device, E2E_SESSION: `bugs-${device.slice(0, 8)}`, E2E_BUGS: bug === 'none' ? '' : bug, ...(values.layout ? { E2E_LAYOUT_DIR: join(resolve(values.layout), id) } : {}) },
   });
   let log = '';
   e2e.stdout.on('data', (chunk) => (log += chunk));

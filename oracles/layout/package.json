@@ -1,0 +1,25 @@
+{
+  "name": "@oracles/layout",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./capture": "./src/capture/with-layout-capture.ts"
+  },
+  "scripts": {
+    "check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/cli.ts check",
+    "report": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/cli.ts report",
+    "score": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/cli.ts score",
+    "sample": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/cli.ts sample",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'tests/*.test.ts'",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "e2e": "^0.26.1",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "pngjs": "^7.0.0",
+    "yaml": "^2.9.1"
+  }
+}

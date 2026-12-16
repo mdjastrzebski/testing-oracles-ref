@@ -1,0 +1,16 @@
+# What the app's design says, for the rules about texts and colours. See README.md.
+
+# The design tokens, read from the app so there is no copy to go stale.
+tokens: ../../apps/shop/src/theme/tokens.ts
+text-styles: type
+# One set of colours for each scheme, such as light and dark.
+colors: palette
+
+# Which width table in fonts/ a style's `fontFamily` uses. `default` is for
+# styles that do not name a font: those use the phone's own.
+fonts:
+  default: { android: roboto, ios: san-francisco }
+
+# Texts that the design shortens with "…" when they are long, and the lines they keep.
+may-shorten:
+  product-card-*-name: 2

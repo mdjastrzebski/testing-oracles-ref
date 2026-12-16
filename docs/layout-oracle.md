@@ -1,0 +1,217 @@
+# The layout oracle
+
+The layout oracle checks the layout and colours of every screen your tests
+visit. It finds content that people can't see, read or reach.
+
+| What people run into | What the oracle reports |
+|---|---|
+| <img src="https://github.com/user-attachments/assets/353b373b-9669-4c83-a86f-531961ae8ad0" width="200" alt="A German cart where the summary labels end in dots"><br>In German, the cart says "Gesamt…" | `text "Gesamtsumme" is cut off: it is 103.1 pt wide, in a box of 72 pt` |
+| <img src="https://github.com/user-attachments/assets/8a370569-ce83-4ce5-acd9-b71e4c9aa119" width="200" alt="A product page where the row of sizes runs off the screen after 43"><br>Nobody can buy size 45 | `size-45 runs 107.7 pt past the side of the screen` |
+| <img src="https://github.com/user-attachments/assets/f6593ae9-d2de-42e5-a682-389d98c9ad2b" width="200" alt="A cart in dark mode where the Total label is black on black"><br>In dark mode, "Total" disappears | `text "Total" is #141418 on #1A1A1F, a contrast of 1.06:1, under 4.5:1` |
+
+The tests that visit these screens all pass.
+
+## Use it
+
+Run the tests as usual, and name a folder for the saved screens. Use a new
+folder for each run.
+
+```bash
+cd e2e
+E2E_LAYOUT_DIR=.e2e/layout/my-run bun run test
+```
+
+Then check the folder. This needs no simulator, and takes about 20 seconds for
+the 240 screens of the whole suite.
+
+```bash
+cd ../oracles/layout
+bun run check ../../e2e/.e2e/layout/my-run
+```
+
+For Android, run `bun run test:android --workers 1` in the first step. The
+check is the same.
+
+## Read the report
+
+```
+✗ text "Gesamtsumme" is cut off: it is 102.4 pt wide, in a box of 72 pt
+    generic rule text-fit
+    [P2] switch to German, then browse and check out, step 7, before tap
+? not checked: under-keyboard: no field was being typed in
+```
+
+A `✗` is a finding: what is wrong, which rule says so, and where in which test
+it was first seen. The `check` command fails when there is at least one. The
+e2e run itself stays green.
+
+A `?` is something the oracle could not judge, with the reason. Read these
+too. A rule that never had a chance to run has not passed.
+
+On GitHub, the `e2e` job of [CI](../e2e/README.md#ci) does this on every run. It
+puts the findings next to the test results, on the run's summary page and in a
+comment on the pull request, and fails when there are any.
+
+When you get a finding, there are three things it can mean:
+
+- **The app is wrong.** Fix the app.
+- **The design changed.** Update the rule in the spec file.
+- **The oracle is wrong.** Save the screen as a sample and fix the rule. The
+  [reference](../oracles/layout/README.md#changing-it) shows how.
+
+## Use it with a coding agent
+
+`check` prints text and exits with an error when there are findings, so an agent
+can run it like any other check. Tell it how in your `AGENTS.md`:
+
+```md
+After a UI change, run the e2e tests that visit the screen with
+`E2E_LAYOUT_DIR` set to a new folder, then run the layout oracle on that folder.
+Fix each finding in the app. Don't change the oracle's rules or spec files to
+make a finding go away. If a rule looks wrong, stop and ask.
+Report what is listed as "not checked".
+```
+
+The rule about spec files matters. An agent that may edit the rules can make the
+check pass without fixing the app.
+
+On iOS, a clean run of this app still has [five findings](#results). Tell the
+agent about known false alarms, or it will try to fix them.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Your e2e tests] -->|before each action| B[Saved screens]
+  B --> C[Generic rules]
+  B --> D[Your spec files]
+  C --> E[Findings and gaps]
+  D --> E
+```
+
+**Saving screens.** A small wrapper around the test engine saves the screen before
+each tap or typed text, and at the end of each test. It waits for the screen to
+hold still first. A saved screen is a list of elements with their text and
+position, plus a screenshot.
+
+**Checking.** Most rules are arithmetic on positions. Two boxes share space,
+or a button ends to the right of where the screen ends. The screenshot is used
+for colours only and is never compared with an older one, so there are no
+baseline images to approve.
+
+**Reporting.** The same saved screens and rules always give the same answer.
+No AI model is involved.
+
+### Generic rules
+
+Generic rules hold for any app, so they run on every screen without setup.
+They look for:
+
+- content that is off-screen, overlapping, cut off or stuck under a bar
+- text that is hard to read
+- controls that are too small to tap
+- fields behind the keyboard
+- columns of amounts that don't line up
+
+The
+[reference](../oracles/layout/README.md#generic-rules) has the full list with
+its limits.
+
+### Spec files
+
+No general rule knows that your Checkout button is blue, or that product photos
+are square. A short spec file for a screen says so:
+
+```yaml
+screen: cart
+when: cart-summary        # applies whenever this element is on the screen
+rules:
+  - align-right: [cart-subtotal, cart-discount?, cart-total]
+  - background: [cart-checkout]
+    is: primary           # a colour from the app's design tokens
+each:
+  cart-line-*:            # every product in the cart
+    - min-size: [quantity-decrease, remove]
+      width: 44
+      height: 44
+```
+
+The names are the app's `testID`s. Specs describe how elements relate, never
+where they are. The same file therefore works on iOS and Android, on any phone
+size, in German and at large text sizes.
+
+The shop has specs for its [cart](../oracles/layout/specs/cart.layout.yaml),
+[catalog](../oracles/layout/specs/catalog.layout.yaml) and
+[product page](../oracles/layout/specs/product.layout.yaml). To decide if a
+rule belongs in a spec, ask: would a designer call it a bug if this broke?
+
+### How it finds text that is cut off
+
+When a phone shows "Gesamt…", it still reports the full word. Nothing in the
+data says that anything is missing.
+
+The oracle works it out instead. It knows how wide each
+character is in the app's fonts. From that it works out the room a text needs at
+the current text size, and compares it with the box. Text that a design shortens
+on purpose, such as a long product name, can be listed as an exception.
+
+## Results
+
+Measured on 2026-12-16, with saved runs from an iPhone 17 and an iPhone 17e
+(iOS 27.2) and from an Android 16 emulator.
+
+| | iOS | Android |
+|---|---|---|
+| Planted layout bugs found | 16 of 16 | 13 of 13 |
+| Planted colour bugs found | 8 of 8 | 8 of 8 |
+| Findings with no bugs planted, whole suite | 5 on 240 screens | 0 on 238 screens |
+
+Three of the 16 layout bugs don't show on Android, so they are not counted
+there. A bug counts as found only when a finding is about that bug.
+
+The five iOS findings look like false alarms. Four are about parts that belong
+to iOS, such as the keys of its keyboard. The fifth is a field that kept the
+focus after the form scrolled on.
+
+The same people planted the bugs and wrote the rules, so this score is a best
+case. The oracle also found bugs that nobody planted:
+
+- The sign-in, sign-up and review sheets opened with their first content partly
+  under the header.
+- The main blue, the low-stock orange and the cart badge had less contrast than
+  the accessibility guideline WCAG asks for.
+
+Both are fixed in the app.
+
+## What it can't see
+
+- What a picture shows, or whether a text is true. It measures boxes, text and
+  colours.
+- Screens that no test visits.
+- Elements hidden from screen readers. The oracle reads the same list they do.
+- A covered field on Android, as the tests fill fields there without opening
+  the keyboard.
+
+The reference has the [complete list of limits](../oracles/layout/README.md#limits).
+
+## Use it in your own app
+
+The oracle is not a published package. You can copy `oracles/layout`
+and adapt it, if your app has e2e mobile tests:
+
+1. Wrap the engine and add the reporter, as in
+   [`e2e.config.ts`](../e2e/e2e.config.ts).
+2. Point [`design.yaml`](../oracles/layout/design.yaml) at your own text
+   styles, colours and fonts.
+3. Replace the files in `specs/` with your own. Begin with none: the generic
+   rules already run.
+
+It relies on parts of e2e that may change between versions, so check it when
+you upgrade. The reference explains [which
+parts](../oracles/layout/README.md#how-it-captures).
+
+## Next
+
+- [Switch on a planted bug](bugs.md) and see if the oracle finds it
+- [Write a spec file](../oracles/layout/README.md#spec-files)
+- [Read what other oracles must prove](../oracles/README.md)

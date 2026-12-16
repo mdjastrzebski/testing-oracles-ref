@@ -40,8 +40,17 @@ the app can take longer than the tests allow.
 the Android Release app, then runs the whole suite once on a new Pixel 7
 emulator (Android 16, API 36), with no retries. iOS is only covered by local
 runs. The runners are slower than a Mac, so the config allows more time there.
-A failed run uploads its traces, the agent-device logs, the device log and a
-CPU and memory log as `e2e-results`.
+
+The run also saves its screens, and the [layout oracle](../oracles/layout/README.md)
+checks them afterwards. The run's summary page on GitHub has one table with the
+result, the layout problems and the time of each test, and a list of the
+problems. A layout problem fails the job, even when every test passed.
+
+On a pull request, the same report is also a comment, which each run updates.
+Pull requests from forks don't get one, as GitHub gives them a read-only token.
+
+A failed job uploads its traces, the saved screens, the agent-device logs, the
+device log and a CPU and memory log as `e2e-results`.
 
 ## Priorities
 

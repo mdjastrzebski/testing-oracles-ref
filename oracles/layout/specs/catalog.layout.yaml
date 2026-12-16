@@ -1,0 +1,19 @@
+# What the catalog must look like. See cart.layout.yaml and ../README.md.
+screen: catalog
+when: catalog-list
+
+each:
+  # The chosen category stands out from the others.
+  category-*:
+    - background: [$self]
+      is: { default: surface, selected: primary }
+    - text-color: [$self]
+      is: { default: text, selected: onPrimary }
+  product-card-*:
+    - stacked: [name, price, sold-out?]
+    - inside: [name, name-box]
+    - align-left: [name, price, sold-out?]
+    - text-color: [price]
+      is: text
+    - text-color: [sold-out?]
+      is: danger

@@ -46,8 +46,21 @@
       "name": "@oracles/e2e",
       "devDependencies": {
         "@e2e-dev/mobile": "^0.13.1",
+        "@oracles/layout": "workspace:*",
         "@types/node": "^26.6.12",
         "agent-device": "0.21.45",
+        "e2e": "^0.26.1",
+        "typescript": "^7.0.2",
+      },
+    },
+    "oracles/layout": {
+      "name": "@oracles/layout",
+      "dependencies": {
+        "pngjs": "^7.0.0",
+        "yaml": "^2.9.1",
+      },
+      "devDependencies": {
+        "@types/node": "^26.6.12",
         "e2e": "^0.26.1",
         "typescript": "^7.0.2",
       },
@@ -387,6 +400,8 @@
     "@noxcturnal/noxcturnal-win32-x64-msvc": ["@noxcturnal/noxcturnal-win32-x64-msvc@0.2.2", "", { "os": "win32", "cpu": "x64" }, "sha512-zqRib9EDbcss5j6x+nQYJ0Uu1cxIjt3q4Qa5obdwIPPh0f9sRvwUD7WR8eT5CUwBc/bIkBoRQHgymkHauc1Udg=="],
 
     "@oracles/e2e": ["@oracles/e2e@workspace:e2e"],
+
+    "@oracles/layout": ["@oracles/layout@workspace:oracles/layout"],
 
     "@oracles/shop": ["@oracles/shop@workspace:apps/shop"],
 

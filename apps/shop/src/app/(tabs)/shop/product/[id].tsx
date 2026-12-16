@@ -10,7 +10,7 @@ import { isSoldOut, LOW_STOCK, stockFor, type Product } from '@/data/products';
 import { useColors, useFormatDate, useMoney, useT } from '@/state/prefs';
 import { FREE_SHIPPING_THRESHOLD_USD } from '@/state/pricing';
 import { lineKey, useAppState, useCurrentUser, useDispatch } from '@/state/store';
-import { MIN_TOUCH, space } from '@/theme/tokens';
+import { MIN_TOUCH, palette, space } from '@/theme/tokens';
 
 const BAR_HEIGHT = 76;
 
@@ -102,7 +102,7 @@ export default function ProductScreen() {
               {t('product.outOfStock')}
             </AppText>
           ) : lowStock ? (
-            <AppText testID="product-low-stock" variant="bodyStrong" color={colors.warning}>
+            <AppText testID="product-low-stock" variant="bodyStrong" color={bug('low-stock-wrong-color') ? colors.success : colors.warning}>
               {t('product.lowStock', { count: available })}
             </AppText>
           ) : null}
@@ -155,7 +155,7 @@ export default function ProductScreen() {
 
           <View style={styles.section}>
             <AppText variant="bodyStrong">{t('product.description')}</AppText>
-            <AppText testID="product-description" muted>
+            <AppText testID="product-description" muted color={bug('description-faint') ? '#A9A9B2' : undefined}>
               {product.description}
             </AppText>
           </View>
@@ -166,7 +166,7 @@ export default function ProductScreen() {
 
       <View
         testID="product-bar"
-        style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+        style={[styles.bar, { backgroundColor: bug('dark-bar-light') ? palette.light.surface : colors.surface, borderTopColor: colors.border }]}>
         {added ? (
           <AppText testID="product-added" variant="bodyStrong" color={colors.success} style={styles.added}>
             ✓ {t('product.added')}

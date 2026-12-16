@@ -1,6 +1,6 @@
-# Seeded layout bugs
+# Seeded layout and colour bugs
 
-16 layout bugs that the e2e tests do not catch. They are off by default, and
+24 bugs, 16 in layout and 8 in colours, that the e2e tests do not catch. They are off by default, and
 each turns on with a launch argument. The code is behind `bug('<id>')` calls;
 the ids are in `apps/shop/src/bugs/index.ts`.
 
@@ -47,12 +47,28 @@ uses, from `e2e/bugs.json`; others may pass the same screen.
 | `bar-covers-review` | Occlusion | Product | The sticky bar covers "Write a review", even at the end of the page. | Sold-out product | sold-out product offers |
 | `keyboard-covers-promo` | Occlusion | Cart | The keyboard covers the promo field while typing. | Full cart | full cart |
 | `large-text-clipped` | Clipping | Cart | Summary rows are cut off. | Large system text | large system text |
+| `description-faint` | Contrast | Product | The description is light grey on white. | Light mode | guests are asked |
+| `placeholder-faint` | Contrast | Cart | The hint in the empty promo field is hard to read. | Light mode | promo codes |
+| `button-label-faint` | Contrast | Every screen | The labels of blue buttons are pale blue. | Always | change quantity |
+| `dark-bar-light` | Wrong colour | Product | The bar at the bottom stays white in dark mode. | Dark mode | dark mode with PLN |
+| `checkout-wrong-color` | Wrong colour | Cart | The checkout button is green instead of blue. | Always | change quantity |
+| `low-stock-wrong-color` | Wrong colour | Product | The low-stock warning is green, as if all were well. | Low stock | sold-out sizes |
+| `promo-error-gray` | Wrong colour | Cart | The promo code error is grey instead of red. | Invalid promo code | promo codes |
+| `chip-selection-hidden` | Wrong colour | Catalog, product | The selected category or size looks like the others. | Always | category filter |
+
+Two bugs do not show on Android: its header never covers the list
+(`address-under-header`), and on a Pixel 7 sized screen the review button ends
+above the bar (`bar-covers-review`). `keyboard-covers-promo` turns off a
+setting that only iOS has.
 
 ## Verified
 
 On 2026-12-15, on iPhone 17e and iPhone 17 (iOS 27.2), each bug was visible in
 a recording of its test, and that test passed. The whole suite has not been run
 per bug yet.
+
+On 2026-12-16, the test of each of the 8 colour bugs passed with the bug on,
+on iPhone 17e and an Android emulator. The whole suite was not run with them.
 
 ## Screenshots
 

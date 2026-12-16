@@ -63,7 +63,12 @@ export default function CartScreen() {
           testID="cart-shipping"
         />
         <SummaryRow label={t('cart.total')} value={money(totals.totalUsd)} testID="cart-total" strong />
-        <Button testID="cart-checkout" label={t('cart.checkout')} onPress={() => router.push('/cart/checkout')} />
+        <Button
+          testID="cart-checkout"
+          label={t('cart.checkout')}
+          onPress={() => router.push('/cart/checkout')}
+          style={bug('checkout-wrong-color') && { backgroundColor: colors.success }}
+        />
       </View>
     </View>
   );
@@ -112,7 +117,7 @@ function PromoCode({ subtotalUsd }: { subtotalUsd: number }) {
           testID="promo-input"
           accessibilityLabel={t('promo.label')}
           placeholder={t('promo.label')}
-          placeholderTextColor={colors.textMuted}
+          placeholderTextColor={bug('placeholder-faint') ? '#C7C7CC' : colors.textMuted}
           value={code}
           onChangeText={(text) => {
             setCode(text);
@@ -130,7 +135,7 @@ function PromoCode({ subtotalUsd }: { subtotalUsd: number }) {
         <Button testID="promo-apply" variant="secondary" label={t('promo.apply')} onPress={apply} disabled={!code.trim()} />
       </View>
       {error ? (
-        <AppText testID="promo-error" variant="caption" color={colors.danger}>
+        <AppText testID="promo-error" variant="caption" color={bug('promo-error-gray') ? colors.textMuted : colors.danger}>
           {error}
         </AppText>
       ) : null}

@@ -47,7 +47,11 @@ export default function SignInScreen() {
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: colors.background }]}
       behavior="padding">
-      <ScrollView testID="sign-in" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        testID="sign-in"
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled">
         {authError ? <Banner testID="sign-in-error" tone="error" message={t('auth.error.invalid')} /> : null}
         <Card style={styles.card}>
           <TextField

@@ -1,0 +1,88 @@
+import { bottom, isText, nameOf, type Element, type Screen } from '../screen.ts';
+import { IOS_FACTORS, scaled } from '../text-size.ts';
+import type { Design } from '../design.ts';
+import { linesOf, widthOf, type TextStyle } from '../text.ts';
+import { points, TOLERANCE, type Finding, type Rule } from './rule.ts';
+
+/** Adding up characters ignores how pairs of letters close up, which makes a text up to 4% too wide. */
+const SLACK = 1.05;
+
+/**
+ * Texts that need more room than their box has, so the phone cuts them off or
+ * ends them with "…". A capture always holds the full text.
+ *
+ * It does not hold the style, so every style whose lines fill the box exactly
+ * is tried, and a text is reported only when it fits in none of them.
+ */
+export const textFit = (design: Design): Rule => ({
+  name: 'text-fit',
+  check(screen) {
+    const texts = screen.elements.filter((element) => isText(element) && isChecked(element, screen, design));
+    if (!texts.length) return { findings: [], notChecked: 'no text was completely in view' };
+    const styles = stylesOn(screen, texts, design);
+    if (!styles) return { findings: [], notChecked: 'most texts are in none of the text styles, at any text size' };
+
+    const findings = texts.flatMap((element): Finding[] => {
+      const { box, label } = element;
+      const exact = styles.filter((style) => fills(box.height, style));
+      const kept = design.mayShorten(element.id) ?? Infinity;
+      const tries = (exact.length ? exact : styles).map((style) => ({
+        style,
+        needed: Math.min(kept, linesOf(label, style, box.width * SLACK + TOLERANCE)),
+      }));
+      if (tries.some(({ style, needed }) => needed * style.lineHeight <= box.height + TOLERANCE)) return [];
+      // The style that comes closest, so the report never overstates it.
+      const { style, needed } = tries.sort((a, b) => a.needed * a.style.lineHeight - b.needed * b.style.lineHeight)[0]!;
+      const room = Math.floor((box.height + TOLERANCE) / style.lineHeight);
+      const width = room === 1 && needed > 1 ? `: it is ${points(widthOf(label, style)!)} wide, in a box of ${points(box.width)}` : '';
+      return [
+        {
+          rule: 'text-fit',
+          elements: { [nameOf(element)]: box },
+          message: exact.length
+            ? `${nameOf(element)} is cut off${width || `: it needs ${needed} lines, and its box has ${room}`}`
+            : `${nameOf(element)} is cut off: its box is ${points(box.height)} high, and it needs ${points(needed * style.lineHeight)}`,
+        },
+      ];
+    });
+    return { findings };
+  },
+});
+
+/** Phones round every line to a whole pixel, which is under half a point. */
+const ROUNDING = 0.5;
+
+/** Whether whole lines of this style, one or more, are as high as the box. */
+function fills(height: number, { lineHeight }: TextStyle): boolean {
+  const lines = Math.round(height / lineHeight);
+  return lines > 0 && Math.abs(height - lines * lineHeight) < lines * ROUNDING;
+}
+
+function isChecked(element: Element, screen: Screen, design: Design): boolean {
+  const { box, label, cut } = element;
+  if (box.width < 1 || box.height < 1 || cut?.width || cut?.height) return false;
+  if (!/[\p{L}\p{N}]/u.test(label) || widthOf(label, design.styles[screen.trimmed ? 'android' : 'ios'][0]!) === undefined) return false;
+  // The system draws the texts in its bars, in styles of its own.
+  for (let parent = element.parent; parent; parent = parent.parent) if (parent.kind === 'navigation-bar') return false;
+  return !(screen.tabBar && box.y >= screen.tabBar.y && bottom(box) <= bottom(screen.tabBar));
+}
+
+/**
+ * The styles at the text size of this screen. Android's setting is in the
+ * capture. On iOS it is worked out from the lines, as an app can be started
+ * with a size of its own: the right one is where most texts fill whole lines.
+ */
+function stylesOn(screen: Screen, texts: Element[], design: Design): TextStyle[] | undefined {
+  const platform = screen.trimmed ? 'android' : 'ios';
+  const factors = platform === 'android' ? [Number(screen.textSize ?? 1)] : IOS_FACTORS;
+  const lines = (height: number, styles: TextStyle[]) => styles.filter((style) => fills(height, style)).map((style) => Math.round(height / style.lineHeight));
+  const [best] = factors
+    .map((factor) => {
+      const styles = design.styles[platform].map((style) => scaled(style, platform, factor));
+      const filled = texts.map(({ box }) => lines(box.height, styles)).filter((counts) => counts.length);
+      return { factor, styles, filled: filled.length, lines: filled.reduce((sum, counts) => sum + Math.min(...counts), 0) };
+    })
+    // When two explain as many texts: the normal size, or else the one that takes fewer lines for it.
+    .sort((a, b) => b.filled - a.filled || Number(b.factor === 1) - Number(a.factor === 1) || a.lines - b.lines);
+  return best && best.filled >= texts.length / 2 ? best.styles : undefined;
+}

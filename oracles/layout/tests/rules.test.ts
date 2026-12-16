@@ -1,0 +1,260 @@
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { test } from 'node:test';
+
+import type { Rect } from '../src/capture/format.ts';
+import { genericRules } from '../src/rules/generic.ts';
+import { textFit } from '../src/rules/text-fit.ts';
+import { loadSample } from '../src/sample.ts';
+import { overlap, toScreen, type Element, type Screen } from '../src/screen.ts';
+import { appliesTo, loadSpecs, specRules } from '../src/spec.ts';
+import { loadDesign } from '../src/design.ts';
+
+const root = new URL('..', import.meta.url).pathname;
+const specs = loadSpecs(`${root}specs`);
+const design = await loadDesign(`${root}design.yaml`);
+const samples = readdirSync(`${root}samples`).map((file) => file.replace('.json', ''));
+
+/** Every finding on a screen, as `rule: elements`. */
+function findings(screen: Screen) {
+  const rules = [...genericRules, textFit(design), ...specs.filter((spec) => appliesTo(spec, screen)).flatMap((spec) => specRules(spec, design))];
+  return rules.flatMap((rule) => rule.check(screen).findings.map((f) => `${f.rule}: ${Object.keys(f.elements).join(', ')}`));
+}
+
+/** A clean screen with one element moved or resized, as a layout bug would. */
+function broken(sample: string, id: string, change: (box: Rect) => Partial<Rect>) {
+  const screen = toScreen(loadSample(sample).snapshot);
+  const element = screen.elements.find((e) => e.id === id);
+  assert.ok(element, `${sample} has no ${id}`);
+  element.box = { ...element.box, ...change(element.box) };
+  return findings(screen);
+}
+
+const includes = (found: string[], text: string) =>
+  assert.ok(found.some((finding) => finding.includes(text)), `expected "${text}" in:\n${found.join('\n') || '(no findings)'}`);
+
+for (const name of samples) {
+  const sample = loadSample(name);
+  test(`${name}: ${sample.bugs.length ? `finds ${sample.bugs.join(', ')}` : 'nothing is wrong'}`, () => {
+    const found = findings(toScreen(sample.snapshot, sample.scrolled));
+    if (sample.bugs.length) assert.notDeepEqual(found, []);
+    else assert.deepEqual(found, []);
+  });
+}
+
+test('generic: an element past the side of the screen', () => {
+  includes(broken('cart-full-discount', 'cart-line-p13-remove', () => ({ x: 380 })), 'off-screen: cart-line-p13-remove');
+});
+
+test('generic: chips past the side of a sideways scroller are fine', () => {
+  const screen = toScreen(loadSample('catalog').snapshot);
+  const chip = screen.elements.find((e) => e.id === 'category-accessories')!;
+  assert.ok(chip.box.x + chip.box.width > screen.box.width, 'the sample should have a chip that runs off-screen');
+  assert.deepEqual(findings(screen), []);
+});
+
+test('generic: text over text', () => {
+  includes(broken('cart-full-discount', 'cart-line-p13-price', (box) => ({ y: box.y - 12 })), 'overlap: cart-line-p13-name, cart-line-p13-price');
+});
+
+test('generic: a tiny button', () => {
+  includes(broken('cart-full-discount', 'cart-line-p13-quantity-decrease', () => ({ width: 20, height: 20 })), 'touch-target: cart-line-p13-quantity-decrease');
+});
+
+test('generic: the clear button iOS draws in a text field is not the app\'s to size, a small button of the app is', () => {
+  const screen = toScreen(loadSample('cart-full-keyboard').snapshot);
+  const field = screen.elements.find((e) => e.id === 'promo-input')!;
+  const box = { x: field.box.x + 5, y: field.box.y + 5, width: 18, height: 18 };
+  const clear: Element = { kind: 'button', label: 'Clear text', box, focused: false, disabled: false, selected: false, checked: false, parent: field };
+  screen.elements.push(clear);
+  const touch = () => findings(screen).filter((f) => f.startsWith('touch-target'));
+  assert.deepEqual(touch(), []);
+  clear.id = 'own-button';
+  assert.equal(touch().length, 1);
+  clear.id = undefined;
+  clear.parent = field.parent;
+  assert.equal(touch().length, 1);
+});
+
+test('generic: the keyboard over the field being typed in', () => {
+  includes(broken('cart-full-keyboard', 'promo-input', () => ({ y: 560 })), 'under-keyboard: promo-input');
+});
+
+test('spec: amounts that are not aligned', () => {
+  includes(broken('cart-full-discount', 'cart-shipping', (box) => ({ x: box.x - 40 })), 'cart: align-right');
+});
+
+test('spec: uneven stepper buttons that are still big enough', () => {
+  includes(broken('cart-full-discount', 'cart-line-p01-M-quantity-decrease', () => ({ width: 48 })), 'same-size');
+});
+
+test('spec: the cart list running under the summary', () => {
+  includes(broken('cart-large-text', 'cart-list', (box) => ({ height: box.height + 60 })), 'cart: stacked [cart-list, cart-summary, $tab-bar]');
+});
+
+test('a missing element is reported as not checked, not as fine', () => {
+  const screen = toScreen(loadSample('cart-full-discount').snapshot);
+  screen.elements = screen.elements.filter((e) => e.id !== 'cart-shipping');
+  const rule = specs.flatMap((spec) => specRules(spec, design)).find((r) => r.name.includes('align-right'))!;
+  assert.deepEqual(rule.check(screen), { findings: [], notChecked: 'no cart-shipping' });
+});
+
+test('a field in focus without a keyboard on the screen is not checked', () => {
+  const screen = toScreen(loadSample('cart-full-keyboard').snapshot);
+  delete screen.keyboard;
+  const rule = genericRules.find((r) => r.name === 'under-keyboard')!;
+  assert.match(rule.check(screen).notChecked ?? '', /no keyboard/);
+});
+
+test('a field the test scrolled away from is not checked, covered or not', () => {
+  const rule = genericRules.find((r) => r.name === 'under-keyboard')!;
+  for (const name of ['checkout-scrolled-from-field', 'cart-full-keyboard']) {
+    assert.match(rule.check(toScreen(loadSample(name).snapshot, true)).notChecked ?? '', /scrolled/);
+  }
+  // Runs saved before captures told about scrolls are checked as they were.
+  const old = rule.check(toScreen(loadSample('checkout-scrolled-from-field').snapshot));
+  assert.deepEqual(old.findings.map((f) => Object.keys(f.elements)), [['checkout-expiry', '$keyboard']]);
+});
+
+test('the keyboard\'s own keys are not app elements, but the tab bar under them is', () => {
+  // In this sample the globe and microphone keys are Buttons next to the branch that holds the Keyboard, and slide over the tab bar.
+  const { snapshot } = loadSample('keyboard-globe-and-dictation-keys');
+  const screen = toScreen(snapshot);
+  assert.deepEqual(screen.elements.filter((e) => e.kind === 'button' && e.box.y > 760 && e.box.y < 800).map((e) => e.id), ['tab-shop', 'tab-cart', 'tab-orders', 'tab-profile']);
+  assert.ok(screen.elements.some((e) => e.id === 'checkout-place-order'));
+  assert.ok(screen.tabBar && screen.keyboard);
+  // Nodes that are labelled by another language are no different.
+  const german = structuredClone(snapshot);
+  for (const node of german.nodes) if (node.label === 'Next keyboard' || node.identifier === 'dictation') node.label = 'Nächste Tastatur';
+  assert.deepEqual(findings(toScreen(german)), []);
+});
+
+test('the keyboard branch never takes the app with it', () => {
+  const { snapshot } = loadSample('keyboard-globe-and-dictation-keys');
+  const keys = (nodes: typeof snapshot.nodes) => toScreen({ ...snapshot, nodes }).elements.filter((e) => e.label === 'Next keyboard' && e.kind === 'button').length;
+  const keyboard = snapshot.nodes.find((n) => n.kind === 'keyboard')!;
+  const at = (index: number) => snapshot.nodes.find((n) => n.index === index)!;
+  assert.equal(keys(snapshot.nodes), 0);
+
+  // The Keyboard directly under the screen-sized wrapper: that wrapper may be the app's own window, so only the Keyboard goes.
+  const wrapper = at(at(at(keyboard.parentIndex!).parentIndex!).parentIndex!);
+  assert.deepEqual(wrapper.rect, snapshot.nodes[0]!.rect);
+  const flat = structuredClone(snapshot.nodes);
+  const kb = flat.find((n) => n.kind === 'keyboard')!;
+  kb.parentIndex = wrapper.index;
+  assert.equal(keys(flat), 1);
+
+  // An app field in the same branch as the Keyboard, above it: the branch is not the keyboard's alone.
+  const mixed = structuredClone(snapshot.nodes);
+  const field = mixed.find((n) => n.identifier === 'checkout-street')!;
+  field.parentIndex = at(keyboard.parentIndex!).parentIndex!;
+  field.rect = { ...field.rect!, y: 100 };
+  assert.equal(keys(mixed), 1);
+});
+
+test('android: boxes are in dp and only the app counts', () => {
+  const screen = toScreen(loadSample('android-cart').snapshot);
+  assert.equal(Math.round(screen.box.width), 411);
+  assert.ok(screen.trimmed);
+  assert.ok(!screen.elements.some((e) => e.id?.startsWith('com.android.systemui')), 'the status bar is not part of the app');
+  assert.ok(screen.header && screen.tabBar, 'the app bar and the tab bar are found');
+});
+
+test('android: controls past the side of the screen, cut or completely hidden', () => {
+  const found = findings(toScreen(loadSample('android-product-all-bugs').snapshot));
+  includes(found, 'off-screen: size-44');
+  includes(found, 'off-screen: size-45');
+  assert.ok(!found.some((finding) => finding.includes('size-43')));
+});
+
+test('android: chips past the side of a sideways scroller are fine', () => {
+  const screen = toScreen(loadSample('android-catalog').snapshot);
+  const chip = screen.elements.find((e) => e.id === 'category-accessories')!;
+  assert.equal(Math.round(chip.box.x + chip.box.width), Math.round(screen.box.width), 'the sample should have a chip that is cut');
+  assert.deepEqual(findings(screen), []);
+});
+
+test('android: a control that is partly scrolled away is not too small', () => {
+  const screen = toScreen(loadSample('android-cart').snapshot);
+  const button = screen.elements.find((e) => e.id === 'cart-line-p01-M-quantity-decrease')!;
+  button.box = { ...button.box, height: 10 };
+  const touch = (found: string[]) => found.filter((finding) => finding.startsWith('touch-target') || finding.includes('-size'));
+  assert.notDeepEqual(touch(findings(screen)), []);
+  button.cut = { width: false, height: true };
+  assert.deepEqual(touch(findings(screen)), []);
+});
+
+test('a row with a missing element does not hide problems in the rows after it', () => {
+  const screen = toScreen(loadSample('cart-full-discount').snapshot);
+  const [first, ...others] = screen.elements.filter((e) => /^cart-line-.*-remove$/.test(e.id ?? ''));
+  assert.ok(first && others.length, 'the sample should have several rows');
+  screen.elements = screen.elements.filter((e) => e !== first);
+  const last = others.at(-1)!;
+  last.box = { ...last.box, x: 380 };
+  includes(findings(screen), `inside [remove, $self]: ${last.id}`);
+});
+
+test('generic: content that is too short to scroll out from under the header', () => {
+  includes(findings(toScreen(loadSample('addresses-under-header').snapshot)), 'stuck-under-bar: address-a1, the header');
+});
+
+test('generic: a sticky bar over the end of the content', () => {
+  includes(findings(toScreen(loadSample('product-bar-covers-review').snapshot)), 'stuck-under-bar: write-review, product-bar');
+});
+
+test('generic: content that passes under a bar while it scrolls is fine', () => {
+  const screen = toScreen(loadSample('product-sold-out-scrolling').snapshot);
+  const [review, bar] = ['write-review', 'product-bar'].map((id) => screen.elements.find((e) => e.id === id)!);
+  assert.ok(overlap(review!.box, bar!.box) > 0 || review!.box.y > bar!.box.y, 'the sample should have content behind the bar');
+  assert.deepEqual(findings(screen), []);
+});
+
+test('generic: amounts that line up on neither side', () => {
+  includes(findings(toScreen(loadSample('android-order-totals-misaligned').snapshot)), 'ragged-values');
+});
+
+test('generic: a title and the title of the sheet over it are on two screens', () => {
+  const screen = toScreen(loadSample('product-sold-out-end').snapshot);
+  const bar = screen.elements.find((e) => e.kind === 'navigation-bar')!;
+  const title = screen.elements.find((e) => e.parent === bar && e.kind === 'text')!;
+  const add = (parent: Element, kind: string, box: Rect): Element => {
+    const element: Element = { kind, label: 'Sheet', box, focused: false, disabled: false, selected: false, checked: false, parent };
+    screen.elements.push(element);
+    return element;
+  };
+  const sheet = add(bar.parent!, 'navigation-bar', { ...bar.box, y: bar.box.y + 16 });
+  add(sheet, 'text', { ...title.box, y: title.box.y + 10 });
+  const overlaps = () => findings(screen).filter((finding) => finding.startsWith('overlap'));
+  assert.deepEqual(overlaps(), []);
+  add(bar, 'text', { ...title.box, y: title.box.y + 10 });
+  assert.notDeepEqual(overlaps(), []);
+});
+
+test('spec: amounts cut off at a large text size', () => {
+  includes(findings(toScreen(loadSample('android-cart-large-text-clipped').snapshot)), 'same-height');
+});
+
+test('generic: a text that is wider than its box', () => {
+  includes(broken('cart-full-discount', 'cart-total', () => ({ width: 30 })), 'text-fit: cart-total');
+});
+
+test('generic: the same at a large text size', () => {
+  includes(broken('cart-large-text', 'cart-total', () => ({ width: 60 })), 'text-fit: cart-total');
+});
+
+test('spec: a product name cut by the box around it', () => {
+  includes(findings(toScreen(loadSample('catalog-names-clipped').snapshot)), 'inside [name, name-box]');
+});
+
+test('spec: a stretched photo', () => {
+  includes(findings(toScreen(loadSample('android-product-all-bugs').snapshot)), 'aspect-ratio [product-image]: product-image');
+  includes(broken('product-sold-out-end', 'product-image', (box) => ({ height: box.height / 1.5 })), 'aspect-ratio');
+});
+
+test('android: an element at the top of a page is only cut when the page is scrolled', () => {
+  const { snapshot } = loadSample('android-product-all-bugs');
+  const cut = (hiddenContentAbove: boolean) =>
+    toScreen({ ...snapshot, nodes: snapshot.nodes.map((node) => (node.identifier === 'product-scroll' ? { ...node, hiddenContentAbove } : node)) }).elements.find((e) => e.id === 'product-image')!.cut!.height;
+  assert.equal(cut(false), false);
+  assert.equal(cut(true), true);
+});

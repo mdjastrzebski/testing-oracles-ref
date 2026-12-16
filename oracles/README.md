@@ -1,16 +1,9 @@
 # About oracles
 
-In testing, an *oracle* is whatever decides if a result is right. In most
-end-to-end tests that is a list of assertions: the badge says 2, the total is
-$38.00, the confirmation appears.
-
-Assertions only cover what their author thought of. Nobody writes "the total
-must be readable in dark mode" or "the size buttons must all be on the screen"
-for every screen, language and phone. So the
-tests pass even when the app has those bugs.
-
-Each oracle in this repo checks a single quality, such as layout, on every
-screen your tests already visit.
+An oracle decides if what a test run shows is correct. The oracles in this repo
+each check one general property, such as layout, on every screen your e2e tests
+visit. The [main README](../README.md) explains the idea. This page compares
+oracles with other checks, and says what we expect of each one.
 
 ## Catalog
 
@@ -57,4 +50,4 @@ says nothing about an oracle.
    seconds.
 4. Run it with and without the bugs. Publish both numbers.
 5. Write a guide in `docs/`, and add a row to the catalog above and to the
-   [main README](../README.md#oracles).
+   [main README](../README.md#oracles-in-this-repo).

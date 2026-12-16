@@ -1,16 +1,47 @@
 # Testing oracles
 
-This repo shows how to use **testing oracles** with end-to-end tests. An oracle
-is an extra check that runs on the screens your tests already visit. It finds
-bugs the tests have no assertion for, such as broken layout.
+A reference repo for adding **testing oracles** to end-to-end tests. It has a
+React Native app, an ordinary [e2e](https://github.com/e2e-inc/e2e) test suite,
+a set of bugs that the suite misses, and oracles that find them.
 
-For example, a long product name pushes the Remove button off the screen in this
-cart:
+## What is a testing oracle?
+
+In testing, an oracle is whatever decides if the observed behavior is correct.
+An assertion is the most common one: it compares one value with the value its
+author expected.
+
+```ts
+await expect(screen.getByTestId('cart-line-p10-42-quantity-value')).toHaveText('2');
+```
+
+An assertion covers one fact on one screen. The oracles in this repo are
+broader. Each one checks a general property, such as "every control is on the
+screen" or "text is readable on its background", on every screen a test visits.
+
+The test still drives the app and asserts the outcome. The oracle checks what
+nobody wrote an assertion for.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[e2e test run] --> B[Recorded screens]
+  B --> C[Oracle rules]
+  C --> D[Findings]
+```
+
+1. **Record.** A wrapper around the test engine records the state of each screen
+   during a normal run. The tests don't change.
+2. **Check.** After the run, the oracle applies its rules to the recording. Some
+   rules hold for any app. Others describe your design, in a short spec file.
+3. **Report.** Each finding names the rule, the elements, the measurement and
+   the test step.
+
+In this cart, a long product name pushes the Remove button off the screen:
 
 <img src="https://github.com/user-attachments/assets/462f8af6-ffa6-4dd4-8ea6-e55b55f32637" width="260" alt="A cart with a long product name. The name runs off the right side of the screen, and there is no Remove button.">
 
-The test that visits the cart only checks the quantity, so it passes. The layout
-oracle reports the button:
+The assertion above passes, as the quantity is right. The layout oracle reports:
 
 ```
 ✗ cart-line-p10-42-remove runs 55.7 pt past the side of the screen
@@ -18,34 +49,43 @@ oracle reports the button:
     [P2] sold-out sizes are disabled and quantity is capped by stock, step 6, before end
 ```
 
-The repo contains a React Native shop app, 30 ordinary
-[e2e](https://github.com/e2e-inc/e2e) tests, a set of bugs those tests miss, and
-the oracles that look for them.
+## Why use one with coding agents?
 
-## Oracles
+A coding agent usually works until the tests pass. Anything the tests don't
+check, it can break without noticing. When the same agent also writes the tests,
+they tend to share its blind spots. Reviewing every screen by hand doesn't keep
+up with the amount of code that agents produce.
 
-A test follows a path through the app and checks the facts its author thought
-of. An oracle watches the same run and checks one quality on every screen along
-the way. You don't change the tests.
+An oracle helps in four ways:
 
-| Oracle | What it catches | Platforms |
+- **It widens the stop condition.** "Done" can mean that the tests pass and the
+  oracle has no findings, on every screen the tests reach.
+- **It gives feedback an agent can act on.** A finding is text with a test ID and
+  a measurement. The agent doesn't have to spot the problem in a screenshot.
+- **It is independent of the change.** The rules come from the platform, from
+  accessibility guidelines and from your design. They don't come from the code
+  under test.
+- **It is cheap to repeat.** The layout oracle is plain code. It uses no model
+  and no tokens, and the same recording always gives the same result.
+
+An oracle doesn't replace assertions or review. It can't tell if a price is
+correct or if a feature is the right one, and it only sees the screens your
+tests reach.
+
+## Oracles in this repo
+
+| Oracle | What it checks | Platforms |
 |---|---|---|
-| [Layout](docs/layout-oracle.md) | Content that is cut off, covered, overlapping, off-screen, too small to tap or hard to read | iOS, Android |
+| [Layout](docs/layout-oracle.md) | Content that is cut off, covered, overlapping, off-screen, too small to tap or hard to read, and colours that don't match the design | iOS, Android |
 
-Layout is the first one, and more will follow. [About oracles](oracles/README.md)
-explains the idea and what every oracle here has to prove.
+More will follow. [About oracles](oracles/README.md) compares them with other
+checks, and lists what each one has to prove.
 
-## Results
-
-We planted 24 bugs in the shop, called *seeded bugs* in the code: 16 in its
-layout and 8 in its colours. The tests that visit them still pass.
-
-The layout oracle finds all 24 on iOS, and the 21 that show on Android. It also
-found bugs that nobody planted. One example is a sign-in sheet that opened with
-its first field partly under the header. They are now fixed.
-
-The [results](docs/layout-oracle.md#results) show how we measured, and where the
-oracle raises false alarms.
+To measure an oracle, we plant bugs in the app that keep the tests green. The
+layout oracle finds all 24 of them on iOS, and all 21 that show on Android. It
+also found bugs that nobody planted, such as a sign-in sheet that opened partly
+under its header. See the [results](docs/layout-oracle.md#results), including
+the false alarms.
 
 ## Try it
 

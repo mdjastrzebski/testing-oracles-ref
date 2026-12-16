@@ -55,6 +55,25 @@ When you get a finding, there are three things it can mean:
 - **The oracle is wrong.** Save the screen as a sample and fix the rule. The
   [reference](../oracles/layout/README.md#changing-it) shows how.
 
+## Use it with a coding agent
+
+`check` prints text and exits with an error when there are findings, so an agent
+can run it like any other check. Tell it how in your `AGENTS.md`:
+
+```md
+After a UI change, run the e2e tests that visit the screen with
+`E2E_LAYOUT_DIR` set to a new folder, then run the layout oracle on that folder.
+Fix each finding in the app. Don't change the oracle's rules or spec files to
+make a finding go away. If a rule looks wrong, stop and ask.
+Report what is listed as "not checked".
+```
+
+The rule about spec files matters. An agent that may edit the rules can make the
+check pass without fixing the app.
+
+On iOS, a clean run of this app still has [five findings](#results). Tell the
+agent about known false alarms, or it will try to fix them.
+
 ## How it works
 
 ```mermaid

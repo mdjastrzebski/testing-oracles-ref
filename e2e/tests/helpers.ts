@@ -32,32 +32,44 @@ export const cards = {
   insufficientFunds: '4000000000009995',
 } as const;
 
+export function isAndroid(device: Device) {
+  return device.unstable_raw.platform === 'android';
+}
+
 /**
  * Starts the app on fresh seed data. The app reads `-user` and `-orders`
  * when it builds its seed, so a test that needs them relaunches right after
  * the reset, before anything is saved. `largeText` starts the app at iOS's
- * first accessibility text size, for this launch only: the simulator's own
- * setting stays as it is.
+ * first accessibility text size (on iOS for this launch only: the simulator's
+ * own setting stays as it is).
  */
 export async function start(
   { app, device, screen }: { app: { clearState(): Promise<void> }; device: Device; screen: Screen },
   { largeText, ...seed }: { user?: 'alex' | 'sam'; orders?: 'none'; largeText?: boolean } = {},
 ) {
+  const android = isAndroid(device);
+  if (android) {
+    // Android has no such launch argument, so this changes the device's own
+    // setting; every test sets it, so none inherits it from the one before.
+    const { client, selection } = device.unstable_raw;
+    await client.settings.update({ ...selection, setting: 'text-size', state: largeText ? 'accessibility-medium' : 'large' });
+  }
   await app.clearState();
-  if (seed.user || seed.orders || largeText) {
+  if (seed.user || seed.orders || (largeText && !android)) {
     await device.openApp(BUNDLE_ID, {
       relaunch: true,
       launchArguments: {
         ...launchArguments,
         ...seed,
-        ...(largeText ? { UIPreferredContentSizeCategoryName: 'UICTContentSizeCategoryAccessibilityM' } : {}),
+        ...(largeText && !android ? { UIPreferredContentSizeCategoryName: 'UICTContentSizeCategoryAccessibilityM' } : {}),
       },
     });
   }
   // Wait for the first screen: a deep link sent while the app is still
   // starting arrives before its router listens, and is dropped.
-  // The first read after a launch can take longer than an expect's default.
-  await expect(screen.getByTestId('catalog-list')).toBeVisible({ timeout: 20_000 });
+  // The first read after a launch can take longer than an expect's default,
+  // and on CI's slow simulators often longer than 20 s.
+  await expect(screen.getByTestId('catalog-list')).toBeVisible({ timeout: process.env.CI ? 60_000 : 20_000 });
 }
 
 /**
@@ -109,15 +121,21 @@ async function boxOf(target: Locator) {
  * the box has to hold for three reads in a row.
  */
 async function untilStill(target: Locator) {
-  let last = JSON.stringify(await boxOf(target));
+  // Compare the numbers, not the object as JSON: agent-device returns the
+  // box's keys in a random order.
+  const position = async () => {
+    const box = await boxOf(target);
+    return box && [box.x, box.y, box.width, box.height].join();
+  };
+  let last = await position();
   let same = 0;
   for (let i = 0; i < 12 && same < 2; i++) {
     await new Promise((resolve) => setTimeout(resolve, 250));
-    const now = JSON.stringify(await boxOf(target));
+    const now = await position();
     same = now === last ? same + 1 : 0;
     last = now;
   }
-  return last !== 'null';
+  return last !== null;
 }
 
 /**
@@ -137,7 +155,9 @@ async function clearView(screen: Screen, view: Locator, target: Locator, barId?:
     const bar = barId ? await boxOf(screen.getByTestId(barId)) : null;
     const top = Math.max(area.y, header ? header.y + header.height : 0);
     const bottom = Math.min(area.y + area.height, bar ? bar.y : Infinity);
-    const margin = 12;
+    // Boxes are in points on iOS and in pixels on Android.
+    const unit = area.width / 390;
+    const margin = 12 * unit;
     let shift = 0; // content moves this much; negative is up
     if (box.y < top) shift = top + margin - box.y;
     else if (box.y + box.height > bottom) shift = bottom - margin - (box.y + box.height);
@@ -147,7 +167,7 @@ async function clearView(screen: Screen, view: Locator, target: Locator, barId?:
     const half = (bottom - top) / 2 - margin;
     // A drag's first ~10 points only beat the touch slop and move nothing, so
     // every drag gets that much extra and is never shorter than 30 points.
-    const wanted = Math.sign(shift) * Math.max(30, Math.abs(shift) + 12);
+    const wanted = Math.sign(shift) * Math.max(30 * unit, Math.abs(shift) + 12 * unit);
     const drag = Math.max(-half, Math.min(half, wanted));
     await screen.swipe({
       from: { x, y: Math.round(mid - drag / 2) },
@@ -207,6 +227,7 @@ export function within(screen: Screen, name: ScreenName) {
  */
 export async function openLink({ device, screen }: { device: Device; screen: Screen }, url: string) {
   await device.openLink(url);
+  if (isAndroid(device)) return;
   const open = screen.getByRole('button', 'Open');
   const asksBy = Date.now() + 2000;
   while (Date.now() < asksBy) {

@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet } from 'react-native';
 
 import { Button, Card, SwitchRow, TextField } from '@/components/ui';
 import { useColors, useT } from '@/state/prefs';
@@ -68,7 +68,7 @@ export default function AddressFormScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior="padding">
       <Stack.Screen options={{ title: isNew ? t('address.newTitle') : t('address.editTitle') }} />
       <ScrollView
         testID="address-form"

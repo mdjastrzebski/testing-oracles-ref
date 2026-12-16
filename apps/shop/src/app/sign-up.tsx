@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet } from 'react-native';
 
 import { Banner, Button, Card, TextField } from '@/components/ui';
 import { signUp } from '@/data/api';
@@ -46,7 +46,7 @@ export default function SignUpScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior="padding">
       <ScrollView testID="sign-up" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {taken ? <Banner testID="sign-up-error" tone="error" message={t('auth.error.emailTaken')} /> : null}
         <Card style={styles.card}>

@@ -39,6 +39,12 @@ moving. Those are never counted as passes.
 | `overlap` | Texts or controls drawn over each other |
 | `touch-target` | A control under 24 × 24 pt |
 | `under-keyboard` | The keyboard over the field being typed in |
+| `stuck-under-bar` | Content under the header or a sticky bar that no scrolling can bring out |
+| `ragged-values` | Three or more rows of a label and a value, where the values line up on neither side |
+
+Content passes under bars while it scrolls, so `stuck-under-bar` only looks at
+the two places where scrolling can't help: content too short to scroll, and
+content that has reached its end.
 
 ## Spec files
 
@@ -64,10 +70,12 @@ each:
 | `align-left`, `align-right` | Edges line up |
 | `inside` | The first is completely inside the second |
 | `same-size` | Same width and height |
+| `same-height` | Same height. For one-line texts: the same text size, with nothing cut |
 | `min-size` | At least `width` × `height` |
 
 - Elements are test ids. `name?` may be missing. Inside `each`, `price` means
-  `cart-line-…-price` and `$self` the line itself.
+  `cart-line-…-price`, `$self` the line itself, and `/cart-total` an element
+  outside the line.
 - `$screen`, `$header`, `$tab-bar` and `$keyboard` are areas of the system.
 - Numbers are points on iOS and dp on Android, which mean the same here.
   Reports say "pt" for both.
@@ -130,11 +138,12 @@ bun run sample <run> "full cart" 18 cart-full-keyboard
 - Colours, fonts, images and cut-off text ("Gesamt…") are not in the captures.
 - Only elements in the accessibility tree are seen. On iOS, product names in the
   catalog usually are not, for example. On Android they are.
-- A control that shrinks its own text is not seen: iOS reports the shrunk box,
-  so `large-text-clipped` looks consistent.
+- Text cut off by its own box is only seen where a spec compares it with another
+  text of the same size (`same-height`).
 - `under-keyboard` needs the on-screen keyboard. A simulator with a hardware
   keyboard attached hides it, and the rule is then reported as not checked.
 - On Android, what runs past the left side is not seen: it is reported at 0.
 - On Android, e2e fills fields without opening the keyboard, so
   `under-keyboard` is not checked there.
-- Content hidden under a header or sticky bar is not checked yet.
+- Long content that starts under the header is not seen, as it looks the same as
+  content that was scrolled there.

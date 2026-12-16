@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import type { Rect } from '../src/capture/format.ts';
 import { genericRules } from '../src/rules/generic.ts';
 import { loadSample } from '../src/sample.ts';
-import { toScreen, type Screen } from '../src/screen.ts';
+import { overlap, toScreen, type Element, type Screen } from '../src/screen.ts';
 import { appliesTo, loadSpecs, specRules } from '../src/spec.ts';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -128,4 +128,44 @@ test('a row with a missing element does not hide problems in the rows after it',
   const last = others.at(-1)!;
   last.box = { ...last.box, x: 380 };
   includes(findings(screen), `inside [remove, $self]: ${last.id}`);
+});
+
+test('generic: content that is too short to scroll out from under the header', () => {
+  includes(findings(toScreen(loadSample('addresses-under-header').snapshot)), 'stuck-under-bar: address-a1, the header');
+});
+
+test('generic: a sticky bar over the end of the content', () => {
+  includes(findings(toScreen(loadSample('product-bar-covers-review').snapshot)), 'stuck-under-bar: write-review, product-bar');
+});
+
+test('generic: content that passes under a bar while it scrolls is fine', () => {
+  const screen = toScreen(loadSample('product-sold-out-scrolling').snapshot);
+  const [review, bar] = ['write-review', 'product-bar'].map((id) => screen.elements.find((e) => e.id === id)!);
+  assert.ok(overlap(review!.box, bar!.box) > 0 || review!.box.y > bar!.box.y, 'the sample should have content behind the bar');
+  assert.deepEqual(findings(screen), []);
+});
+
+test('generic: amounts that line up on neither side', () => {
+  includes(findings(toScreen(loadSample('android-order-totals-misaligned').snapshot)), 'ragged-values');
+});
+
+test('generic: a title and the title of the sheet over it are on two screens', () => {
+  const screen = toScreen(loadSample('product-sold-out-end').snapshot);
+  const bar = screen.elements.find((e) => e.kind === 'navigation-bar')!;
+  const title = screen.elements.find((e) => e.parent === bar && e.kind === 'text')!;
+  const add = (parent: Element, kind: string, box: Rect): Element => {
+    const element: Element = { kind, label: 'Sheet', box, focused: false, parent };
+    screen.elements.push(element);
+    return element;
+  };
+  const sheet = add(bar.parent!, 'navigation-bar', { ...bar.box, y: bar.box.y + 16 });
+  add(sheet, 'text', { ...title.box, y: title.box.y + 10 });
+  const overlaps = () => findings(screen).filter((finding) => finding.startsWith('overlap'));
+  assert.deepEqual(overlaps(), []);
+  add(bar, 'text', { ...title.box, y: title.box.y + 10 });
+  assert.notDeepEqual(overlaps(), []);
+});
+
+test('spec: amounts cut off at a large text size', () => {
+  includes(findings(toScreen(loadSample('android-cart-large-text-clipped').snapshot)), 'same-height');
 });

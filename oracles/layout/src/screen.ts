@@ -169,5 +169,25 @@ export function isAncestor(ancestor: Element, element: Element): boolean {
   return false;
 }
 
+/** The navigation bar an element is in, if any. */
+export function barOf(element: Element): Element | undefined {
+  for (let e = element.parent; e; e = e.parent) if (e.kind === 'navigation-bar') return e;
+  return undefined;
+}
+
+/**
+ * The header of the screen that an element is on. Under a modal sheet, the
+ * page behind it is in the capture too, with a header of its own; the right
+ * one is the one that shares the closest parent.
+ */
+export function headerOf(screen: Screen, element: Element): Rect | undefined {
+  const headers = screen.elements.filter(({ kind }) => kind === 'navigation-bar');
+  for (let e = element.parent; e; e = e.parent) {
+    const own = headers.find((header) => isAncestor(e, header));
+    if (own) return own.box;
+  }
+  return undefined;
+}
+
 /** A name for reports: the test id, or what the element is and says. */
 export const nameOf = (element: Element) => element.id ?? `${element.kind} "${element.label.slice(0, 40)}"`;

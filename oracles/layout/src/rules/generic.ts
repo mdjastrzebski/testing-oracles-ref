@@ -1,5 +1,6 @@
-import { bottom, isAncestor, isControl, isEmpty, isText, nameOf, overlap, right, scrollsSideways, type Element, type Screen } from '../screen.ts';
-import { points, TOLERANCE, type Rule } from './rule.ts';
+import type { Rect } from '../capture/format.ts';
+import { barOf, bottom, headerOf, isAncestor, isControl, isEmpty, isText, nameOf, overlap, right, scrollsSideways, type Element, type Screen } from '../screen.ts';
+import { points, TOLERANCE, type Finding, type Rule } from './rule.ts';
 
 /** Rules that hold on any screen of any app. They must not name elements of this one. */
 
@@ -54,6 +55,9 @@ const noOverlap: Rule = {
       elements.slice(i + 1).flatMap((b) => {
         const depth = overlap(a.box, b.box);
         if (depth <= TOLERANCE || a.scroller !== b.scroller || isAncestor(a, b) || isAncestor(b, a)) return [];
+        // Titles in two navigation bars are on two screens: a modal sheet and the page behind it.
+        const [barA, barB] = [barOf(a), barOf(b)];
+        if (barA && barB && barA !== barB) return [];
         return [{
           rule: 'overlap',
           elements: { [nameOf(a)]: a.box, [nameOf(b)]: b.box },
@@ -99,4 +103,104 @@ const keyboardClear: Rule = {
   },
 };
 
-export const genericRules: Rule[] = [insideScreen, noOverlap, touchTarget, keyboardClear];
+/**
+ * Content passes under bars while it scrolls, which is fine. It is a bug when
+ * no scrolling can bring it out: at the top when the content is too short to
+ * scroll, and at the bottom when the content has already ended.
+ */
+const reachable: Rule = {
+  name: 'stuck-under-bar',
+  check(screen) {
+    // With the keyboard up, a screen may be scrolled further than its content needs.
+    if (screen.keyboard) return { findings: [], notChecked: 'the keyboard was on the screen' };
+    const findings: Finding[] = [];
+    let checked = false;
+    for (const scroller of screen.elements.filter((element) => element.kind === 'scroll-area' && !element.sideways)) {
+      const bar = bottomBar(screen, scroller);
+      const header = headerOf(screen, scroller);
+      for (const element of content(screen).filter((e) => e.scroller === scroller)) {
+        const { box } = contentView(element, scroller);
+        const covers: [string, Rect][] = [];
+        // On a trimmed screen the content's start and end are only known when they are inside the scroll view.
+        if (header && !screen.trimmed && box.height + bottom(header) <= bottom(scroller.box)) covers.push(['the header', header]);
+        if (bar && bottom(box) <= bottom(scroller.box) + (screen.trimmed ? -TOLERANCE : TOLERANCE)) covers.push([nameOf(bar), bar.box]);
+        if (covers.length) checked = true;
+        for (const [name, cover] of covers) {
+          const depth = overlap(element.box, cover);
+          if (depth <= TOLERANCE) continue;
+          findings.push({
+            rule: 'stuck-under-bar',
+            elements: { [nameOf(element)]: element.box, [name]: cover },
+            message: `${name} covers ${points(depth)} of ${nameOf(element)}, and scrolling can't bring it out`,
+          });
+        }
+      }
+    }
+    return checked ? { findings } : { findings, notChecked: 'no content was at its start or end next to a bar' };
+  },
+};
+
+/** The view that moves when a scroll view scrolls: the one right inside it that holds the element. */
+function contentView(element: Element, scroller: Element): Element {
+  let view = element;
+  while (view.parent && view.parent !== scroller) view = view.parent;
+  return view;
+}
+
+/** A bar drawn over the end of a scroll view, such as a sticky "Add to cart". */
+function bottomBar(screen: Screen, scroller: Element): Element | undefined {
+  const { elements } = screen;
+  return elements
+    .slice(elements.indexOf(scroller) + 1)
+    .filter(
+      (element) =>
+        !isAncestor(scroller, element) &&
+        element.box.width >= scroller.box.width * 0.9 &&
+        element.box.height < scroller.box.height / 2 &&
+        bottom(element.box) >= bottom(scroller.box) - TOLERANCE &&
+        overlap(element.box, scroller.box) > TOLERANCE,
+    )
+    .sort((a, b) => b.box.height - a.box.height)[0];
+}
+
+/** How many rows of a label and a value make a table, where a reader compares the values. */
+const TABLE_ROWS = 3;
+
+const alignedValues: Rule = {
+  name: 'ragged-values',
+  check(screen) {
+    const findings: Finding[] = [];
+    let checked = false;
+    const parents = new Map<Element | undefined, Element[]>();
+    for (const text of content(screen).filter(isText)) parents.set(text.parent, [...(parents.get(text.parent) ?? []), text]);
+    for (const texts of parents.values()) {
+      const values = texts.flatMap((label) => {
+        const others = texts.filter((other) => other !== label && sameLine(label, other));
+        return others.length === 1 && others[0]!.box.x >= right(label.box) - TOLERANCE ? [{ label, value: others[0]! }] : [];
+      });
+      const left = values[0]?.label.box.x;
+      if (values.length < TABLE_ROWS || values.some(({ label }) => Math.abs(label.box.x - left!) > TOLERANCE)) continue;
+      checked = true;
+      const spread = (edge: (box: Rect) => number) => {
+        const edges = values.map(({ value }) => edge(value.box));
+        return Math.max(...edges) - Math.min(...edges);
+      };
+      const ragged = Math.min(spread((box) => box.x), spread(right));
+      if (ragged <= TOLERANCE) continue;
+      const names = values.map(({ label }) => nameOf(label));
+      findings.push({
+        rule: 'ragged-values',
+        elements: Object.fromEntries(values.map(({ label, value }) => [nameOf(label), value.box])),
+        message: `the values of ${names.join(', ')} line up on neither side: they are ${points(ragged)} apart`,
+      });
+    }
+    return checked ? { findings } : { findings, notChecked: 'no table of labels and values was on the screen' };
+  },
+};
+
+/** Whether two texts share a line: they overlap by more than half of the smaller one's height. */
+function sameLine({ box: a }: Element, { box: b }: Element): boolean {
+  return Math.min(bottom(a), bottom(b)) - Math.max(a.y, b.y) > Math.min(a.height, b.height) / 2;
+}
+
+export const genericRules: Rule[] = [insideScreen, noOverlap, touchTarget, keyboardClear, reachable, alignedValues];

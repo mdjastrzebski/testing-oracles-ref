@@ -161,7 +161,8 @@ function resolve(screen: Screen, name: string, owner: string): (Named & { cut?: 
     const box = regions[name];
     return box ? { name, box } : { missing: `no ${name}` };
   }
-  const id = name === '$self' ? owner : owner ? `${owner}-${name}` : name;
+  // Inside `each`, `/name` is an element of the screen and not a part of the repeated one.
+  const id = name.startsWith('/') ? name.slice(1) : name === '$self' ? owner : owner ? `${owner}-${name}` : name;
   const matches = screen.elements.filter((element) => element.id === id);
   if (matches.length > 1) return { missing: `${matches.length} elements are called ${id}` };
   const match = matches[0];

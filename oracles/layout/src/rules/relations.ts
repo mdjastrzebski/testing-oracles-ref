@@ -83,6 +83,17 @@ export const relations: Record<string, Relation> = {
           : undefined,
       ),
   },
+  /** The same height, whatever the width: for one-line texts, the same text size with nothing cut. */
+  'same-height': {
+    elements: 'two or more',
+    sizes: true,
+    check: (elements) =>
+      pairs(elements, (a, b) =>
+        Math.abs(a.box.height - b.box.height) > TOLERANCE
+          ? `${a.name} is ${points(a.box.height)} high, but ${b.name} is ${points(b.box.height)}`
+          : undefined,
+      ),
+  },
   'min-size': {
     elements: 'one or more',
     sizes: true,

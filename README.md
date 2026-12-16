@@ -39,7 +39,7 @@ The app is Expo SDK 58 with Expo Router. `apps/shop/ios` is generated
 | `-latency <ms>` | Simulated API latency. Default `300`, `0` disables it. |
 | `-user alex\|sam` | Start signed in as a seeded user (password `shop1234`). Default: signed out. |
 | `-orders none` | Start with an empty order history. |
-| `-bugs <id,id>` | Turn on seeded layout bugs, see [docs/bugs.md](docs/bugs.md). |
+| `-bugs <id,id>` | Turn on seeded layout and colour bugs, see [docs/bugs.md](docs/bugs.md). |
 
 `-user` and `-orders` only shape the seed. Once anything changes, the app
 saves its state, and that saved state wins until the app data is cleared.

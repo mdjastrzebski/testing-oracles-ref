@@ -14,5 +14,13 @@
   "totals-misaligned": ["open a past order"],
   "bar-covers-review": ["sold-out product offers"],
   "keyboard-covers-promo": ["full cart"],
-  "large-text-clipped": ["large system text"]
+  "large-text-clipped": ["large system text"],
+  "description-faint": ["guests are asked"],
+  "placeholder-faint": ["promo codes"],
+  "button-label-faint": ["change quantity"],
+  "dark-bar-light": ["dark mode with PLN"],
+  "checkout-wrong-color": ["change quantity"],
+  "low-stock-wrong-color": ["sold-out sizes"],
+  "promo-error-gray": ["promo codes"],
+  "chip-selection-hidden": ["category filter"]
 }

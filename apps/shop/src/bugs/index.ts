@@ -1,7 +1,7 @@
 import { launchArg } from '@/launch-args';
 
 /**
- * Seeded layout bugs, off by default. `-bugs id1,id2` turns them on. Each one
+ * Seeded layout and colour bugs, off by default. `-bugs id1,id2` turns them on. Each one
  * breaks something no e2e test asserts on, so the journey tests stay green.
  * docs/bugs.md describes them and the tests that reach them.
  */
@@ -22,6 +22,14 @@ export const BUG_IDS = [
   'bar-covers-review',
   'keyboard-covers-promo',
   'large-text-clipped',
+  'description-faint',
+  'placeholder-faint',
+  'button-label-faint',
+  'dark-bar-light',
+  'checkout-wrong-color',
+  'low-stock-wrong-color',
+  'promo-error-gray',
+  'chip-selection-hidden',
 ] as const;
 
 export type BugId = (typeof BUG_IDS)[number];

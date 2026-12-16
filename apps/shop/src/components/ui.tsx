@@ -58,7 +58,8 @@ export function Button({
   const inactive = disabled || loading;
   const background =
     variant === 'primary' ? colors.primary : variant === 'secondary' ? colors.surfaceMuted : 'transparent';
-  const foreground = variant === 'primary' ? colors.onPrimary : colors.primary;
+  const labelColor = bug('button-label-faint') ? '#8FB0FF' : colors.onPrimary;
+  const foreground = variant === 'primary' ? labelColor : colors.primary;
   return (
     <Pressable
       testID={testID}
@@ -134,6 +135,7 @@ export function Chip({
   accessibilityLabel?: string;
 }) {
   const colors = useColors();
+  const highlighted = selected && !bug('chip-selection-hidden');
   return (
     <Pressable
       testID={testID}
@@ -145,14 +147,14 @@ export function Chip({
       style={[
         styles.chip,
         {
-          backgroundColor: selected ? colors.primary : colors.surface,
-          borderColor: selected ? colors.primary : colors.border,
+          backgroundColor: highlighted ? colors.primary : colors.surface,
+          borderColor: highlighted ? colors.primary : colors.border,
           opacity: disabled ? 0.4 : 1,
         },
       ]}>
       <AppText
         variant="bodyStrong"
-        color={selected ? colors.onPrimary : colors.text}
+        color={highlighted ? colors.onPrimary : colors.text}
         numberOfLines={1}
         style={disabled ? { textDecorationLine: 'line-through' } : undefined}>
         {label}

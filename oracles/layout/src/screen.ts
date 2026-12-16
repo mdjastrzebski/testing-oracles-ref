@@ -66,8 +66,16 @@ export function toScreen(snapshot: RawSnapshot, scrolled = false): Screen {
   const elements: Element[] = [];
   const skipped = new Set<number>();
   const foreignTexts: Rect[] = [];
+  const keyboardRoots = keyboardParts(nodes, box);
+  const inKeyboard = new Set<number>();
 
   for (const node of nodes) {
+    // The keyboard's own parts are no sheet: their texts say nothing about the app being covered.
+    if (keyboardRoots.has(node.index) || (node.parentIndex !== undefined && inKeyboard.has(node.parentIndex))) {
+      inKeyboard.add(node.index);
+      skipped.add(node.index);
+      continue;
+    }
     const parent = node.parentIndex === undefined ? undefined : byIndex.get(node.parentIndex);
     // System sheets, and on some phones the keyboard, are applications of their own inside the app's tree.
     const foreign = node !== root && (kindOf(node) === 'application' || isKeyboard(node));
@@ -159,6 +167,42 @@ const isKeyboard = (node: RawNode) =>
   ['keyboard', 'key'].includes(kindOf(node)) || ['inputView', 'SystemInputAssistantView'].includes(node.identifier ?? '');
 
 const kindOf = (node: RawNode) => node.kind ?? 'other';
+
+const FIELDS = new Set(['text-field', 'securetextfield', 'search-field', 'text-view']);
+
+/**
+ * The branch of the tree that is the keyboard, for each `Keyboard` node in it.
+ * iOS draws the globe and microphone keys beside the letters, in an `Other`
+ * next to the one that holds the `Keyboard`, and slides them over the tab bar.
+ * They are Buttons, not Keys, and what they say depends on the phone's
+ * language, so they are found by where they are: inside the lowest part of the
+ * tree that holds the `Keyboard` and nothing but the lower part of the screen.
+ */
+function keyboardParts(nodes: RawNode[], screen: Rect): Set<number> {
+  const byIndex = new Map(nodes.map((node) => [node.index, node]));
+  const roots = new Set<number>();
+  // Where the keyboard may be: below the top quarter of the screen, never across all of it as an app's window is.
+  const zone = (rect: Rect) =>
+    rect.y >= screen.y + screen.height / 4 && bottom(rect) <= bottom(screen) + 1 && rect.x >= screen.x - 1 && right(rect) <= right(screen) + 1;
+  const descendants = (of: RawNode) =>
+    nodes.filter((node) => {
+      for (let e = byIndex.get(node.parentIndex ?? -1); e; e = byIndex.get(e.parentIndex ?? -1)) if (e === of) return true;
+      return false;
+    });
+  for (const keyboard of nodes.filter((node) => kindOf(node) === 'keyboard')) {
+    let top = keyboard;
+    for (let up = byIndex.get(keyboard.parentIndex ?? -1); up && up !== nodes[0] && up.rect && zone(up.rect); up = byIndex.get(up.parentIndex ?? -1)) {
+      // Never take a branch with the app's own fields or content outside the keyboard's area, however it is boxed.
+      const strays = descendants(up).some(
+        (node) => (FIELDS.has(kindOf(node)) || node.focused === true || ((kindOf(node) === 'text' || kindOf(node) === 'button') && node.label)) && node.rect && !isEmpty(node.rect) && !zone(node.rect),
+      );
+      if (strays) break;
+      top = up;
+    }
+    if (top !== keyboard) roots.add(top.index);
+  }
+  return roots;
+}
 
 /** iOS does not name its tab bar, so this looks for a full-width group of buttons at the bottom edge. */
 function findTabBar(elements: Element[], screen: Rect): Rect | undefined {

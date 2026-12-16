@@ -58,6 +58,15 @@ that was never saved without such a scroll is listed as not checked:
 ? not checked: under-keyboard (checkout-cvc): the test scrolled after typing in checkout-cvc
 ```
 
+The keyboard is not part of the app. Besides its letter keys, iOS has a globe
+and a microphone key (listed twice) that slide over the tab bar. They are
+Buttons in a branch next to the one that holds the `Keyboard`, and they carry
+the phone's language, so they are found by place: the whole branch up to the
+highest ancestor of the `Keyboard` that lies in the lower three quarters of the
+screen is left out. A branch that is as tall as the screen, or that holds a
+field, a label or a button outside that area, is never taken, so the app's own
+window and tab bar are still checked with the keyboard open.
+
 ### How `text-fit` knows what a text needs
 
 A capture has the full text and its box, also when the phone shows "Gesamt…".

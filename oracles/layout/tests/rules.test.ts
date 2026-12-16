@@ -101,6 +101,42 @@ test('a field the test scrolled away from is not checked, covered or not', () =>
   assert.deepEqual(old.findings.map((f) => Object.keys(f.elements)), [['checkout-expiry', '$keyboard']]);
 });
 
+test('the keyboard\'s own keys are not app elements, but the tab bar under them is', () => {
+  // In this sample the globe and microphone keys are Buttons next to the branch that holds the Keyboard, and slide over the tab bar.
+  const { snapshot } = loadSample('keyboard-globe-and-dictation-keys');
+  const screen = toScreen(snapshot);
+  assert.deepEqual(screen.elements.filter((e) => e.kind === 'button' && e.box.y > 760 && e.box.y < 800).map((e) => e.id), ['tab-shop', 'tab-cart', 'tab-orders', 'tab-profile']);
+  assert.ok(screen.elements.some((e) => e.id === 'checkout-place-order'));
+  assert.ok(screen.tabBar && screen.keyboard);
+  // Nodes that are labelled by another language are no different.
+  const german = structuredClone(snapshot);
+  for (const node of german.nodes) if (node.label === 'Next keyboard' || node.identifier === 'dictation') node.label = 'Nächste Tastatur';
+  assert.deepEqual(findings(toScreen(german)), []);
+});
+
+test('the keyboard branch never takes the app with it', () => {
+  const { snapshot } = loadSample('keyboard-globe-and-dictation-keys');
+  const keys = (nodes: typeof snapshot.nodes) => toScreen({ ...snapshot, nodes }).elements.filter((e) => e.label === 'Next keyboard' && e.kind === 'button').length;
+  const keyboard = snapshot.nodes.find((n) => n.kind === 'keyboard')!;
+  const at = (index: number) => snapshot.nodes.find((n) => n.index === index)!;
+  assert.equal(keys(snapshot.nodes), 0);
+
+  // The Keyboard directly under the screen-sized wrapper: that wrapper may be the app's own window, so only the Keyboard goes.
+  const wrapper = at(at(at(keyboard.parentIndex!).parentIndex!).parentIndex!);
+  assert.deepEqual(wrapper.rect, snapshot.nodes[0]!.rect);
+  const flat = structuredClone(snapshot.nodes);
+  const kb = flat.find((n) => n.kind === 'keyboard')!;
+  kb.parentIndex = wrapper.index;
+  assert.equal(keys(flat), 1);
+
+  // An app field in the same branch as the Keyboard, above it: the branch is not the keyboard's alone.
+  const mixed = structuredClone(snapshot.nodes);
+  const field = mixed.find((n) => n.identifier === 'checkout-street')!;
+  field.parentIndex = at(keyboard.parentIndex!).parentIndex!;
+  field.rect = { ...field.rect!, y: 100 };
+  assert.equal(keys(mixed), 1);
+});
+
 test('android: boxes are in dp and only the app counts', () => {
   const screen = toScreen(loadSample('android-cart').snapshot);
   assert.equal(Math.round(screen.box.width), 411);

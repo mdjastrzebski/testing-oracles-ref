@@ -25,7 +25,20 @@ bun run bugs none cart-row-overflow --layout .e2e/layout/bugs   # in e2e/
 bun run score ../../e2e/.e2e/layout/bugs/*                      # here
 ```
 
-`check` fails when there are findings. It also lists what it could **not**
+`report` writes the tests and the findings of one run as a Markdown page. CI adds
+it to the summary of each run:
+
+```bash
+bun run --silent report ../../e2e/.e2e/layout/my-run > report.md   # here
+```
+
+In the report, findings of one rule on elements that differ only in a number or
+a text are one problem, such as the prices of all product cards. The number in
+the Layout column is how many problems that test came across, so one problem
+can count for many tests.
+
+`check` and `report` fail when there are findings. `report` also fails when no
+screen was checked. Both also list what they could **not**
 check, such as an id that never appeared or a screen that never stopped
 moving. Those are never counted as passes.
 

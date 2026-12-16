@@ -100,9 +100,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Run the tests on an emulator
+        id: e2e
         # Below the job's limit, so a run that is too slow still uploads its logs.
         timeout-minutes: 45
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Saves every screen for the layout oracle. Relative to e2e/.
+          E2E_LAYOUT_DIR: .e2e/layout/ci
         with:
           # Match e2e/README.md: the tests are run against this Android.
           api-level: 36
@@ -112,6 +116,10 @@ jobs:
           ram-size: 4096M
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           script: e2e/scripts/ci-android.sh shop.apk
+      - name: Check the layout and report
+        # Also after failed tests. Fails when the oracle finds something.
+        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        run: bun run --silent --cwd oracles/layout report ../../e2e/.e2e/layout/ci >> "$GITHUB_STEP_SUMMARY"
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

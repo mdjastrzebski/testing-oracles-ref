@@ -6,12 +6,12 @@ export const palette = {
     text: '#141418',
     textMuted: '#5E5E6B',
     border: '#DCDCE2',
-    primary: '#1F5EFF',
+    primary: '#1E5CFA',
     onPrimary: '#FFFFFF',
     danger: '#C62828',
     success: '#2E7D32',
-    warning: '#B26A00',
-    badge: '#E5484D',
+    warning: '#A26000',
+    badge: '#D04246',
   },
   dark: {
     background: '#0E0E11',
@@ -25,7 +25,7 @@ export const palette = {
     danger: '#FF6B6B',
     success: '#5BC46A',
     warning: '#F0B04A',
-    badge: '#FF5C61',
+    badge: '#D04246',
   },
 } as const;
 

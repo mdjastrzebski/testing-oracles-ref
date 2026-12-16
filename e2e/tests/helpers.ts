@@ -115,27 +115,40 @@ async function boxOf(target: Locator) {
 }
 
 /**
- * Waits until a node stops moving and returns whether it is still on screen.
- * A list still gliding after a swipe takes a tap as "stop scrolling", so the
- * tap would do nothing. Two reads can agree while a list barely creeps, so
- * the box has to hold for three reads in a row.
+ * Screens with a fill since the last settled action, so the keyboard may
+ * still be opening and moving the content.
+ */
+const filled = new WeakSet<Screen>();
+
+/**
+ * WORKAROUND (settle-after-fill): e2e 0.13.1 checks that a target has stopped
+ * moving only after a swipe, not after a fill. The keyboard that a fill opens
+ * can still be sliding over the next target, or shifting it, when that target
+ * is read. Waits until the box holds for three reads in a row; false if the
+ * node went off screen, for example under the keyboard.
+ * Remove when e2e waits for the screen to settle after a fill.
  */
 async function untilStill(target: Locator) {
-  // Compare the numbers, not the object as JSON: agent-device returns the
-  // box's keys in a random order.
-  const position = async () => {
-    const box = await boxOf(target);
-    return box && [box.x, box.y, box.width, box.height].join();
-  };
-  let last = await position();
+  let last: string | null = null;
   let same = 0;
-  for (let i = 0; i < 12 && same < 2; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    const now = await position();
-    same = now === last ? same + 1 : 0;
+  for (let i = 0; i < 20 && same < 2; i++) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, 150));
+    const box = await boxOf(target);
+    // Compare the numbers: agent-device returns the keys in a random order.
+    const now = box && [box.x, box.y, box.width, box.height].join();
+    same = i > 0 && now === last ? same + 1 : 0;
     last = now;
   }
   return last !== null;
+}
+
+/**
+ * Taps a node right after a fill outside `within`, once the keyboard has
+ * stopped moving it. WORKAROUND (settle-after-fill), see `untilStill`.
+ */
+export async function tapAfterFill(target: Locator) {
+  await untilStill(target);
+  await target.tap();
 }
 
 /**
@@ -144,13 +157,14 @@ async function untilStill(target: Locator) {
  * it) and above a sticky bar or the view's bottom. e2e counts a node that
  * shows a sliver past those edges as visible, but a tap at its centre lands
  * on whatever covers it. A quick swipe flings the content several times its
- * length, so this drags slowly, which moves it by about the drag.
+ * length, so this drags slowly, which moves it by about the drag. Returns
+ * false if the node is not on screen, for example under the keyboard.
  */
 async function clearView(screen: Screen, view: Locator, target: Locator, barId?: string) {
   for (let i = 0; i < 3; i++) {
     const area = await view.boundingBox();
     const box = await boxOf(target);
-    if (!area || !box) return;
+    if (!area || !box) return false;
     const header = await boxOf(screen.getByRole('navigation').first());
     const bar = barId ? await boxOf(screen.getByTestId(barId)) : null;
     const top = Math.max(area.y, header ? header.y + header.height : 0);
@@ -161,7 +175,7 @@ async function clearView(screen: Screen, view: Locator, target: Locator, barId?:
     let shift = 0; // content moves this much; negative is up
     if (box.y < top) shift = top + margin - box.y;
     else if (box.y + box.height > bottom) shift = bottom - margin - (box.y + box.height);
-    if (shift === 0) return;
+    if (shift === 0) return true;
     const x = Math.round(area.x + area.width / 2);
     const mid = (top + bottom) / 2;
     const half = (bottom - top) / 2 - margin;
@@ -174,14 +188,16 @@ async function clearView(screen: Screen, view: Locator, target: Locator, barId?:
       to: { x, y: Math.round(mid + drag / 2) },
       duration: 800,
     });
-    await untilStill(target);
   }
+  return (await boxOf(target)) !== null;
 }
 
 /**
  * Actions on one screen that scroll its scroll view to the node first:
  * `within(screen, 'checkout').fill('checkout-card', '4242…')`. Taps work
- * while the keyboard is up, so nothing dismisses it.
+ * while the keyboard is up, so nothing dismisses it. Nothing here waits for a
+ * scroll to end: patches/ makes e2e do that. Only the first action after a
+ * fill waits, for the keyboard.
  */
 export function within(screen: Screen, name: ScreenName) {
   const view = screen.getByTestId(scrollViews[name]);
@@ -189,16 +205,18 @@ export function within(screen: Screen, name: ScreenName) {
 
   async function scrollTo(testId: string, direction: 'up' | 'down' = 'down') {
     const target = screen.getByTestId(testId);
-    // A fling can carry the node past the edge after it was found; it then
-    // lies back the way the list came from.
-    let way = direction;
+    // WORKAROUND (settle-after-fill): the keyboard may still cover a node that
+    // just read as visible; then scroll on to it.
     for (let attempt = 0; attempt < 3; attempt++) {
-      await view.scrollUntilVisible(target, { direction: way });
-      if (await untilStill(target)) break;
-      way = way === 'down' ? 'up' : 'down';
+      await view.scrollUntilVisible(target, { direction });
+      if (!(await clearView(screen, view, target, bar))) continue;
+      if (!filled.has(screen)) return target;
+      if (!(await untilStill(target))) continue;
+      filled.delete(screen);
+      // The keyboard may have moved the node partly under an edge.
+      if (await clearView(screen, view, target, bar)) return target;
     }
-    await clearView(screen, view, target, bar);
-    return target;
+    throw new Error(`${testId} does not stay in view in ${scrollViews[name]}`);
   }
 
   return {
@@ -217,6 +235,7 @@ export function within(screen: Screen, name: ScreenName) {
         if (!String(error).includes('read-back did not match')) throw error;
         await (await scrollTo(testId)).fill(value);
       }
+      filled.add(screen);
     },
   };
 }

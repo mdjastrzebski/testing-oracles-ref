@@ -10,5 +10,9 @@
     "ios": "bun run --cwd apps/shop ios",
     "ios:release": "bun run --cwd apps/shop ios:release",
     "ios:install": "bun run --cwd e2e install-app"
+  },
+  "patchedDependencies": {
+    "@e2e-dev/mobile@0.13.1": "patches/@e2e-dev%2Fmobile@0.13.1.patch",
+    "agent-device@0.21.45": "patches/agent-device@0.21.45.patch"
   }
 }

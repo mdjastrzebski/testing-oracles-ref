@@ -264,10 +264,11 @@ export function layoutRunReporter(dir: string, bugs: string[]): Reporter {
           notRun.push({ title, reason: result.skip?.reason ?? result.skip?.cause ?? result.status });
         }
       }
-      const { status, durationMs = 0, targets, errors } = report.run;
+      const { status, durationMs = 0, errors } = report.run;
       const run = {
         status,
-        target: targets.map(({ id }) => id).join(', '),
+        // The report lists every target of the config, also those this run left out.
+        target: [...new Set(report.run.results.filter(({ attempts }) => attempts.length).map(({ targetId }) => targetId))].join(', '),
         durationMs,
         errors: errors.map(({ code, message }) => `${code}: ${message}`),
         notRun,

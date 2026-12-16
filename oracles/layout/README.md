@@ -26,7 +26,7 @@ bun run score ../../e2e/.e2e/layout/bugs/*                      # here
 ```
 
 `report` writes the tests and the findings of one run as a Markdown page. CI adds
-it to the summary of each run:
+it to the summary of each run, and to the pull request as a comment:
 
 ```bash
 bun run --silent report ../../e2e/.e2e/layout/my-run > report.md   # here

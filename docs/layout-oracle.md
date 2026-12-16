@@ -49,8 +49,8 @@ A `?` is something the oracle could not judge, with the reason. Read these
 too. A rule that never had a chance to run has not passed.
 
 On GitHub, the `e2e` job of [CI](../e2e/README.md#ci) does this on every run. It
-puts the findings next to the test results on the run's summary page, and fails
-when there are any.
+puts the findings next to the test results, on the run's summary page and in a
+comment on the pull request, and fails when there are any.
 
 When you get a finding, there are three things it can mean:
 

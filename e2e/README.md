@@ -46,6 +46,9 @@ checks them afterwards. The run's summary page on GitHub has one table with the
 result, the layout problems and the time of each test, and a list of the
 problems. A layout problem fails the job, even when every test passed.
 
+On a pull request, the same report is also a comment, which each run updates.
+Pull requests from forks don't get one, as GitHub gives them a read-only token.
+
 A failed job uploads its traces, the saved screens, the agent-device logs, the
 device log and a CPU and memory log as `e2e-results`.
 

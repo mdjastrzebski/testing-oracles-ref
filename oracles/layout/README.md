@@ -25,8 +25,19 @@ bun run bugs none cart-row-overflow --layout .e2e/layout/bugs   # in e2e/
 bun run score ../../e2e/.e2e/layout/bugs/*                      # here
 ```
 
-`report` writes the tests and the findings of one run as a Markdown page. CI adds
-it to the summary of each run, and to the pull request as a comment:
+`detection` compares a run with planted bugs to one without, and writes a
+Markdown page with the tests, the bugs that were found and the false alarms. CI
+adds it to the summary of each run, and to the pull request as a comment:
+
+```bash
+bun run --silent detection <run with bugs> <run without> > report.md   # here
+```
+
+`planted.yaml` says which finding proves each bug. Any other finding doesn't
+count, so a bug is never found by accident. It fails when a test failed, a bug
+was missed or there is a false alarm.
+
+`report` writes the tests and the findings of one run as a Markdown page:
 
 ```bash
 bun run --silent report ../../e2e/.e2e/layout/my-run > report.md   # here
@@ -214,6 +225,7 @@ e2e 0.26 and `@e2e-dev/mobile` 0.13. Check it when upgrading either.
 | Add a check for all screens | `src/rules/generic.ts` |
 | Add a relation for spec files | `src/rules/relations.ts` |
 | Change text styles, fonts, colours or what may be shortened | `design.yaml` |
+| Plant another bug | `planted.yaml`, next to the steps in [`docs/bugs.md`](../../docs/bugs.md) |
 | Read more from a capture | `src/screen.ts`, or `src/android.ts` for what Android does differently |
 
 `samples/` holds a few saved screens for the rule tests. They are not a

@@ -1,0 +1,163 @@
+# The bugs planted in the shop (docs/bugs.md), and the findings that prove each one was found.
+#
+# what      The bug in a few words, for the report.
+# kind      What kind of bug it is.
+# not-on    Platforms where the bug does not show, so it is not counted there.
+# found-by  A bug counts as found when one of these rules has a finding on one of these
+#           elements. `rule` is the start of a rule's name. `*` in `on` is any text.
+#           `saying` is a part of the message, for a bug that can be on any element.
+# explains  Other findings that the bug causes. They do not prove it, and are not unexpected either.
+
+card-name-clipped:
+  what: Long product names are cut in half
+  kind: Clipping
+  found-by:
+    - { rule: text-fit, on: product-card-*-name }
+    - { rule: "catalog: product-card-*: inside", on: product-card-*-name-box }
+card-price-overlap:
+  what: Prices are drawn over product names
+  kind: Overlap
+  found-by:
+    - { rule: overlap, on: product-card-*-price }
+  explains:
+    - { rule: "catalog: product-card-*: stacked", on: product-card-*-price }
+card-price-truncated:
+  what: Prices in PLN end in "…"
+  kind: Truncation
+  found-by:
+    - { rule: text-fit, on: product-card-*-price }
+sizes-off-screen:
+  what: The last shoe sizes are off-screen
+  kind: Off-screen
+  found-by:
+    - { rule: off-screen, on: size-* }
+  explains:
+    - { rule: off-screen, on: 'text "4*"' }
+image-stretched:
+  what: The product photo is squashed
+  kind: Distortion
+  found-by:
+    - { rule: "product: aspect-ratio", on: product-image }
+cart-row-overflow:
+  what: A long name pushes Remove off-screen
+  kind: Off-screen
+  found-by:
+    - { rule: off-screen, on: cart-line-*-remove }
+  explains:
+    - { rule: off-screen, on: cart-line-* }
+    - { rule: off-screen, on: 'text "Size *"' }
+    - { rule: off-screen, on: 'text "✕"' }
+    - { rule: touch-target, on: cart-line-*-remove }
+    - { rule: text-fit, on: cart-line-*-name }
+    - { rule: "cart: cart-line-*: inside", on: cart-line-* }
+tiny-decrease:
+  what: The "−" button is too small to tap
+  kind: Touch target
+  found-by:
+    - { rule: touch-target, on: "*-quantity-decrease" }
+  explains:
+    - { rule: "cart: cart-line-*: same-size", on: "*-quantity-decrease" }
+    - { rule: "cart: cart-line-*: min-size", on: "*-quantity-decrease" }
+summary-label-truncated:
+  what: German summary labels end in "…"
+  kind: Truncation
+  found-by:
+    - { rule: text-fit, on: 'text "Zwischensumme"' }
+    - { rule: text-fit, on: 'text "Versandkosten"' }
+    - { rule: text-fit, on: 'text "Gesamtsumme"' }
+dark-total-label:
+  what: '"Total" is almost invisible in dark mode'
+  kind: Contrast
+  found-by:
+    - { rule: contrast, on: 'text "Total"' }
+confirmation-overlap:
+  what: '"Continue shopping" covers "View order"'
+  kind: Overlap
+  found-by:
+    - { rule: overlap, on: confirmation-* }
+address-under-header:
+  what: The first address is hidden under the header
+  kind: Occlusion
+  not-on: [android]
+  found-by:
+    - { rule: stuck-under-bar, on: address-* }
+switch-off-screen:
+  what: Long titles push switches off the card
+  kind: Off-screen
+  found-by:
+    - { rule: off-screen, on: settings-notify-* }
+    # Android cuts the box at the card, which leaves a sliver.
+    - { rule: touch-target, on: settings-notify-* }
+totals-misaligned:
+  what: Order amounts don't line up
+  kind: Alignment
+  found-by:
+    - { rule: ragged-values, on: 'text "Subtotal"' }
+bar-covers-review:
+  what: The sticky bar covers "Write a review"
+  kind: Occlusion
+  not-on: [android]
+  found-by:
+    - { rule: stuck-under-bar, on: write-review }
+  explains:
+    - { rule: stuck-under-bar, on: product-bar }
+keyboard-covers-promo:
+  what: The keyboard covers the promo field
+  kind: Occlusion
+  not-on: [android]
+  found-by:
+    - { rule: under-keyboard, on: promo-input }
+large-text-clipped:
+  what: Summary rows are cut off at large text sizes
+  kind: Clipping
+  found-by:
+    - { rule: "cart: cart-line-*: same-height", on: cart-subtotal }
+description-faint:
+  what: The product description is too pale
+  kind: Contrast
+  found-by:
+    - { rule: contrast, on: product-description }
+placeholder-faint:
+  what: The promo field's hint is too pale
+  kind: Contrast
+  found-by:
+    - { rule: contrast, on: promo-input }
+button-label-faint:
+  what: Labels of blue buttons are too pale
+  kind: Contrast
+  found-by:
+    - { rule: contrast, on: 'text "Add to cart"' }
+    - { rule: contrast, on: add-to-cart }
+  explains:
+    # The bug shows on every blue button, each with a text of its own.
+    - { rule: contrast, on: "*", saying: "is #8FB0FF on" }
+dark-bar-light:
+  what: The product bar stays white in dark mode
+  kind: Wrong colour
+  found-by:
+    - { rule: "product: background", on: product-bar }
+  explains:
+    - { rule: contrast, on: product-added }
+checkout-wrong-color:
+  what: The checkout button is green, not blue
+  kind: Wrong colour
+  found-by:
+    - { rule: "cart: background", on: cart-checkout }
+low-stock-wrong-color:
+  what: The low-stock warning is green
+  kind: Wrong colour
+  found-by:
+    - { rule: "product: text-color", on: product-low-stock }
+promo-error-gray:
+  what: The promo code error is grey, not red
+  kind: Wrong colour
+  found-by:
+    - { rule: "cart: text-color", on: promo-error }
+chip-selection-hidden:
+  what: The selected category looks like the others
+  kind: Wrong colour
+  found-by:
+    - { rule: "catalog: category-*: background", on: category-* }
+  explains:
+    - { rule: "catalog: category-*: text-color", on: category-* }
+    - { rule: "product: size-*:", on: size-* }

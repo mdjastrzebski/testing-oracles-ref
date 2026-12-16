@@ -61,6 +61,10 @@ Two bugs do not show on Android: its header never covers the list
 above the bar (`bar-covers-review`). `keyboard-covers-promo` turns off a
 setting that only iOS has.
 
+To plant another bug, add its id to `apps/shop/src/bugs/index.ts`, its test to
+`e2e/bugs.json`, and the finding that proves it to
+[`oracles/layout/planted.yaml`](../oracles/layout/planted.yaml).
+
 ## Verified
 
 On 2026-12-15, on iPhone 17e and iPhone 17 (iOS 27.2), each bug was visible in

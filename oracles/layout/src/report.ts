@@ -88,7 +88,7 @@ function problemRow({ first, findings, screens }: Problem): string {
 }
 
 /** The message of a finding, with test ids as code. */
-function message({ message, elements }: ReportedFinding): string {
+export function message({ message, elements }: ReportedFinding): string {
   const ids = Object.keys(elements).filter((name) => /^[\w-]+$/.test(name));
   if (!ids.length) return text(message);
   // Longest first, as the id of a row is the start of the ids inside it.
@@ -96,16 +96,16 @@ function message({ message, elements }: ReportedFinding): string {
   return message.split(pattern).map((part, i) => (i % 2 ? `\`${part}\`` : text(part))).join('');
 }
 
-function splitPriority(title: string): { priority: string; name: string } {
+export function splitPriority(title: string): { priority: string; name: string } {
   const [, priority = '', name = title] = /^\[(P\d)\] (.*)$/s.exec(title) ?? [];
   return { priority, name };
 }
 
 /** Texts come from the app and from errors, so nothing in them may act as Markdown or HTML, or end a table cell. */
-const text = (value: string) =>
+export const text = (value: string) =>
   value.replace(/\s+/g, ' ').replace(/[&<>|*_`~[\]\\@#]/g, (character) => `&#${character.charCodeAt(0)};`);
 
-const details = (summary: string, body: string) => `<details>\n<summary>${summary}</summary>\n\n${body}\n\n</details>`;
-const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
-const minutes = (ms: number) => `${Math.floor(Math.round(ms / 1000) / 60)}m ${Math.round(ms / 1000) % 60}s`;
+export const details = (summary: string, body: string) => `<details>\n<summary>${summary}</summary>\n\n${body}\n\n</details>`;
+export const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+export const minutes = (ms: number) => `${Math.floor(Math.round(ms / 1000) / 60)}m ${Math.round(ms / 1000) % 60}s`;

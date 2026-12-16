@@ -37,20 +37,28 @@ the app can take longer than the tests allow.
 ## CI
 
 `.github/workflows/ci.yml` runs on every pull request and on `main`. It builds
-the Android Release app, then runs the whole suite once on a new Pixel 7
-emulator (Android 16, API 36), with no retries. iOS is only covered by local
-runs. The runners are slower than a Mac, so the config allows more time there.
+the Android Release app, then runs the whole suite twice, each time on a new
+Pixel 7 emulator (Android 16, API 36), with no retries: once with every
+[planted bug](../docs/bugs.md) on, and once without bugs. iOS is only covered by
+local runs. The runners are slower than a Mac, so the config allows more time there.
 
-The run also saves its screens, and the [layout oracle](../oracles/layout/README.md)
-checks them afterwards. The run's summary page on GitHub has one table with the
-result, the layout problems and the time of each test, and a list of the
-problems. A layout problem fails the job, even when every test passed.
+Both runs save their screens, and the `report` job has the
+[layout oracle](../oracles/layout/README.md) check them. The run's summary page on
+GitHub then shows three things:
+
+- **Business scenarios:** the tests that passed with the bugs on.
+- **Planted bugs:** which of them the oracle found, with what it measured.
+- **False alarms:** what the oracle reports when no bug is on.
+
+The `report` job fails when a test failed, a bug was missed or there is a false
+alarm. Findings that no planted bug explains are listed, and don't fail it.
 
 On a pull request, the same report is also a comment, which each run updates.
 Pull requests from forks don't get one, as GitHub gives them a read-only token.
 
-A failed job uploads its traces, the saved screens, the agent-device logs, the
-device log and a CPU and memory log as `e2e-results`.
+The saved screens of both runs are kept for three days, as `screens-planted-bugs`
+and `screens-no-bugs`. A failed e2e job also uploads its traces, the agent-device
+logs, the device log and a CPU and memory log, as `e2e-results-…`.
 
 ## Priorities
 

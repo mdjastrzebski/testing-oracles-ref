@@ -61,6 +61,21 @@ test('generic: a tiny button', () => {
   includes(broken('cart-full-discount', 'cart-line-p13-quantity-decrease', () => ({ width: 20, height: 20 })), 'touch-target: cart-line-p13-quantity-decrease');
 });
 
+test('generic: the clear button iOS draws in a text field is not the app\'s to size, a small button of the app is', () => {
+  const screen = toScreen(loadSample('cart-full-keyboard').snapshot);
+  const field = screen.elements.find((e) => e.id === 'promo-input')!;
+  const box = { x: field.box.x + 5, y: field.box.y + 5, width: 18, height: 18 };
+  const clear: Element = { kind: 'button', label: 'Clear text', box, focused: false, disabled: false, selected: false, checked: false, parent: field };
+  screen.elements.push(clear);
+  const touch = () => findings(screen).filter((f) => f.startsWith('touch-target'));
+  assert.deepEqual(touch(), []);
+  clear.id = 'own-button';
+  assert.equal(touch().length, 1);
+  clear.id = undefined;
+  clear.parent = field.parent;
+  assert.equal(touch().length, 1);
+});
+
 test('generic: the keyboard over the field being typed in', () => {
   includes(broken('cart-full-keyboard', 'promo-input', () => ({ y: 560 })), 'under-keyboard: promo-input');
 });

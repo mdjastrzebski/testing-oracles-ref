@@ -69,13 +69,18 @@ const noOverlap: Rule = {
   },
 };
 
+const FIELDS = new Set(['text-field', 'securetextfield', 'search-field']);
+
+/** The clear button iOS draws inside a text field: no test id, and its size is not the app's to choose. */
+const isSystemClearButton = (element: Element) => element.kind === 'button' && !element.id && !!element.parent && FIELDS.has(element.parent.kind);
+
 const touchTarget: Rule = {
   name: 'touch-target',
   check: (screen) => ({
     findings: content(screen)
       .filter((element) => {
         const { box, cut } = element;
-        return isControl(element) && ((!cut?.width && box.width < MIN_TARGET) || (!cut?.height && box.height < MIN_TARGET));
+        return isControl(element) && !isSystemClearButton(element) && ((!cut?.width && box.width < MIN_TARGET) || (!cut?.height && box.height < MIN_TARGET));
       })
       .map((element) => ({
         rule: 'touch-target',

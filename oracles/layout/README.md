@@ -37,7 +37,7 @@ moving. Those are never counted as passes.
 |---|---|
 | `off-screen` | Text or a control past the side of the screen, unless it scrolls sideways |
 | `overlap` | Texts or controls drawn over each other |
-| `touch-target` | A control under 24 × 24 pt |
+| `touch-target` | A control under 24 × 24 pt, except the unnamed clear button that iOS draws inside a text field |
 | `under-keyboard` | The keyboard over the field being typed in, unless the test scrolled since |
 | `stuck-under-bar` | Content under the header or a sticky bar that no scrolling can bring out |
 | `ragged-values` | Three or more rows of a label and a value, where the values line up on neither side |

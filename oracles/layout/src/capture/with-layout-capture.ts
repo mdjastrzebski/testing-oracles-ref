@@ -1,5 +1,5 @@
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Reporter } from 'e2e';
 import { EngineError } from 'e2e/engine';
@@ -36,6 +36,7 @@ const POLL_MS = 100;
  */
 const SCROLLS = new Set(['swipe', 'scrollTo']);
 
+type Screenshot = (options: { path: string; stabilize: false; pixelDensity?: number }) => Promise<unknown>;
 type Snapshot = (options: { raw: true }) => Promise<RawSnapshot>;
 
 /** The parts of an e2e engine this wraps. e2e does not export the type of `mobile()`'s members. */
@@ -51,11 +52,11 @@ interface WrappedEngine {
 interface DeviceFixture {
   unstable_raw: {
     client: {
-      capture: { snapshot: Snapshot };
+      capture: { snapshot: Snapshot; screenshot: Screenshot };
       /** Reads the setting when it gets no `state`. */
       settings: { update(options: { setting: 'text-size' }): Promise<{ platformValue?: string }> };
     };
-    selection: object;
+    selection: { platform?: string };
   };
 }
 
@@ -67,6 +68,7 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
   mkdirSync(dir, { recursive: true });
 
   let snapshot: Snapshot | undefined;
+  let screenshot: ((file: string) => Promise<unknown>) | undefined;
   let textSize: (() => Promise<string | undefined>) | undefined;
   let attempt: { id: string; step: number; acted: boolean; fresh: boolean; last: string } | undefined;
 
@@ -94,8 +96,16 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
       }
       if (seen === current.last) return true;
       if (settled) current.last = seen;
+      const file = `${current.id}-${current.step}.png`;
+      let pictured = false;
+      if (settled && screenshot) {
+        await screenshot(join(dir, file));
+        // Without this, a message that goes away at this moment is in the boxes and not in the picture.
+        pictured = geometry(await snapshot({ raw: true })) === seen;
+        if (!pictured) rmSync(join(dir, file), { force: true });
+      }
       const size = await textSize?.();
-      record = { ...common, settled, snapshot: size ? { ...result, textSize: size } : result };
+      record = { ...common, settled, snapshot: size ? { ...result, textSize: size } : result, ...(pictured ? { screenshot: file } : {}) };
     } catch (error) {
       record = { ...common, error: String(error) };
     }
@@ -161,6 +171,10 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
         void Promise.resolve(device).then((value) => {
           const { unstable_raw: raw } = value as DeviceFixture;
           snapshot = (options) => raw.client.capture.snapshot(options);
+          // agent-device would wait for a still screen, which this already did.
+          // By default, iOS pictures have one pixel per point, which blurs thin letters into their background.
+          const size = raw.selection.platform === 'ios' ? { pixelDensity: 3 } : {};
+          screenshot = (file) => raw.client.capture.screenshot({ ...raw.selection, ...size, path: resolve(file), stabilize: false });
           textSize = async () => (await raw.client.settings.update({ ...raw.selection, setting: 'text-size' })).platformValue;
         });
         // e2e only takes the very object the engine made.

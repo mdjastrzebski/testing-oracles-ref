@@ -1,8 +1,8 @@
 # Layout oracle (proof of concept)
 
 Finds layout bugs on the screens that the e2e tests already visit, while those
-tests stay unchanged and green. It is deterministic: no model, no screenshots,
-no baseline images.
+tests stay unchanged and green. It is deterministic: no model and no baseline
+images. Screenshots are only read for colours.
 
 ```
 e2e run → saved screens → generic rules + cart.layout.yaml → findings
@@ -42,6 +42,7 @@ moving. Those are never counted as passes.
 | `stuck-under-bar` | Content under the header or a sticky bar that no scrolling can bring out |
 | `ragged-values` | Three or more rows of a label and a value, where the values line up on neither side |
 | `text-fit` | Text that needs more room than its box has, so it is cut off or ends with "…" |
+| `contrast` | Text with a contrast under 4.5:1 against its background, as WCAG asks |
 
 Content passes under bars while it scrolls, so `stuck-under-bar` only looks at
 the two places where scrolling can't help: content too short to scroll, and
@@ -51,7 +52,7 @@ content that has reached its end.
 
 A capture has the full text and its box, also when the phone shows "Gesamt…".
 The rule works out how many lines the text takes in a box that wide, and
-compares that with the height of the box. `text.yaml` says what it needs:
+compares that with the height of the box. `design.yaml` says what it needs:
 
 | Fact | Where it comes from |
 |---|---|
@@ -70,7 +71,16 @@ swift scripts/font-widths.swift system 12/400 15/400 … > fonts/san-francisco.j
 swift scripts/font-widths.swift Inter.ttf 15/400 … > fonts/inter.json
 ```
 
-A style with a `fontFamily` also needs that name under `fonts` in `text.yaml`.
+A style with a `fontFamily` also needs that name under `fonts` in `design.yaml`.
+
+### How colours are read
+
+Each capture comes with a screenshot, and the capture says where every element
+is in it. The most common colour in a box is its background, and the next one is
+its text: the edges of letters are blended, but their insides have one colour.
+
+Only elements in full view are read. A text over a photo, under a bar or behind
+a sheet is skipped, and so is a disabled one, as in WCAG.
 
 ## Spec files
 
@@ -99,6 +109,15 @@ each:
 | `same-height` | Same height. For one-line texts: the same text size, with nothing cut |
 | `min-size` | At least `width` × `height` |
 | `aspect-ratio` | Width divided by height is `ratio` |
+| `text-color`, `background` | The text in the box, or what fills it, has the colour `is` |
+
+`is` names a colour in the app's `tokens.ts`. The screenshot shows whether the
+screen is in light or dark mode, so one rule covers both:
+
+```yaml
+- background: [cart-checkout]
+  is: primary
+```
 
 - Elements are test ids. `name?` may be missing. Inside `each`, `price` means
   `cart-line-…-price`, `$self` the line itself, and `/cart-total` an element
@@ -150,7 +169,7 @@ e2e 0.26 and `@e2e-dev/mobile` 0.13. Check it when upgrading either.
 |---|---|
 | Add a check for all screens | `src/rules/generic.ts` |
 | Add a relation for spec files | `src/rules/relations.ts` |
-| Change text styles, fonts or what may be shortened | `text.yaml` |
+| Change text styles, fonts, colours or what may be shortened | `design.yaml` |
 | Read more from a capture | `src/screen.ts`, or `src/android.ts` for what Android does differently |
 
 `samples/` holds a few saved screens for the rule tests. They are not a
@@ -163,7 +182,11 @@ bun run sample <run> "full cart" 18 cart-full-keyboard
 
 ## Limits
 
-- Colours, fonts and images are not in the captures.
+- Nothing looks at what an image shows, or at which font a text is in.
+- `contrast` only reads elements of the kind text. On iOS, the text of a button
+  is part of the button, and is not read. Large text may have 3:1 in WCAG, and
+  is held to 4.5:1 here.
+- Runs saved before screenshots were added have no colours to check.
 - Only elements in the accessibility tree are seen. On iOS, a text
   inside a button usually needs a `testID` for that. On Android it does not.
 - `text-fit` misses a text that would fit in another style with the same line

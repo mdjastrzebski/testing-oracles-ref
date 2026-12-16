@@ -3,15 +3,19 @@ import { basename, join } from 'node:path';
 import { parse } from 'yaml';
 
 import type { Rect } from './capture/format.ts';
-import { relations, type Named } from './rules/relations.ts';
+import { colorsIn, schemeOf } from './colors.ts';
+import type { Design } from './design.ts';
+import { checkColor, colorRelations, relations, type Named } from './rules/relations.ts';
 import type { Rule } from './rules/rule.ts';
-import { isEmpty, overlap, type Screen } from './screen.ts';
+import { isEmpty, overlap, whyNotSeen, type Element, type Screen } from './screen.ts';
 
 /** One line of a spec: a relation, the elements it is about, and its settings. */
 interface SpecRule {
   relation: string;
   elements: string[];
   settings: Record<string, number>;
+  /** For a rule about a colour: its name in the design tokens. */
+  is?: string;
   why?: string;
 }
 
@@ -41,13 +45,14 @@ export function parseSpec(text: string, file: string): Spec {
   function rule(value: unknown): SpecRule {
     if (!isRecord(value)) return fail(`a rule must look like "- stacked: [a, b]", got ${JSON.stringify(value)}`);
     const { why, ...rest } = value;
-    const names = Object.keys(rest).filter((key) => Object.hasOwn(relations, key));
+    const known = { ...relations, ...colorRelations };
+    const names = Object.keys(rest).filter((key) => Object.hasOwn(known, key));
     const name = names[0];
     if (!name || names.length > 1) {
-      return fail(`a rule needs exactly one of ${Object.keys(relations).join(', ')}, got ${JSON.stringify(value)}`);
+      return fail(`a rule needs exactly one of ${Object.keys(known).join(', ')}, got ${JSON.stringify(value)}`);
     }
     const { [name]: elements, ...settings } = rest;
-    const relation = relations[name]!;
+    const relation = known[name]!;
     if (!Array.isArray(elements) || !elements.every((element) => typeof element === 'string')) {
       return fail(`${name} needs a list of elements`);
     }
@@ -55,14 +60,21 @@ export function parseSpec(text: string, file: string): Spec {
     if (elements.length < least || (relation.elements === 'two' && elements.length > 2)) {
       return fail(`${name} takes ${relation.elements} elements, got ${elements.length}`);
     }
+    if (why !== undefined && typeof why !== 'string') fail(`why must be text`);
+    const reason = why ? { why: why as string } : {};
+    if ('color' in relation) {
+      const { is, ...others } = settings;
+      if (Object.keys(others).length) fail(`${name} does not know "${Object.keys(others).join('", "')}"`);
+      if (typeof is !== 'string') return fail(`${name} needs "is", the name of a colour`);
+      return { relation: name, elements, settings: {}, is, ...reason };
+    }
     const allowed = [...(relation.settings ?? []), ...(relation.optional ?? [])];
     for (const [key, setting] of Object.entries(settings)) {
       if (!allowed.includes(key)) fail(`${name} does not know "${key}"`);
       if (typeof setting !== 'number') fail(`${key} of ${name} must be a number of points`);
     }
     for (const key of relation.settings ?? []) if (!(key in settings)) fail(`${name} needs "${key}"`);
-    if (why !== undefined && typeof why !== 'string') fail(`why must be text`);
-    return { relation: name, elements, settings: settings as Record<string, number>, ...(why ? { why: why as string } : {}) };
+    return { relation: name, elements, settings: settings as Record<string, number>, ...reason };
   }
 
   const list = (value: unknown, where: string) => (Array.isArray(value) ? value.map(rule) : fail(`${where} must be a list`));
@@ -87,7 +99,9 @@ export function appliesTo(spec: Spec, screen: Screen): boolean {
 }
 
 /** The rules of a spec, ready to check like the generic ones. */
-export function specRules(spec: Spec): Rule[] {
+export function specRules(spec: Spec, design: Design): Rule[] {
+  const toRule = (scope: string, rule: SpecRule, owners: (screen: Screen) => string[]) =>
+    rule.is ? toColorRule(scope, rule, rule.is, owners, design) : toLayoutRule(scope, rule, owners);
   return [
     ...spec.rules.map((rule) => toRule(spec.screen, rule, () => [''])),
     ...Object.entries(spec.each).flatMap(([pattern, rules]) =>
@@ -107,7 +121,42 @@ function instances(screen: Screen, pattern: string): string[] {
   return ids.filter((id) => !ids.some((other) => other !== id && id.startsWith(`${other}-`)));
 }
 
-function toRule(scope: string, rule: SpecRule, owners: (screen: Screen) => string[]): Rule {
+function toColorRule(scope: string, rule: SpecRule, is: string, owners: (screen: Screen) => string[], { colors }: Design): Rule {
+  const name = `${scope}: ${rule.relation} [${rule.elements.join(', ')}] is ${is}`;
+  const { color: part } = colorRelations[rule.relation]!;
+  for (const [scheme, tokens] of Object.entries(colors)) if (tokens[is] === undefined) throw new Error(`${name}: ${scheme} has no colour "${is}"`);
+  return {
+    name,
+    check(screen) {
+      const { pixels } = screen;
+      if (!pixels) return { findings: [], notChecked: 'the capture has no screenshot' };
+      const expected = colors[schemeOf(pixels, screen.box, colors)]![is]!;
+      const reasons = new Set<string>();
+      let checked = 0;
+      const findings = owners(screen).flatMap((owner) =>
+        rule.elements.flatMap((written) => {
+          const target = resolve(screen, written.replace(/\?$/, ''), owner);
+          if (!('box' in target)) {
+            if (target.hidden || !written.endsWith('?')) reasons.add(target.missing ?? `${target.hidden} is scrolled away`);
+            return [];
+          }
+          const hidden = target.element && whyNotSeen(screen, target.element);
+          const actual = hidden ? undefined : colorsIn(pixels, target.box)?.[part];
+          if (actual === undefined) {
+            reasons.add(`${target.name}: ${hidden ?? 'it has no plain background'}`);
+            return [];
+          }
+          checked++;
+          const message = checkColor(target.name, part, actual, expected, is);
+          return message ? [{ rule: name, elements: { [target.name]: target.box }, message: rule.why ? `${message} (${rule.why})` : message }] : [];
+        }),
+      );
+      return checked ? { findings } : { findings, notChecked: [...reasons].join(', ') || 'none of its elements were on the screen' };
+    },
+  };
+}
+
+function toLayoutRule(scope: string, rule: SpecRule, owners: (screen: Screen) => string[]): Rule {
   const name = `${scope}: ${rule.relation} [${rule.elements.join(', ')}]`;
   return {
     name,
@@ -149,7 +198,7 @@ function toRule(scope: string, rule: SpecRule, owners: (screen: Screen) => strin
 }
 
 /** Finds an element by what the spec calls it, or says why it can't. `owner` is the repeated element, if any. */
-function resolve(screen: Screen, name: string, owner: string): (Named & { cut?: boolean }) | { missing?: string; hidden?: string } {
+function resolve(screen: Screen, name: string, owner: string): (Named & { cut?: boolean; element?: Element }) | { missing?: string; hidden?: string } {
   const regions: Record<string, Rect | undefined> = {
     $screen: screen.box,
     $header: screen.header,
@@ -168,5 +217,5 @@ function resolve(screen: Screen, name: string, owner: string): (Named & { cut?: 
   const match = matches[0];
   if (!match) return { missing: `no ${id}` };
   if (isEmpty(match.box)) return { hidden: id };
-  return { name: id, box: match.box, cut: Boolean(match.cut?.width || match.cut?.height) };
+  return { name: id, box: match.box, cut: Boolean(match.cut?.width || match.cut?.height), element: match };
 }

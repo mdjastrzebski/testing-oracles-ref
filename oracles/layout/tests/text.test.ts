@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { androidSize } from '../src/text-size.ts';
-import { linesOf, loadText, widthOf } from '../src/text.ts';
+import { loadDesign } from '../src/design.ts';
+import { linesOf, widthOf } from '../src/text.ts';
 
-const config = await loadText(new URL('../text.yaml', import.meta.url).pathname);
-const style = (platform: 'android' | 'ios', name: string) => config.styles[platform].find((s) => s.name === name)!;
+const design = await loadDesign(new URL('../design.yaml', import.meta.url).pathname);
+const style = (platform: 'android' | 'ios', name: string) => design.styles[platform].find((s) => s.name === name)!;
 
 // Boxes of texts that are exactly as wide as their text, from real captures.
 for (const [platform, text, name, box] of [

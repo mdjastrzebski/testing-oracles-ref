@@ -1,5 +1,6 @@
 import type { Rect } from '../capture/format.ts';
 import { bottom, right } from '../screen.ts';
+import { hex, sameColor, type Color } from '../colors.ts';
 import { points, TOLERANCE } from './rule.ts';
 
 /** A box with the name the spec gave it. */
@@ -36,6 +37,27 @@ const edges = (side: string, edge: (box: Rect) => number): Relation => ({
       return off > TOLERANCE ? `the ${side} edges of ${a.name} and ${b.name} are ${points(off)} apart` : undefined;
     }),
 });
+
+/** What a spec says about the colours of elements. They are read from the screenshot. */
+export interface ColorRelation {
+  elements: 'one or more';
+  /** Which colour it is about. */
+  color: 'text' | 'background';
+}
+
+/** Each takes `is`, the name of a colour in the design tokens, so that one rule holds in light and dark mode. */
+export const colorRelations: Record<string, ColorRelation> = {
+  /** The text or icon inside the box. */
+  'text-color': { elements: 'one or more', color: 'text' },
+  /** What fills most of the box. */
+  background: { elements: 'one or more', color: 'background' },
+};
+
+/** What is wrong with a colour, if anything. */
+export function checkColor(name: string, part: ColorRelation['color'], actual: Color, expected: Color, token: string): string | undefined {
+  if (sameColor(actual, expected)) return undefined;
+  return `the ${part === 'text' ? 'text' : 'background'} of ${name} is ${hex(actual)}, expected ${token}, ${hex(expected)}`;
+}
 
 export const relations: Record<string, Relation> = {
   /** Each is below the one before, without overlapping. */

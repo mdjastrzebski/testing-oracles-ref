@@ -56,6 +56,8 @@ export interface Capture {
   /** False when the screen was still moving when the capture gave up waiting. */
   settled: boolean;
   snapshot: RawSnapshot;
+  /** The picture of the screen, a file next to the capture. Old captures have none, nor screens that were moving or changed while it was taken. */
+  screenshot?: string;
 }
 
 /** A capture that could not be taken. Kept, so a gap never looks like a pass. */

@@ -8,16 +8,16 @@ import { textFit } from '../src/rules/text-fit.ts';
 import { loadSample } from '../src/sample.ts';
 import { overlap, toScreen, type Element, type Screen } from '../src/screen.ts';
 import { appliesTo, loadSpecs, specRules } from '../src/spec.ts';
-import { loadText } from '../src/text.ts';
+import { loadDesign } from '../src/design.ts';
 
 const root = new URL('..', import.meta.url).pathname;
 const specs = loadSpecs(`${root}specs`);
-const text = await loadText(`${root}text.yaml`);
+const design = await loadDesign(`${root}design.yaml`);
 const samples = readdirSync(`${root}samples`).map((file) => file.replace('.json', ''));
 
 /** Every finding on a screen, as `rule: elements`. */
 function findings(screen: Screen) {
-  const rules = [...genericRules, textFit(text), ...specs.filter((spec) => appliesTo(spec, screen)).flatMap(specRules)];
+  const rules = [...genericRules, textFit(design), ...specs.filter((spec) => appliesTo(spec, screen)).flatMap((spec) => specRules(spec, design))];
   return rules.flatMap((rule) => rule.check(screen).findings.map((f) => `${f.rule}: ${Object.keys(f.elements).join(', ')}`));
 }
 
@@ -80,7 +80,7 @@ test('spec: the cart list running under the summary', () => {
 test('a missing element is reported as not checked, not as fine', () => {
   const screen = toScreen(loadSample('cart-full-discount').snapshot);
   screen.elements = screen.elements.filter((e) => e.id !== 'cart-shipping');
-  const rule = specs.flatMap(specRules).find((r) => r.name.includes('align-right'))!;
+  const rule = specs.flatMap((spec) => specRules(spec, design)).find((r) => r.name.includes('align-right'))!;
   assert.deepEqual(rule.check(screen), { findings: [], notChecked: 'no cart-shipping' });
 });
 
@@ -157,7 +157,7 @@ test('generic: a title and the title of the sheet over it are on two screens', (
   const bar = screen.elements.find((e) => e.kind === 'navigation-bar')!;
   const title = screen.elements.find((e) => e.parent === bar && e.kind === 'text')!;
   const add = (parent: Element, kind: string, box: Rect): Element => {
-    const element: Element = { kind, label: 'Sheet', box, focused: false, parent };
+    const element: Element = { kind, label: 'Sheet', box, focused: false, disabled: false, parent };
     screen.elements.push(element);
     return element;
   };

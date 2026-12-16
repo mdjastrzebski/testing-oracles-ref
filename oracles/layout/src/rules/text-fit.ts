@@ -1,6 +1,7 @@
 import { bottom, isText, nameOf, type Element, type Screen } from '../screen.ts';
 import { IOS_FACTORS, scaled } from '../text-size.ts';
-import { linesOf, widthOf, type TextConfig, type TextStyle } from '../text.ts';
+import type { Design } from '../design.ts';
+import { linesOf, widthOf, type TextStyle } from '../text.ts';
 import { points, TOLERANCE, type Finding, type Rule } from './rule.ts';
 
 /** Adding up characters ignores how pairs of letters close up, which makes a text up to 4% too wide. */
@@ -13,18 +14,18 @@ const SLACK = 1.05;
  * It does not hold the style, so every style whose lines fill the box exactly
  * is tried, and a text is reported only when it fits in none of them.
  */
-export const textFit = (config: TextConfig): Rule => ({
+export const textFit = (design: Design): Rule => ({
   name: 'text-fit',
   check(screen) {
-    const texts = screen.elements.filter((element) => isText(element) && isChecked(element, screen, config));
+    const texts = screen.elements.filter((element) => isText(element) && isChecked(element, screen, design));
     if (!texts.length) return { findings: [], notChecked: 'no text was completely in view' };
-    const styles = stylesOn(screen, texts, config);
+    const styles = stylesOn(screen, texts, design);
     if (!styles) return { findings: [], notChecked: 'most texts are in none of the text styles, at any text size' };
 
     const findings = texts.flatMap((element): Finding[] => {
       const { box, label } = element;
       const exact = styles.filter((style) => fills(box.height, style));
-      const kept = config.mayShorten(element.id) ?? Infinity;
+      const kept = design.mayShorten(element.id) ?? Infinity;
       const tries = (exact.length ? exact : styles).map((style) => ({
         style,
         needed: Math.min(kept, linesOf(label, style, box.width * SLACK + TOLERANCE)),
@@ -57,10 +58,10 @@ function fills(height: number, { lineHeight }: TextStyle): boolean {
   return lines > 0 && Math.abs(height - lines * lineHeight) < lines * ROUNDING;
 }
 
-function isChecked(element: Element, screen: Screen, config: TextConfig): boolean {
+function isChecked(element: Element, screen: Screen, design: Design): boolean {
   const { box, label, cut } = element;
   if (box.width < 1 || box.height < 1 || cut?.width || cut?.height) return false;
-  if (!/[\p{L}\p{N}]/u.test(label) || widthOf(label, config.styles[screen.trimmed ? 'android' : 'ios'][0]!) === undefined) return false;
+  if (!/[\p{L}\p{N}]/u.test(label) || widthOf(label, design.styles[screen.trimmed ? 'android' : 'ios'][0]!) === undefined) return false;
   // The system draws the texts in its bars, in styles of its own.
   for (let parent = element.parent; parent; parent = parent.parent) if (parent.kind === 'navigation-bar') return false;
   return !(screen.tabBar && box.y >= screen.tabBar.y && bottom(box) <= bottom(screen.tabBar));
@@ -71,13 +72,13 @@ function isChecked(element: Element, screen: Screen, config: TextConfig): boolea
  * capture. On iOS it is worked out from the lines, as an app can be started
  * with a size of its own: the right one is where most texts fill whole lines.
  */
-function stylesOn(screen: Screen, texts: Element[], config: TextConfig): TextStyle[] | undefined {
+function stylesOn(screen: Screen, texts: Element[], design: Design): TextStyle[] | undefined {
   const platform = screen.trimmed ? 'android' : 'ios';
   const factors = platform === 'android' ? [Number(screen.textSize ?? 1)] : IOS_FACTORS;
   const lines = (height: number, styles: TextStyle[]) => styles.filter((style) => fills(height, style)).map((style) => Math.round(height / style.lineHeight));
   const [best] = factors
     .map((factor) => {
-      const styles = config.styles[platform].map((style) => scaled(style, platform, factor));
+      const styles = design.styles[platform].map((style) => scaled(style, platform, factor));
       const filled = texts.map(({ box }) => lines(box.height, styles)).filter((counts) => counts.length);
       return { factor, styles, filled: filled.length, lines: filled.reduce((sum, counts) => sum + Math.min(...counts), 0) };
     })

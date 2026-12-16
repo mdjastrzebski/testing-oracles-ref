@@ -1,5 +1,6 @@
 import { fromAndroid, isAndroid, SIDEWAYS } from './android.ts';
 import type { RawNode, RawSnapshot, Rect } from './capture/format.ts';
+import type { Pixels } from './colors.ts';
 
 /** One element of the app. Its box is the whole element, also off-screen or scrolled away, unless the screen is `trimmed`. */
 export interface Element {
@@ -8,6 +9,7 @@ export interface Element {
   label: string;
   box: Rect;
   focused: boolean;
+  disabled: boolean;
   parent?: Element;
   /** The scroll view it scrolls in. Elements of different layers may overlap: content scrolls under bars. */
   scroller?: Element;
@@ -32,6 +34,10 @@ export interface Screen {
   trimmed: boolean;
   /** The phone's text size setting: `1.0` or `large` is the normal one. Old captures do not have it. */
   textSize?: string;
+  /** Whether a system sheet or alert was on top, which dims and covers the app. */
+  interrupted: boolean;
+  /** The screenshot, if the capture has one. */
+  pixels?: Pixels;
 }
 
 const CONTROLS = new Set(['button', 'link', 'switch', 'slider', 'text-field', 'securetextfield', 'search-field', 'text-view', 'radiobutton', 'checkbox']);
@@ -55,6 +61,7 @@ export function toScreen(snapshot: RawSnapshot): Screen {
   const byIndex = new Map<number, Element>();
   const elements: Element[] = [];
   const skipped = new Set<number>();
+  const foreignTexts: Rect[] = [];
 
   for (const node of nodes) {
     const parent = node.parentIndex === undefined ? undefined : byIndex.get(node.parentIndex);
@@ -64,6 +71,7 @@ export function toScreen(snapshot: RawSnapshot): Screen {
     const repeated = kindOf(node) === 'text' && parent?.kind === 'text';
     if (foreign || repeated || (node.parentIndex !== undefined && skipped.has(node.parentIndex))) {
       skipped.add(node.index);
+      if (!repeated && kindOf(node) === 'text' && node.label && node.rect) foreignTexts.push(node.rect);
       continue;
     }
     const element: Element = {
@@ -72,6 +80,7 @@ export function toScreen(snapshot: RawSnapshot): Screen {
       label: node.label ?? '',
       box: node.rect ?? { x: 0, y: 0, width: 0, height: 0 },
       focused: node.focused === true,
+      disabled: node.enabled === false,
       ...(parent ? { parent } : {}),
       ...(kindOf(node) === SIDEWAYS ? { sideways: true } : {}),
       ...(trimmed ? { hides: { above: node.hiddenContentAbove === true, below: node.hiddenContentBelow === true } } : {}),
@@ -90,11 +99,15 @@ export function toScreen(snapshot: RawSnapshot): Screen {
   if (trimmed) for (const element of elements) element.cut = cutOf(element);
 
   const header = elements.find((element) => element.kind === 'navigation-bar')?.box;
+  // iOS keeps empty windows of the system around, and the keyboard is one too. Only a sheet has text above the keyboard.
+  const free = keyboard?.frame?.y ?? bottom(box);
+  const interrupted = foreignTexts.some((text) => !isEmpty(text) && overlap(text, box) > 0 && bottom(text) <= free);
   const tabBar = findTabBar(elements, box);
   return {
     box,
     elements,
     trimmed,
+    interrupted,
     ...(snapshot.textSize ? { textSize: snapshot.textSize } : {}),
     ...(header ? { header } : {}),
     ...(tabBar ? { tabBar } : {}),
@@ -194,6 +207,36 @@ export function headerOf(screen: Screen, element: Element): Rect | undefined {
     if (own) return own.box;
   }
   return undefined;
+}
+
+export function isDisabled(element: Element): boolean {
+  for (let e: Element | undefined = element; e; e = e.parent) if (e.disabled) return true;
+  return false;
+}
+
+/** Why a screenshot does not show all of an element, or nothing when it does. */
+export function whyNotSeen(screen: Screen, element: Element): string | undefined {
+  const { box } = element;
+  const within = (outer: Rect) =>
+    box.x >= outer.x - 1 && box.y >= outer.y - 1 && right(box) <= right(outer) + 1 && bottom(box) <= bottom(outer) + 1;
+  if (isEmpty(box) || !within(screen.box)) return 'it is off-screen';
+  if (screen.interrupted) return 'a system sheet was on the screen';
+  for (let view = element.scroller; view; view = view.scroller) if (!within(view.box)) return 'it is scrolled away';
+  if (element.cut?.height || element.cut?.width) return 'it may be partly scrolled away';
+
+  // Behind a modal sheet is another page, with a header of its own. The one on top comes last.
+  const headers = screen.elements.filter(({ kind }) => kind === 'navigation-bar');
+  const top = headers.at(-1);
+  if (headers.length > 1 && headerOf(screen, element) !== top!.box) return 'another page covers it';
+
+  const bars = [screen.keyboard, ...(element.scroller ? [headerOf(screen, element), screen.tabBar] : [])];
+  if (bars.some((bar) => bar && overlap(box, bar) > 0)) return 'a bar or the keyboard covers it';
+  // Anything drawn later over a part of it, such as a sticky bar.
+  const later = screen.elements.slice(screen.elements.indexOf(element) + 1);
+  const covering = later.some(
+    (other) => other.scroller !== element.scroller && !isAncestor(element, other) && !isAncestor(other, element) && (other.id || isControl(other)) && other.kind !== 'scroll-area' && other.box.height < screen.box.height / 2 && overlap(box, other.box) > 0,
+  );
+  return covering ? 'something covers it' : undefined;
 }
 
 /** A name for reports: the test id, or what the element is and says. */

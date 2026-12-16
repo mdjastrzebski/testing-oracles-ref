@@ -7,3 +7,7 @@ each:
     - stacked: [name, price, sold-out?]
     - inside: [name, name-box]
     - align-left: [name, price, sold-out?]
+    - text-color: [price]
+      is: text
+    - text-color: [sold-out?]
+      is: danger

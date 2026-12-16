@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import type { Rect } from '../src/capture/format.ts';
+import { colorsIn, contrast, parseHex, schemeOf, type Color, type Pixels } from '../src/colors.ts';
+import { loadDesign } from '../src/design.ts';
+import { readable } from '../src/rules/contrast.ts';
+import { loadSample } from '../src/sample.ts';
+import { toScreen } from '../src/screen.ts';
+import { parseSpec, specRules } from '../src/spec.ts';
+
+const design = await loadDesign(new URL('../design.yaml', import.meta.url).pathname);
+const { light, dark } = design.colors as { light: Record<string, Color>; dark: Record<string, Color> };
+
+/** A screenshot of plain text in one colour on another, with the edges of its letters blended. `at` paints one element its own way. */
+function painted(background: Color, text: Color, at?: { box: Rect; background: Color; text: Color }): Pixels {
+  return {
+    count: (box) => {
+      const colors = at && JSON.stringify(at.box) === JSON.stringify(box) ? at : { background, text };
+      return [[colors.background, 800], [colors.text, 100], [0x777777, 40], [0x999999, 30]];
+    },
+  };
+}
+
+test('contrast is what WCAG says', () => {
+  assert.equal(contrast(0x000000, 0xffffff).toFixed(1), '21.0');
+  assert.equal(contrast(parseHex('#777777'), 0xffffff).toFixed(2), '4.48');
+});
+
+test('a photo has no background to compare with', () => {
+  const photo: Pixels = { count: () => [[1, 100], [2, 90], [3, 80], [4, 70]] };
+  assert.equal(colorsIn(photo, { x: 0, y: 0, width: 1, height: 1 }), undefined);
+});
+
+test('tells light from dark mode by the colours that fill the screen', () => {
+  const box = { x: 0, y: 0, width: 1, height: 1 };
+  assert.equal(schemeOf(painted(light.background!, light.text!), box, design.colors), 'light');
+  assert.equal(schemeOf(painted(dark.background!, dark.text!), box, design.colors), 'dark');
+});
+
+/** The cart in dark mode, with the total painted in a colour of its own. */
+function darkCart(total: Color) {
+  const screen = toScreen(loadSample('cart-full-discount').snapshot);
+  const { box } = screen.elements.find((e) => e.id === 'cart-total')!;
+  screen.pixels = painted(dark.surface!, dark.text!, { box, background: dark.surface!, text: total });
+  return screen;
+}
+
+test('contrast: dark text in dark mode', () => {
+  assert.deepEqual(readable.check(darkCart(dark.text!)), { findings: [] });
+  const { findings } = readable.check(darkCart(light.text!));
+  assert.deepEqual(findings.map((finding) => Object.keys(finding.elements)), [['cart-total']]);
+});
+
+test('spec: a colour by its name in the design, in the scheme of the screen', () => {
+  const [rule] = specRules(parseSpec('screen: s\nwhen: w\nrules:\n  - text-color: [cart-total]\n    is: text\n', 's.layout.yaml'), design);
+  assert.deepEqual(rule!.check(darkCart(dark.text!)), { findings: [] });
+  assert.match(rule!.check(darkCart(dark.danger!)).findings[0]!.message, /the text of cart-total is #FF6B6B, expected text, #F2F2F5/);
+});
+
+test('colours without a screenshot are not checked', () => {
+  assert.equal(readable.check(toScreen(loadSample('cart-full-discount').snapshot)).notChecked, 'the capture has no screenshot');
+});
+
+test('refuses a colour the design does not have', () => {
+  const spec = parseSpec('screen: s\nwhen: w\nrules:\n  - background: [a]\n    is: pink\n', 's.layout.yaml');
+  assert.throws(() => specRules(spec, design), /has no colour "pink"/);
+});

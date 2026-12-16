@@ -14,6 +14,13 @@ rules:
   - min-size: [cart-checkout]
     width: 44
     height: 44
+  # The labels next to the amounts are muted. The total stands out, and so does the button.
+  - text-color: [cart-subtotal, cart-discount?, cart-shipping, cart-total]
+    is: text
+  - background: [cart-checkout]
+    is: primary
+  - background: [cart-summary]
+    is: surface
 
 each:
   cart-line-*:

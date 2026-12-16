@@ -1,9 +1,13 @@
-import { colorsIn, contrast, hex } from '../colors.ts';
-import { isText, isDisabled, nameOf, whyNotSeen, type Screen } from '../screen.ts';
+import { colorsIn, contrast, hex, withoutEdges } from '../colors.ts';
+import { isControl, isDisabled, isText, nameOf, whyNotSeen, type Element, type Screen } from '../screen.ts';
 import type { Finding, Rule } from './rule.ts';
 
 /** What WCAG asks of normal text. Large text may have 3, which this does not allow for. */
-const LEAST = 4.5;
+const TEXT = 4.5;
+/** What WCAG asks of icons. */
+const ICON = 3;
+
+const FIELDS = new Set(['text-field', 'search-field', 'text-view']);
 
 /** Texts that are hard to read on their background. */
 export const readable: Rule = {
@@ -14,20 +18,36 @@ export const readable: Rule = {
     const findings: Finding[] = [];
     let checked = false;
     for (const element of screen.elements) {
-      // WCAG leaves out what is disabled, and symbols such as "♥" are not text.
-      if (!isText(element) || !/[\p{L}\p{N}]/u.test(element.label) || isDisabled(element) || whyNotSeen(screen, element)) continue;
-      const colors = colorsIn(pixels, element.box);
-      if (!colors) continue;
+      const least = leastFor(screen, element);
+      // WCAG leaves out what is disabled.
+      if (!least || isDisabled(element) || whyNotSeen(screen, element)) continue;
+      const colors = colorsIn(pixels, isControl(element) ? withoutEdges(element.box) : element.box);
+      // A field in one colour is an empty one without a hint.
+      if (!colors || (!colors.text && !isText(element))) continue;
       checked = true;
       const { background, text = background } = colors;
       const ratio = contrast(background, text);
-      if (ratio >= LEAST) continue;
+      if (ratio >= least) continue;
+      const what = isText(element) ? '' : 'the text in ';
       findings.push({
         rule: 'contrast',
         elements: { [nameOf(element)]: element.box },
-        message: `${nameOf(element)} is ${hex(text)} on ${hex(background)}, a contrast of ${ratio.toFixed(2)}:1, under ${LEAST}:1`,
+        message: `${what}${nameOf(element)} is ${hex(text)} on ${hex(background)}, a contrast of ${ratio.toFixed(2)}:1, under ${least}:1`,
       });
     }
     return checked ? { findings } : { findings, notChecked: 'no text was in full view on a plain background' };
   },
 };
+
+/** The contrast an element must have, or nothing when it has no text of its own to read. */
+function leastFor(screen: Screen, element: Element): number | undefined {
+  // Symbols such as "♥" are not text.
+  if (isText(element)) return /[\p{L}\p{N}]/u.test(element.label) ? TEXT : undefined;
+  // What is typed in a field, or its hint. In the one that has the focus, the cursor and a selection have colours too.
+  if (FIELDS.has(element.kind)) return element.focused ? undefined : TEXT;
+  // iOS does not list the text inside a button. It may be an icon just as well, so it gets the limit for those.
+  // Buttons without a testID are the system's, and so are the tabs.
+  const inTabBar = screen.tabBar && element.box.y >= screen.tabBar.y;
+  const alone = !screen.elements.some(({ parent }) => parent === element);
+  return element.kind === 'button' && element.id && alone && !inTabBar ? ICON : undefined;
+}

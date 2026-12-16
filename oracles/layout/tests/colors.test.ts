@@ -87,3 +87,23 @@ test('refuses a state that does not exist', () => {
   assert.throws(spec('{ default: text, hovered: text }'), /does not know the state "hovered"/);
   assert.throws(spec('{ selected: text }'), /needs a "default" colour/);
 });
+
+/** A screen with one element painted in colours of its own, and the ids that `contrast` reports. */
+function unreadable(sample: string, id: string, text: Color, background: Color, state: { focused?: boolean } = {}) {
+  const screen = toScreen(loadSample(sample).snapshot);
+  const element = screen.elements.find((e) => e.id === id)!;
+  Object.assign(element, state);
+  screen.pixels = painted(light.surface!, light.text!, { box: withoutEdges(element.box), background, text });
+  return readable.check(screen).findings.flatMap((finding) => Object.keys(finding.elements));
+}
+
+test('contrast: the hint of a field', () => {
+  const hint = parseHex('#C7C7CC');
+  assert.deepEqual(unreadable('catalog', 'catalog-search', hint, light.surface!), ['catalog-search']);
+  assert.deepEqual(unreadable('catalog', 'catalog-search', hint, light.surface!, { focused: true }), [], 'the cursor has a colour too');
+});
+
+test('contrast: the label of a button that iOS does not list, held to the limit for icons', () => {
+  assert.deepEqual(unreadable('cart-full-discount', 'cart-checkout', parseHex('#8FB0FF'), light.primary!), ['cart-checkout']);
+  assert.deepEqual(unreadable('cart-full-discount', 'cart-checkout', light.badge!, light.background!), []);
+});

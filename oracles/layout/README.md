@@ -42,7 +42,7 @@ moving. Those are never counted as passes.
 | `stuck-under-bar` | Content under the header or a sticky bar that no scrolling can bring out |
 | `ragged-values` | Three or more rows of a label and a value, where the values line up on neither side |
 | `text-fit` | Text that needs more room than its box has, so it is cut off or ends with "…" |
-| `contrast` | Text with a contrast under 4.5:1 against its background, as WCAG asks |
+| `contrast` | Text, also in a field or as its hint, with a contrast under 4.5:1 against its background, as WCAG asks. Under 3:1 for what is inside a button on iOS |
 
 Content passes under bars while it scrolls, so `stuck-under-bar` only looks at
 the two places where scrolling can't help: content too short to scroll, and
@@ -194,9 +194,12 @@ bun run sample <run> "full cart" 18 cart-full-keyboard
 ## Limits
 
 - Nothing looks at what an image shows, or at which font a text is in.
-- `contrast` only reads elements of the kind text. On iOS, the text of a button
-  is part of the button, and is not read. Large text may have 3:1 in WCAG, and
-  is held to 4.5:1 here.
+- On iOS, the text of a button is part of the button, and nothing says whether
+  it is a text or an icon. `contrast` asks 3:1 there, as WCAG does for icons, so
+  a label between 3:1 and 4.5:1 is only found on Android.
+- `contrast` skips the field that is being typed in, and cannot see text in
+  exactly the colour of its field. Large text may have 3:1 in WCAG, and is held
+  to 4.5:1 here.
 - Runs saved before screenshots were added have no colours to check.
 - Only elements in the accessibility tree are seen. On iOS, a text
   inside a button usually needs a `testID` for that. On Android it does not.

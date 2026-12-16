@@ -48,9 +48,10 @@ e2e run itself stays green.
 A `?` is something the oracle could not judge, with the reason. Read these
 too. A rule that never had a chance to run has not passed.
 
-On GitHub, the `e2e` job of [CI](../e2e/README.md#ci) does this on every run. It
-puts the findings next to the test results, on the run's summary page and in a
-comment on the pull request, and fails when there are any.
+On GitHub, [CI](../e2e/README.md#ci) runs the tests with every planted bug on, and
+once more without bugs. Its report shows that the tests pass, which bugs the
+oracle found, and its false alarms. It is on the run's summary page and in a
+comment on the pull request.
 
 When you get a finding, there are three things it can mean:
 
@@ -75,8 +76,8 @@ Report what is listed as "not checked".
 The rule about spec files matters. An agent that may edit the rules can make the
 check pass without fixing the app.
 
-On iOS, a clean run of this app still has [five findings](#results). Tell the
-agent about known false alarms, or it will try to fix them.
+If your app has known false alarms, tell the agent about them, or it will try to
+fix them.
 
 ## How it works
 
@@ -164,14 +165,14 @@ Measured on 2026-12-16, with saved runs from an iPhone 17 and an iPhone 17e
 |---|---|---|
 | Planted layout bugs found | 16 of 16 | 13 of 13 |
 | Planted colour bugs found | 8 of 8 | 8 of 8 |
-| Findings with no bugs planted, whole suite | 5 on 240 screens | 0 on 238 screens |
+| Findings with no bugs planted, whole suite | 0 on 241 screens | 0 on 238 screens |
 
 Three of the 16 layout bugs don't show on Android, so they are not counted
 there. A bug counts as found only when a finding is about that bug.
 
-The five iOS findings look like false alarms. Four are about parts that belong
-to iOS, such as the keys of its keyboard. The fifth is a field that kept the
-focus after the form scrolled on.
+iOS had six false alarms before we fixed the rules behind them. Four were about
+parts that belong to iOS, such as the keys of its keyboard. The other two were
+about content that the test had scrolled away.
 
 The same people planted the bugs and wrote the rules, so this score is a best
 case. The oracle also found bugs that nobody planted:

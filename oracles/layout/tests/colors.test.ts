@@ -6,7 +6,7 @@ import { colorsIn, contrast, parseHex, schemeOf, withoutEdges, type Color, type 
 import { loadDesign } from '../src/design.ts';
 import { readable } from '../src/rules/contrast.ts';
 import { loadSample } from '../src/sample.ts';
-import { bottom, toScreen } from '../src/screen.ts';
+import { bottom, right, toScreen } from '../src/screen.ts';
 import { parseSpec, specRules } from '../src/spec.ts';
 
 const design = await loadDesign(new URL('../design.yaml', import.meta.url).pathname);
@@ -62,6 +62,20 @@ test('contrast: text scrolled behind the status bar, above the header, is not re
   label.box = { ...label.box, y: bottom(screen.header!) + 10 };
   assert.deepEqual(faint(), ['text "Street and number"'], 'below the header it is in view');
   label.box = { ...label.box, y: screen.header!.y - label.box.height - 5 };
+  assert.deepEqual(faint(), []);
+});
+
+test('contrast: text that sticks out of its card is not read, as the page behind it shows', () => {
+  const screen = toScreen(loadSample('android-cart').snapshot);
+  const price = screen.elements.find((e) => /^cart-line-.*-price$/.test(e.id ?? ''))!;
+  const card = screen.elements.find((e) => e.id === price.id!.replace(/-price$/, ''))!;
+  const faint = () => {
+    screen.pixels = painted(light.surface!, light.text!, { box: price.box, background: light.surface!, text: light.background! });
+    return readable.check(screen).findings.flatMap((finding) => Object.keys(finding.elements));
+  };
+  assert.deepEqual(faint(), [price.id], 'in its card it is read');
+  price.box = { ...price.box, width: right(screen.box) - price.box.x };
+  assert.ok(right(price.box) > right(card.box));
   assert.deepEqual(faint(), []);
 });
 

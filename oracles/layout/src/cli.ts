@@ -4,6 +4,8 @@ import { parseArgs } from 'node:util';
 
 import { checkRun, type RunReport } from './check.ts';
 import { readRun } from './capture/format.ts';
+import { renderDetection } from './detection.ts';
+import { loadPlanted } from './planted.ts';
 import { renderReport } from './report.ts';
 import { saveSample } from './sample.ts';
 import { score } from './score.ts';
@@ -12,6 +14,8 @@ import { loadDesign } from './design.ts';
 
 const USAGE = `node src/cli.ts check <run>...   what is wrong on the screens of each run
 node src/cli.ts report <run>     the tests and the findings of a run as one Markdown page, for CI
+node src/cli.ts detection <run with bugs> <run without>
+                                 the tests, the planted bugs that were found and the false alarms, for CI
 node src/cli.ts score <run>...   which seeded bugs were found; needs runs without a bug too
 node src/cli.ts sample <run> <part of a test title> <step> <name>
                                  keep one screen in samples/, for the rule tests
@@ -30,7 +34,7 @@ if (command === 'sample') {
   console.log(`wrote ${saveSample(dir, title, Number(step), name)}`);
   process.exit(0);
 }
-if (!dirs.length || !['check', 'report', 'score'].includes(command!) || (command === 'report' && dirs.length > 1)) {
+if (!dirs.length || !['check', 'report', 'detection', 'score'].includes(command!) || (command === 'report' && dirs.length > 1) || (command === 'detection' && dirs.length !== 2)) {
   console.error(USAGE);
   process.exit(2);
 }
@@ -42,11 +46,19 @@ if (command === 'report' && !existsSync(join(dirs[0]!, 'run.json'))) {
 
 const specs = loadSpecs(values.specs ?? new URL('../specs', import.meta.url).pathname);
 const design = await loadDesign(new URL('../design.yaml', import.meta.url).pathname);
-const reports = dirs.map((dir) => {
+const check = (dir: string) => {
   const report = checkRun(dir, specs, design);
   writeFileSync(join(dir, 'findings.json'), JSON.stringify(report, null, 2));
   return { name: basename(dir), report };
-});
+};
+
+if (command === 'detection') {
+  const [withBugs, withoutBugs] = dirs.map((dir) => (existsSync(join(dir, 'run.json')) ? { info: readRun(dir).info, report: check(dir).report } : undefined));
+  const { page, ok } = renderDetection(withBugs, withoutBugs, loadPlanted());
+  console.log(page);
+  process.exit(ok ? 0 : 1);
+}
+const reports = dirs.map(check);
 
 if (command === 'score') {
   console.log(score(reports));

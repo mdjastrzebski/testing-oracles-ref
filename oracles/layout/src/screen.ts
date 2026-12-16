@@ -279,6 +279,17 @@ export function drawnOn(screen: Screen, element: Element): Element[] {
   );
 }
 
+/** Whether an element starts in a view with a test id, such as a card, and goes on past its side. */
+function sticksOut(screen: Screen, element: Element): boolean {
+  const { box } = element;
+  return screen.elements.slice(0, screen.elements.indexOf(element)).some(
+    ({ id, kind, box: card, scroller }) =>
+      id && kind !== 'scroll-area' && scroller === element.scroller &&
+      box.y >= card.y - 1 && bottom(box) <= bottom(card) + 1 &&
+      box.x >= card.x - 1 && box.x < right(card) && right(box) > right(card) + 1,
+  );
+}
+
 /** Why a screenshot does not show all of an element, or nothing when it does. */
 export function whyNotSeen(screen: Screen, element: Element): string | undefined {
   const { box } = element;
@@ -288,6 +299,8 @@ export function whyNotSeen(screen: Screen, element: Element): string | undefined
   if (screen.interrupted) return 'a system sheet was on the screen';
   for (let view = element.scroller; view; view = view.scroller) if (!within(view.box)) return 'it is scrolled away';
   if (element.cut?.height || element.cut?.width) return 'it may be partly scrolled away';
+  // What is behind the card would be read as a colour of the text. On Android the box ends at the side of the screen, so it looks in view.
+  if (sticksOut(screen, element)) return 'it sticks out of its card';
 
   // Behind a modal sheet is another page, with a header of its own. The one on top comes last.
   const headers = screen.elements.filter(({ kind }) => kind === 'navigation-bar');

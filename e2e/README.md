@@ -30,7 +30,9 @@ on each other and any test can run on any simulator. The two screen sizes are
 on purpose: a helper that only works at one size fails on the other.
 
 On Android, build and install the Release app on a booted emulator, then run
-`bun run test:android --workers 1`. Tests marked `fixme` there still run on iOS.
+`bun run test:android --workers 1`. Give an emulator a few minutes after it
+starts, and don't run other emulators next to it: on a busy machine, opening
+the app can take longer than the tests allow.
 
 ## CI
 
@@ -128,7 +130,7 @@ Forms keep taps working while the keyboard is up, so tests don't dismiss it.
 ### Workarounds to remove
 
 These are not how tests should have to be written. Each is marked
-`WORKAROUND (<name>)` in the code; `grep -rn WORKAROUND tests` finds them all.
+`WORKAROUND (<name>)` in the code; `grep -rn WORKAROUND tests ../patches` finds them all.
 Try removing them with each `@e2e-dev/mobile` update.
 
 | Name | Problem in e2e 0.13.1 | Workaround | Remove when |
@@ -136,6 +138,10 @@ Try removing them with each `@e2e-dev/mobile` update.
 | `settle-after-fill` | e2e checks that a target stopped moving only after a swipe. After a fill, the opening keyboard can cover the next target or shift it, so the test waits for a covered field or taps beside a button. | `within` waits for the target to hold still after a fill, and scrolls again if it got covered. Outside `within`, use `tapAfterFill`. | e2e waits for the screen to settle after a fill |
 | `scroll-during-transition` | `scrollUntilVisible` starts while a screen is still closing, swipes away from a target that was about to appear, and never turns back. | The review test waits for the form to be gone and the product page to show before it scrolls. | `scrollUntilVisible` waits for transitions, or turns back at the end of the list |
 | `clipped-bounds` | On Android a partly visible node reports only its visible part as its size, so it looks fully in view. | The sold-out test scrolls to the label at the bottom of the card. | Android reports full bounds, or says that they are clipped |
+| `slow-app-close` | When a test restarts the app on Android, agent-device 0.21.45 gives it a fixed 2 s to leave the screen. On a busy machine the app closes later than that, and the test fails with "remained foreground after close". | `patches/` raises the limit to 10 s. The wait still ends as soon as the app is gone. | agent-device has a longer or configurable limit |
+
+A running agent-device daemon keeps its old code: after a change to its patch,
+stop the daemon, or the change has no effect.
 
 ## agent-device version
 

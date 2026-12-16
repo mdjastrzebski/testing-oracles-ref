@@ -54,6 +54,7 @@
     },
   },
   "patchedDependencies": {
+    "agent-device@0.21.45": "patches/agent-device@0.21.45.patch",
     "@e2e-dev/mobile@0.13.1": "patches/@e2e-dev%2Fmobile@0.13.1.patch",
   },
   "packages": {

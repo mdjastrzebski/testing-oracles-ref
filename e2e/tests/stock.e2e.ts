@@ -1,7 +1,7 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
 
-import { isAndroid, openProduct, pickSize, products, start, within } from './helpers.ts';
+import { openProduct, pickSize, products, start, within } from './helpers.ts';
 import { P2 } from './priority.ts';
 
 test('[P2] a sold-out product offers a back-in-stock alert instead of add to cart', P2, async ({ app, device, screen }) => {
@@ -25,7 +25,6 @@ test('[P2] a sold-out product offers a back-in-stock alert instead of add to car
 });
 
 test('[P2] sold-out sizes are disabled and quantity is capped by stock', P2, async ({ app, device, screen }) => {
-  test.fixme(isAndroid(device), 'Android: the app once stayed in the foreground after close');
   await start({ app, device, screen });
   await screen.getByTestId('category-shoes').tap();
   await openProduct(screen, products.trail.id);

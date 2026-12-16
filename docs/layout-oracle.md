@@ -134,17 +134,17 @@ on purpose, such as a long product name, can be listed as an exception.
 
 ## Results
 
-Measured on 2026-12-16 with runs on an iPhone 17 and an iPhone 17e (iOS 27.2),
-and an Android 16 emulator.
+Measured on 2026-12-16, with saved runs from an iPhone 17 and an iPhone 17e
+(iOS 27.2) and from an Android 16 emulator.
 
 | | iOS | Android |
 |---|---|---|
 | Planted layout bugs found | 16 of 16 | 13 of 13 |
+| Planted colour bugs found | 8 of 8 | 8 of 8 |
 | Findings with no bugs planted, whole suite | 5 on 240 screens | 0 on 238 screens |
 
-Three planted bugs don't show on Android, so they are not counted there.
-The shop also has 8 colour bugs. They are newer, and this score does not cover
-them yet.
+Three of the 16 layout bugs don't show on Android, so they are not counted
+there. A bug counts as found only when a finding is about that bug.
 
 The five iOS findings look like false alarms. Four are about parts that belong
 to iOS, such as the keys of its keyboard. The fifth is a field that kept the

@@ -14,7 +14,7 @@ A **testing oracle** looks at the same screen and knows something is wrong:
 ```
 ✗ cart-line-p10-42-remove runs 55.7 pt past the side of the screen
     generic rule off-screen
-    [P2] sold-out sizes are disabled and quantity is capped by stock, step 7, before end
+    [P2] sold-out sizes are disabled and quantity is capped by stock, step 6, before end
 ```
 
 This repo shows what oracles can add to a test suite you already have. It
@@ -37,15 +37,14 @@ explains the idea and what every oracle here has to prove.
 
 ## Does it work?
 
-We planted 16 layout bugs in the shop, called *seeded bugs* in the code. With
-all of them switched on at once, the 30 tests still pass.
+We planted 24 bugs in the shop, called *seeded bugs* in the code: 16 in its
+layout and 8 in its colours. The tests that visit them still pass.
 
-The layout oracle finds all 16 on iOS, and the 13 that show on Android. It also
+The layout oracle finds all 24 on iOS, and the 21 that show on Android. It also
 found bugs that nobody planted. One example is a sign-in sheet that opened with
 its first field partly under the header. They are now fixed.
 
-The shop also has 8 newer colour bugs, which this score does not cover yet. The
-[results](docs/layout-oracle.md#results) show how we measured, and where the
+The [results](docs/layout-oracle.md#results) show how we measured, and where the
 oracle raises false alarms.
 
 ## Try it

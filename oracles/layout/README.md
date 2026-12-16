@@ -8,7 +8,7 @@ no baseline images.
 e2e run → saved screens → generic rules + cart.layout.yaml → findings
 ```
 
-Only the cart has a spec so far. Generic rules run on every screen.
+The cart and the catalog have a spec so far. Generic rules run on every screen.
 
 It works on iOS and Android, with the same rules and the same spec files.
 
@@ -41,10 +41,36 @@ moving. Those are never counted as passes.
 | `under-keyboard` | The keyboard over the field being typed in |
 | `stuck-under-bar` | Content under the header or a sticky bar that no scrolling can bring out |
 | `ragged-values` | Three or more rows of a label and a value, where the values line up on neither side |
+| `text-fit` | Text that needs more room than its box has, so it is cut off or ends with "…" |
 
 Content passes under bars while it scrolls, so `stuck-under-bar` only looks at
 the two places where scrolling can't help: content too short to scroll, and
 content that has reached its end.
+
+### How `text-fit` knows what a text needs
+
+A capture has the full text and its box, also when the phone shows "Gesamt…".
+The rule works out how many lines the text takes in a box that wide, and
+compares that with the height of the box. `text.yaml` says what it needs:
+
+| Fact | Where it comes from |
+|---|---|
+| Sizes, weights, line heights | The app's `tokens.ts`, so there is no copy |
+| Fonts | `fonts/`, the width of every character. One table per font, size and weight |
+| The phone's text size | Android: saved with each screen. iOS: worked out from the line heights |
+| Texts that may end with "…" | `may-shorten`, with the number of lines they keep |
+
+A capture does not say which style a text has. Every style whose lines fill the
+box is tried, and a text is reported only when it fits in none of them.
+
+After adding a style or a font, make its table again, on a Mac:
+
+```bash
+swift scripts/font-widths.swift system 12/400 15/400 … > fonts/san-francisco.json
+swift scripts/font-widths.swift Inter.ttf 15/400 … > fonts/inter.json
+```
+
+A style with a `fontFamily` also needs that name under `fonts` in `text.yaml`.
 
 ## Spec files
 
@@ -123,6 +149,7 @@ e2e 0.26 and `@e2e-dev/mobile` 0.13. Check it when upgrading either.
 |---|---|
 | Add a check for all screens | `src/rules/generic.ts` |
 | Add a relation for spec files | `src/rules/relations.ts` |
+| Change text styles, fonts or what may be shortened | `text.yaml` |
 | Read more from a capture | `src/screen.ts`, or `src/android.ts` for what Android does differently |
 
 `samples/` holds a few saved screens for the rule tests. They are not a
@@ -135,11 +162,14 @@ bun run sample <run> "full cart" 18 cart-full-keyboard
 
 ## Limits
 
-- Colours, fonts, images and cut-off text ("Gesamt…") are not in the captures.
-- Only elements in the accessibility tree are seen. On iOS, product names in the
-  catalog usually are not, for example. On Android they are.
-- Text cut off by its own box is only seen where a spec compares it with another
-  text of the same size (`same-height`).
+- Colours, fonts and images are not in the captures.
+- Only elements in the accessibility tree are seen. On iOS, a text
+  inside a button usually needs a `testID` for that. On Android it does not.
+- `text-fit` misses a text that would fit in another style with the same line
+  height, and one that is less than 5% too wide. It skips texts with characters
+  that are not in the font table, such as emoji.
+- On iOS a box is reported whole when its container cuts it. That shows only
+  when it then overlaps what comes next, or a spec says what it must be inside.
 - `under-keyboard` needs the on-screen keyboard. A simulator with a hardware
   keyboard attached hides it, and the rule is then reported as not checked.
 - On Android, what runs past the left side is not seen: it is reported at 0.

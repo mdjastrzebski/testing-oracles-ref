@@ -28,6 +28,8 @@ export interface Screen {
    * hidden keeps its position and loses its width or height.
    */
   trimmed: boolean;
+  /** The phone's text size setting: `1.0` or `large` is the normal one. Old captures do not have it. */
+  textSize?: string;
 }
 
 const CONTROLS = new Set(['button', 'link', 'switch', 'slider', 'text-field', 'securetextfield', 'search-field', 'text-view', 'radiobutton', 'checkbox']);
@@ -90,6 +92,7 @@ export function toScreen(snapshot: RawSnapshot): Screen {
     box,
     elements,
     trimmed,
+    ...(snapshot.textSize ? { textSize: snapshot.textSize } : {}),
     ...(header ? { header } : {}),
     ...(tabBar ? { tabBar } : {}),
     // With a hardware keyboard, iOS keeps the one on screen below the bottom edge.

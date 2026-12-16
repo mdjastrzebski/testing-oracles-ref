@@ -6,6 +6,7 @@ import { checkRun, type RunReport } from './check.ts';
 import { saveSample } from './sample.ts';
 import { score } from './score.ts';
 import { loadSpecs } from './spec.ts';
+import { loadText } from './text.ts';
 
 const USAGE = `node src/cli.ts check <run>...   what is wrong on the screens of each run
 node src/cli.ts score <run>...   which seeded bugs were found; needs runs without a bug too
@@ -32,8 +33,9 @@ if (!dirs.length || (command !== 'check' && command !== 'score')) {
 }
 
 const specs = loadSpecs(values.specs ?? new URL('../specs', import.meta.url).pathname);
+const text = await loadText(new URL('../text.yaml', import.meta.url).pathname);
 const reports = dirs.map((dir) => {
-  const report = checkRun(dir, specs);
+  const report = checkRun(dir, specs, text);
   writeFileSync(join(dir, 'findings.json'), JSON.stringify(report, null, 2));
   return { name: basename(dir), report };
 });

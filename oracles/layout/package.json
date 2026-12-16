@@ -6,10 +6,10 @@
     "./capture": "./src/capture/with-layout-capture.ts"
   },
   "scripts": {
-    "check": "node src/cli.ts check",
-    "score": "node src/cli.ts score",
-    "sample": "node src/cli.ts sample",
-    "test": "node --test 'tests/*.test.ts'",
+    "check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/cli.ts check",
+    "score": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/cli.ts score",
+    "sample": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/cli.ts sample",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'tests/*.test.ts'",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

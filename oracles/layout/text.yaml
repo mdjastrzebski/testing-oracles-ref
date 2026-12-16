@@ -1,0 +1,14 @@
+# What the app's texts look like, for the text-fit rule. See README.md.
+
+# The text styles, read from the design tokens so there is no copy to go stale.
+styles: ../../apps/shop/src/theme/tokens.ts
+export: type
+
+# Which width table in fonts/ a style's `fontFamily` uses. `default` is for
+# styles that do not name a font: those use the phone's own.
+fonts:
+  default: { android: roboto, ios: san-francisco }
+
+# Texts that the design shortens with "…" when they are long, and the lines they keep.
+may-shorten:
+  product-card-*-name: 2

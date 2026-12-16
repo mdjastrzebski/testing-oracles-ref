@@ -1,8 +1,10 @@
 import { readRun, type CaptureRecord } from './capture/format.ts';
 import { genericRules } from './rules/generic.ts';
+import { textFit } from './rules/text-fit.ts';
 import type { Finding, Rule } from './rules/rule.ts';
 import { toScreen, transition } from './screen.ts';
 import { appliesTo, specRules, type Spec } from './spec.ts';
+import type { TextConfig } from './text.ts';
 
 /** A finding, and where it was first seen. The same one on later screens only adds to `seen`. */
 export interface ReportedFinding extends Finding {
@@ -24,12 +26,13 @@ export interface RunReport {
 }
 
 /** Checks every saved screen of a run. The same captures and rules always give the same report. */
-export function checkRun(dir: string, specs: Spec[]): RunReport {
+export function checkRun(dir: string, specs: Spec[], text: TextConfig): RunReport {
   const { info, records } = readRun(dir);
+  const everywhere = [...genericRules, textFit(text)];
   const specified = specs.map((spec) => ({ spec, rules: specRules(spec) }));
   const findings = new Map<string, ReportedFinding>();
   const reasons = new Map<string, Set<string>>(
-    [...genericRules, ...specified.flatMap(({ rules }) => rules)].map((rule) => [rule.name, new Set()]),
+    [...everywhere, ...specified.flatMap(({ rules }) => rules)].map((rule) => [rule.name, new Set()]),
   );
   const checked = new Set<string>();
   const gaps: string[] = [];
@@ -62,7 +65,7 @@ export function checkRun(dir: string, specs: Spec[]): RunReport {
         else findings.set(key, { ...finding, layer, test, step: record.step, before: record.before, seen: 1 });
       }
     };
-    for (const rule of genericRules) run(rule, 'generic');
+    for (const rule of everywhere) run(rule, 'generic');
     for (const { spec, rules } of specified) if (appliesTo(spec, screen)) for (const rule of rules) run(rule, 'spec');
   }
 

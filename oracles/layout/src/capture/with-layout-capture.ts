@@ -49,7 +49,14 @@ interface WrappedEngine {
 }
 
 interface DeviceFixture {
-  unstable_raw: { client: { capture: { snapshot: Snapshot } } };
+  unstable_raw: {
+    client: {
+      capture: { snapshot: Snapshot };
+      /** Reads the setting when it gets no `state`. */
+      settings: { update(options: { setting: 'text-size' }): Promise<{ platformValue?: string }> };
+    };
+    selection: object;
+  };
 }
 
 /** The root of every observation in `@e2e-dev/mobile`. Its id never goes stale. */
@@ -60,6 +67,7 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
   mkdirSync(dir, { recursive: true });
 
   let snapshot: Snapshot | undefined;
+  let textSize: (() => Promise<string | undefined>) | undefined;
   let attempt: { id: string; step: number; acted: boolean; fresh: boolean; last: string } | undefined;
 
   /** Captures the screen unless it was captured since the last action. */
@@ -86,7 +94,8 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
       }
       if (seen === current.last) return true;
       if (settled) current.last = seen;
-      record = { ...common, settled, snapshot: result };
+      const size = await textSize?.();
+      record = { ...common, settled, snapshot: size ? { ...result, textSize: size } : result };
     } catch (error) {
       record = { ...common, error: String(error) };
     }
@@ -152,6 +161,7 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
         void Promise.resolve(device).then((value) => {
           const { unstable_raw: raw } = value as DeviceFixture;
           snapshot = (options) => raw.client.capture.snapshot(options);
+          textSize = async () => (await raw.client.settings.update({ ...raw.selection, setting: 'text-size' })).platformValue;
         });
         // e2e only takes the very object the engine made.
         return device;

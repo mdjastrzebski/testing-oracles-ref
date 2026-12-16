@@ -4,17 +4,20 @@ import { test } from 'node:test';
 
 import type { Rect } from '../src/capture/format.ts';
 import { genericRules } from '../src/rules/generic.ts';
+import { textFit } from '../src/rules/text-fit.ts';
 import { loadSample } from '../src/sample.ts';
 import { overlap, toScreen, type Element, type Screen } from '../src/screen.ts';
 import { appliesTo, loadSpecs, specRules } from '../src/spec.ts';
+import { loadText } from '../src/text.ts';
 
 const root = new URL('..', import.meta.url).pathname;
 const specs = loadSpecs(`${root}specs`);
+const text = await loadText(`${root}text.yaml`);
 const samples = readdirSync(`${root}samples`).map((file) => file.replace('.json', ''));
 
 /** Every finding on a screen, as `rule: elements`. */
 function findings(screen: Screen) {
-  const rules = [...genericRules, ...specs.filter((spec) => appliesTo(spec, screen)).flatMap(specRules)];
+  const rules = [...genericRules, textFit(text), ...specs.filter((spec) => appliesTo(spec, screen)).flatMap(specRules)];
   return rules.flatMap((rule) => rule.check(screen).findings.map((f) => `${f.rule}: ${Object.keys(f.elements).join(', ')}`));
 }
 
@@ -168,4 +171,12 @@ test('generic: a title and the title of the sheet over it are on two screens', (
 
 test('spec: amounts cut off at a large text size', () => {
   includes(findings(toScreen(loadSample('android-cart-large-text-clipped').snapshot)), 'same-height');
+});
+
+test('generic: a text that is wider than its box', () => {
+  includes(broken('cart-full-discount', 'cart-total', () => ({ width: 30 })), 'text-fit: cart-total');
+});
+
+test('generic: the same at a large text size', () => {
+  includes(broken('cart-large-text', 'cart-total', () => ({ width: 60 })), 'text-fit: cart-total');
 });

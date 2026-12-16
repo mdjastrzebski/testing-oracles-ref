@@ -39,6 +39,8 @@ export interface RawSnapshot {
   appBundleId?: string;
   /** Only Android captures have it. Their boxes are in pixels. */
   androidSnapshot?: { pixelDensity?: number };
+  /** The phone's text size setting, which the capture adds: a factor on Android, a category on iOS. */
+  textSize?: string;
 }
 
 export interface Capture {

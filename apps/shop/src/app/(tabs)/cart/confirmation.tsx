@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { bug } from '@/bugs';
 import { AppText, Button } from '@/components/ui';
 import { useColors, useT } from '@/state/prefs';
 import { useCurrentUser } from '@/state/store';
@@ -42,6 +43,7 @@ export default function ConfirmationScreen() {
         <Button
           testID="confirmation-continue"
           variant={user ? 'secondary' : 'primary'}
+          style={user && bug('confirmation-overlap') ? { marginTop: -24 } : undefined}
           label={t('confirmation.continue')}
           onPress={() => {
             router.dismissAll();

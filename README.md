@@ -10,7 +10,7 @@ See [SPEC.md](SPEC.md) for goals, scope and plan.
 
 - [x] Shop app (`apps/shop`)
 - [x] e2e journey tests (`e2e/`)
-- [ ] Seeded bugs behind launch-argument toggles
+- [x] Seeded bugs behind launch-argument toggles ([docs/bugs.md](docs/bugs.md))
 - [ ] Oracles
 
 ## Run the app
@@ -39,6 +39,7 @@ The app is Expo SDK 58 with Expo Router. `apps/shop/ios` is generated
 | `-latency <ms>` | Simulated API latency. Default `300`, `0` disables it. |
 | `-user alex\|sam` | Start signed in as a seeded user (password `shop1234`). Default: signed out. |
 | `-orders none` | Start with an empty order history. |
+| `-bugs <id,id>` | Turn on seeded layout bugs, see [docs/bugs.md](docs/bugs.md). |
 
 `-user` and `-orders` only shape the seed. Once anything changes, the app
 saves its state, and that saved state wins until the app data is cleared.

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { bug } from '@/bugs';
 import { AppText, Button, EmptyState, Stepper } from '@/components/ui';
 import { getProduct } from '@/data/api';
 import { stockFor } from '@/data/products';
@@ -11,7 +12,7 @@ import { useColors, useMoney, useT } from '@/state/prefs';
 import { cartTotals } from '@/state/pricing';
 import { useAppState, useDispatch } from '@/state/store';
 import type { CartLine } from '@/state/types';
-import { MIN_TOUCH, radius, space } from '@/theme/tokens';
+import { MIN_TOUCH, palette, radius, space } from '@/theme/tokens';
 
 export default function CartScreen() {
   const t = useT();
@@ -41,7 +42,7 @@ export default function CartScreen() {
         testID="cart-list"
         contentInsetAdjustmentBehavior="automatic"
         // Keeps the promo code field above the keyboard when the cart is full.
-        automaticallyAdjustKeyboardInsets
+        automaticallyAdjustKeyboardInsets={!bug('keyboard-covers-promo')}
         keyboardShouldPersistTaps="handled"
         data={cart}
         keyExtractor={(l) => l.key}
@@ -149,8 +150,18 @@ function SummaryRow({
   strong?: boolean;
 }) {
   return (
-    <View style={styles.summaryRow}>
-      <AppText variant={strong ? 'bodyStrong' : 'body'} muted={!strong} style={styles.flex}>
+    <View
+      style={[
+        styles.summaryRow,
+        bug('summary-label-truncated') && { justifyContent: 'space-between' },
+        bug('large-text-clipped') && { height: 22, overflow: 'hidden' },
+      ]}>
+      <AppText
+        variant={strong ? 'bodyStrong' : 'body'}
+        muted={!strong}
+        color={strong && bug('dark-total-label') ? palette.light.text : undefined}
+        numberOfLines={bug('summary-label-truncated') ? 1 : undefined}
+        style={bug('summary-label-truncated') ? { width: 72 } : styles.flex}>
         {label}
       </AppText>
       <AppText testID={testID} variant={strong ? 'price' : 'body'}>
@@ -172,7 +183,7 @@ function CartRow({ line }: { line: CartLine }) {
   return (
     <View testID={`cart-line-${id}`} style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <Image source={product.image} style={styles.thumb} contentFit="cover" />
-      <View style={styles.rowBody}>
+      <View style={bug('cart-row-overflow') ? styles.bugRowBody : styles.rowBody}>
         <AppText testID={`cart-line-${id}-name`} variant="bodyStrong" numberOfLines={2}>
           {product.name}
         </AppText>
@@ -222,6 +233,7 @@ const styles = StyleSheet.create({
   },
   thumb: { width: 72, height: 72, borderRadius: radius.md },
   rowBody: { flex: 1, gap: space.xs },
+  bugRowBody: { gap: space.xs },
   rowActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.xs },
   remove: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
   promo: {

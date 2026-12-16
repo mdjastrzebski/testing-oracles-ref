@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { bug } from '@/bugs';
 import { AppText, Button, Chip, EmptyState, Loading } from '@/components/ui';
 import { fetchProducts } from '@/data/api';
 import { CATEGORIES, isSoldOut, type CategoryId, type Product } from '@/data/products';
@@ -113,6 +114,11 @@ function ProductCard({ product }: { product: Product }) {
   const money = useMoney();
   const price = money(product.priceUsd);
   const soldOut = isSoldOut(product);
+  const name = (
+    <AppText numberOfLines={2} style={styles.name}>
+      {product.name}
+    </AppText>
+  );
   return (
     <Pressable
       testID={`product-card-${product.id}`}
@@ -125,10 +131,15 @@ function ProductCard({ product }: { product: Product }) {
       ]}>
       <Image source={product.image} style={styles.image} contentFit="cover" />
       <View style={styles.cardBody}>
-        <AppText numberOfLines={2} style={styles.name}>
-          {product.name}
-        </AppText>
-        <AppText testID={`product-card-${product.id}-price`} variant="price">
+        {bug('card-name-clipped') ? <View style={styles.bugNameClip}>{name}</View> : name}
+        <AppText
+          testID={`product-card-${product.id}-price`}
+          variant="price"
+          numberOfLines={bug('card-price-truncated') ? 1 : undefined}
+          style={[
+            bug('card-price-overlap') && { marginTop: -18 },
+            bug('card-price-truncated') && { maxWidth: 72 },
+          ]}>
           {price}
         </AppText>
         {soldOut ? (
@@ -159,4 +170,5 @@ const styles = StyleSheet.create({
   image: { width: '100%', aspectRatio: 1 },
   cardBody: { padding: space.md, gap: space.xs },
   name: { minHeight: 40 },
+  bugNameClip: { height: 30, overflow: 'hidden' },
 });

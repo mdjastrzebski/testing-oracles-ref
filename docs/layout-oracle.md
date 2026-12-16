@@ -1,7 +1,7 @@
 # The layout oracle
 
-The layout oracle answers one question about every screen your tests visit: can
-people see, read and reach everything on it?
+The layout oracle checks the layout and colours of every screen your tests
+visit. It finds content that people can't see, read or reach.
 
 | What people run into | What the oracle reports |
 |---|---|
@@ -66,20 +66,20 @@ flowchart LR
   D --> E
 ```
 
-**It watches.** A small wrapper around the test engine saves the screen before
+**Saving screens.** A small wrapper around the test engine saves the screen before
 each tap or typed text, and at the end of each test. It waits for the screen to
 hold still first. A saved screen is a list of elements with their text and
 position, plus a screenshot.
 
-**It measures.** Most rules are arithmetic on positions. Two boxes share space,
+**Checking.** Most rules are arithmetic on positions. Two boxes share space,
 or a button ends to the right of where the screen ends. The screenshot is used
 for colours only and is never compared with an older one, so there are no
 baseline images to approve.
 
-**It reports.** The same saved screens and rules always give the same answer.
+**Reporting.** The same saved screens and rules always give the same answer.
 No AI model is involved.
 
-### Rules that come for free
+### Generic rules
 
 Generic rules hold for any app, so they run on every screen without setup.
 They look for:
@@ -94,7 +94,7 @@ The
 [reference](../oracles/layout/README.md#generic-rules) has the full list with
 its limits.
 
-### Rules only you can know
+### Spec files
 
 No general rule knows that your Checkout button is blue, or that product photos
 are square. A short spec file for a screen says so:
@@ -122,12 +122,12 @@ The shop has specs for its [cart](../oracles/layout/specs/cart.layout.yaml),
 [product page](../oracles/layout/specs/product.layout.yaml). To decide if a
 rule belongs in a spec, ask: would a designer call it a bug if this broke?
 
-### The hard part: text that is cut off
+### How it finds text that is cut off
 
 When a phone shows "Gesamt…", it still reports the full word. Nothing in the
 data says that anything is missing.
 
-So the oracle does the math a typesetter would. It knows how wide each
+The oracle works it out instead. It knows how wide each
 character is in the app's fonts. From that it works out the room a text needs at
 the current text size, and compares it with the box. Text that a design shortens
 on purpose, such as a long product name, can be listed as an exception.
@@ -150,8 +150,8 @@ The five iOS findings look like false alarms. Four are about parts that belong
 to iOS, such as the keys of its keyboard. The fifth is a field that kept the
 focus after the form scrolled on.
 
-The score has a catch: the people who planted the bugs also wrote the rules. A
-better sign is what the oracle found that nobody planted:
+The same people planted the bugs and wrote the rules, so this score is a best
+case. The oracle also found bugs that nobody planted:
 
 - The sign-in, sign-up and review sheets opened with their first content partly
   under the header.

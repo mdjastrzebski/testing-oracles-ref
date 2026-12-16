@@ -6,11 +6,11 @@ $38.00, the confirmation appears.
 
 Assertions only cover what their author thought of. Nobody writes "the total
 must be readable in dark mode" or "the size buttons must all be on the screen"
-for every screen, language and phone. So those bugs reach people while the
-tests stay green.
+for every screen, language and phone. So the
+tests pass even when the app has those bugs.
 
-The oracles in this repo fill that gap. Each one knows about a single quality,
-such as layout, and checks it on every screen your tests already visit.
+Each oracle in this repo checks a single quality, such as layout, on every
+screen your tests already visit.
 
 ## Catalog
 

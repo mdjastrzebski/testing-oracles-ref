@@ -58,7 +58,11 @@ export default function WriteReviewScreen() {
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: colors.background }]}
       behavior="padding">
-      <ScrollView testID="review-form" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        testID="review-form"
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled">
         <AppText variant="bodyStrong">{product.name}</AppText>
         <Card style={styles.card}>
           <AppText variant="caption" muted>

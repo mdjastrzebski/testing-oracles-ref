@@ -47,7 +47,11 @@ export default function SignUpScreen() {
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: colors.background }]}
       behavior="padding">
-      <ScrollView testID="sign-up" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        testID="sign-up"
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled">
         {taken ? <Banner testID="sign-up-error" tone="error" message={t('auth.error.emailTaken')} /> : null}
         <Card style={styles.card}>
           <TextField

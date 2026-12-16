@@ -294,7 +294,10 @@ export function whyNotSeen(screen: Screen, element: Element): string | undefined
   const top = headers.at(-1);
   if (headers.length > 1 && headerOf(screen, element) !== top!.box) return 'another page covers it';
 
-  const bars = [screen.keyboard, ...(element.scroller ? [headerOf(screen, element), screen.tabBar] : [])];
+  // A header's box starts below the status bar, but content that scrolls behind the header goes on behind that too.
+  const header = headerOf(screen, element);
+  const upToHeader = header && { ...header, y: screen.box.y, height: bottom(header) - screen.box.y };
+  const bars = [screen.keyboard, ...(element.scroller ? [upToHeader, screen.tabBar] : [])];
   // Boxes that only touch can overlap by less than a thousandth of a point.
   if (bars.some((bar) => bar && overlap(box, bar) > 0.1)) return 'a bar or the keyboard covers it';
   // Anything drawn later over a part of it, such as a sticky bar.

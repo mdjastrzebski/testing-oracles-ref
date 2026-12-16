@@ -6,7 +6,7 @@ import { colorsIn, contrast, parseHex, schemeOf, withoutEdges, type Color, type 
 import { loadDesign } from '../src/design.ts';
 import { readable } from '../src/rules/contrast.ts';
 import { loadSample } from '../src/sample.ts';
-import { toScreen } from '../src/screen.ts';
+import { bottom, toScreen } from '../src/screen.ts';
 import { parseSpec, specRules } from '../src/spec.ts';
 
 const design = await loadDesign(new URL('../design.yaml', import.meta.url).pathname);
@@ -50,6 +50,19 @@ test('contrast: dark text in dark mode', () => {
   assert.deepEqual(readable.check(darkCart(dark.text!)), { findings: [] });
   const { findings } = readable.check(darkCart(light.text!));
   assert.deepEqual(findings.map((finding) => Object.keys(finding.elements)), [['cart-total']]);
+});
+
+test('contrast: text scrolled behind the status bar, above the header, is not read', () => {
+  const screen = toScreen(loadSample('checkout-scrolled-from-field').snapshot);
+  const label = screen.elements.find((e) => e.kind === 'text' && e.label === 'Street and number')!;
+  const faint = () => {
+    screen.pixels = painted(light.surface!, light.text!, { box: label.box, background: light.surface!, text: 0xfeffff });
+    return readable.check(screen).findings.flatMap((finding) => Object.keys(finding.elements));
+  };
+  label.box = { ...label.box, y: bottom(screen.header!) + 10 };
+  assert.deepEqual(faint(), ['text "Street and number"'], 'below the header it is in view');
+  label.box = { ...label.box, y: screen.header!.y - label.box.height - 5 };
+  assert.deepEqual(faint(), []);
 });
 
 test('spec: a colour by its name in the design, in the scheme of the screen', () => {

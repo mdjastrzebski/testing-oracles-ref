@@ -48,10 +48,13 @@ export const textFit = (config: TextConfig): Rule => ({
   },
 });
 
+/** Phones round every line to a whole pixel, which is under half a point. */
+const ROUNDING = 0.5;
+
 /** Whether whole lines of this style, one or more, are as high as the box. */
 function fills(height: number, { lineHeight }: TextStyle): boolean {
   const lines = Math.round(height / lineHeight);
-  return lines > 0 && Math.abs(height - lines * lineHeight) < TOLERANCE;
+  return lines > 0 && Math.abs(height - lines * lineHeight) < lines * ROUNDING;
 }
 
 function isChecked(element: Element, screen: Screen, config: TextConfig): boolean {

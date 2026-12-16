@@ -23,7 +23,7 @@ export interface RunReport {
   bugs: string[];
   screens: number;
   findings: ReportedFinding[];
-  /** Rules that no screen of this run could check, with the reasons. */
+  /** Rules that no screen of this run could check, with the reasons. Also `rule (element)`, for one element a rule could never check. */
   unchecked: Record<string, string[]>;
   /** Screens and tests this run says nothing about. */
   gaps: string[];
@@ -55,14 +55,16 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
       continue;
     }
     if (!('snapshot' in record)) continue;
-    const screen = toScreen(record.snapshot);
+    const screen = toScreen(record.snapshot, record.scrolled);
     if (record.screenshot) screen.pixels = readPixels(join(dir, record.screenshot), screen.box.width);
     screens++;
 
     const run = (rule: Rule, layer: ReportedFinding['layer']) => {
       const result = rule.check(screen);
-      if (result.notChecked) reasons.get(rule.name)?.add(result.notChecked);
-      else checked.add(rule.name);
+      for (const name of [rule.name, ...(result.subject ? [`${rule.name} (${result.subject})`] : [])]) {
+        if (result.notChecked) reasons.set(name, (reasons.get(name) ?? new Set()).add(result.notChecked));
+        else checked.add(name);
+      }
       for (const finding of result.findings) {
         const key = fingerprint(finding);
         const known = findings.get(key);

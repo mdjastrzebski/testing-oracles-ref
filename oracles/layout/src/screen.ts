@@ -38,6 +38,8 @@ export interface Screen {
   textSize?: string;
   /** Whether a system sheet or alert was on top, which dims and covers the app. */
   interrupted: boolean;
+  /** Whether the test scrolled since the focused field got the focus or text. Old captures do not say. */
+  scrolled: boolean;
   /** The screenshot, if the capture has one. */
   pixels?: Pixels;
 }
@@ -54,7 +56,7 @@ export const normalize = (snapshot: RawSnapshot) => (isAndroid(snapshot) ? fromA
  * Reads agent-device's nodes into elements. This file knows how iOS and
  * agent-device report a screen; android.ts knows what Android does differently.
  */
-export function toScreen(snapshot: RawSnapshot): Screen {
+export function toScreen(snapshot: RawSnapshot, scrolled = false): Screen {
   const trimmed = isAndroid(snapshot);
   const { nodes, keyboard } = normalize(snapshot);
   const root = nodes[0];
@@ -112,6 +114,7 @@ export function toScreen(snapshot: RawSnapshot): Screen {
     elements,
     trimmed,
     interrupted,
+    scrolled,
     ...(snapshot.textSize ? { textSize: snapshot.textSize } : {}),
     ...(header ? { header } : {}),
     ...(tabBar ? { tabBar } : {}),

@@ -92,12 +92,16 @@ const keyboardClear: Rule = {
     const field = screen.elements.find((element) => element.focused && isControl(element));
     if (!field) return { findings: [], notChecked: 'no field was being typed in' };
     if (!keyboard) return { findings: [], notChecked: 'a field had the focus, but no keyboard was on the screen' };
-    if (bottom(field.box) <= keyboard.y + TOLERANCE) return { findings: [] };
+    const subject = nameOf(field);
+    // The field may have been in full view while it was typed in, or just as well covered.
+    if (screen.scrolled) return { findings: [], subject, notChecked: `the test scrolled after typing in ${subject}` };
+    if (bottom(field.box) <= keyboard.y + TOLERANCE) return { findings: [], subject };
     return {
+      subject,
       findings: [{
         rule: 'under-keyboard',
-        elements: { [nameOf(field)]: field.box, $keyboard: keyboard },
-        message: `the keyboard covers ${points(Math.min(field.box.height, bottom(field.box) - keyboard.y))} of ${nameOf(field)} while it is being typed in`,
+        elements: { [subject]: field.box, $keyboard: keyboard },
+        message: `the keyboard covers ${points(Math.min(field.box.height, bottom(field.box) - keyboard.y))} of ${subject} while it is being typed in`,
       }],
     };
   },

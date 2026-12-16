@@ -6,6 +6,8 @@ import { readRun, type RawSnapshot } from './capture/format.ts';
 export interface Sample {
   test: string;
   bugs: string[];
+  /** As in the capture. */
+  scrolled?: boolean;
   snapshot: RawSnapshot;
 }
 
@@ -23,7 +25,7 @@ export function saveSample(dir: string, title: string, step: number, name: strin
     const { ref: _ref, pid: _pid, ...rest } = node as typeof node & { ref?: string; pid?: number };
     return JSON.stringify(rest);
   });
-  const head = JSON.stringify({ test: info.tests[record.attemptId]!.title, bugs: info.bugs }).slice(1, -1);
+  const head = JSON.stringify({ test: info.tests[record.attemptId]!.title, bugs: info.bugs, ...(record.scrolled ? { scrolled: true } : {}) }).slice(1, -1);
   const around = JSON.stringify({
     viewport,
     keyboard,

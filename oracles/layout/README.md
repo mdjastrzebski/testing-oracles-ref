@@ -38,7 +38,7 @@ moving. Those are never counted as passes.
 | `off-screen` | Text or a control past the side of the screen, unless it scrolls sideways |
 | `overlap` | Texts or controls drawn over each other |
 | `touch-target` | A control under 24 × 24 pt |
-| `under-keyboard` | The keyboard over the field being typed in |
+| `under-keyboard` | The keyboard over the field being typed in, unless the test scrolled since |
 | `stuck-under-bar` | Content under the header or a sticky bar that no scrolling can bring out |
 | `ragged-values` | Three or more rows of a label and a value, where the values line up on neither side |
 | `text-fit` | Text that needs more room than its box has, so it is cut off or ends with "…" |
@@ -47,6 +47,16 @@ moving. Those are never counted as passes.
 Content passes under bars while it scrolls, so `stuck-under-bar` only looks at
 the two places where scrolling can't help: content too short to scroll, and
 content that has reached its end.
+
+A test may fill a field and then scroll on with the keyboard still open. The
+field keeps the focus, so it can end up behind the keyboard although nobody
+types in it. Each capture therefore says if the test scrolled since the field
+got the focus or text. If so, `under-keyboard` does not judge it, and a field
+that was never saved without such a scroll is listed as not checked:
+
+```
+? not checked: under-keyboard (checkout-cvc): the test scrolled after typing in checkout-cvc
+```
 
 ### How `text-fit` knows what a text needs
 
@@ -211,6 +221,10 @@ bun run sample <run> "full cart" 18 cart-full-keyboard
   when it then overlaps what comes next, or a spec says what it must be inside.
 - `under-keyboard` needs the on-screen keyboard. A simulator with a hardware
   keyboard attached hides it, and the rule is then reported as not checked.
+- A field that is covered while it is typed in is missed when the test scrolls
+  before its next action, as the screen is only saved after that scroll.
+- Runs saved before captures told about scrolls are checked as if there were
+  none, so `under-keyboard` can give false alarms there.
 - On Android, what runs past the left side is not seen: it is reported at 0.
 - On Android, e2e fills fields without opening the keyboard, so
   `under-keyboard` is not checked there.

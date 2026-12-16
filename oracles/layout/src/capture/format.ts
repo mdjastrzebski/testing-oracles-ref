@@ -58,6 +58,12 @@ export interface Capture {
   before: string;
   /** False when the screen was still moving when the capture gave up waiting. */
   settled: boolean;
+  /**
+   * Whether the test scrolled since the focused field got the focus or text,
+   * so the field may have been somewhere else while it was typed in. Old
+   * captures do not have it.
+   */
+  scrolled?: boolean;
   snapshot: RawSnapshot;
   /** The picture of the screen, a file next to the capture. Old captures have none, nor screens that were moving or changed while it was taken. */
   screenshot?: string;

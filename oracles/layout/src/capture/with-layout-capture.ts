@@ -34,7 +34,10 @@ const POLL_MS = 100;
  * the next action captures the screen anyway. Tests also scroll again while
  * the content still glides, so there would be nothing at rest to capture.
  */
-const SCROLLS = new Set(['swipe', 'scrollTo']);
+const SCROLLS = new Set(['swipe', 'scrollTo', 'swipeTo']);
+
+/** Actions that put the focus or text in a field, so where the field is right after them is where the user types. */
+const TYPES = new Set(['fill', 'clear', 'focus', 'type']);
 
 type Screenshot = (options: { path: string; stabilize: false; pixelDensity?: number }) => Promise<unknown>;
 type Snapshot = (options: { raw: true }) => Promise<RawSnapshot>;
@@ -44,6 +47,8 @@ interface WrappedEngine {
   startAttempt(context: { attemptId: string }): Promise<void>;
   endAttempt(context: unknown): Promise<void>;
   perform(ref: { id: string }, action: { kind: string }, operation: unknown): Promise<unknown>;
+  /** Acts on a point instead of an element, such as `screen.swipe({ from, to })`. */
+  performAt(point: unknown, action: { kind: string }, operation: unknown): Promise<unknown>;
   keyboard: Record<string, (...args: unknown[]) => Promise<unknown>>;
   session: Record<string, (...args: unknown[]) => Promise<unknown>>;
   fixtures: { device(context: unknown): unknown };
@@ -60,6 +65,24 @@ interface DeviceFixture {
   };
 }
 
+/** What the capture knows about the test that runs now. */
+interface Attempt {
+  id: string;
+  step: number;
+  acted: boolean;
+  /** Whether the screen was captured since the last action. */
+  fresh: boolean;
+  /** The last screen that was saved at rest, and its `scrolled`. */
+  last: string;
+  lastScrolled: boolean;
+  /** The field that had the focus when the screen was last read. */
+  focus: string;
+  /** Whether the test scrolled since that field got the focus or text. */
+  scrolled: boolean;
+  /** Whether the test scrolled since its last other action. */
+  scrolledSinceAction: boolean;
+}
+
 /** The root of every observation in `@e2e-dev/mobile`. Its id never goes stale. */
 const ROOT_ID = 'root';
 
@@ -70,7 +93,7 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
   let snapshot: Snapshot | undefined;
   let screenshot: ((file: string) => Promise<unknown>) | undefined;
   let textSize: (() => Promise<string | undefined>) | undefined;
-  let attempt: { id: string; step: number; acted: boolean; fresh: boolean; last: string } | undefined;
+  let attempt: Attempt | undefined;
 
   /** Captures the screen unless it was captured since the last action. */
   async function capture(before: string): Promise<boolean> {
@@ -94,8 +117,18 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
         seen = now;
         settled = Date.now() - stillSince >= QUIET_MS;
       }
-      if (seen === current.last) return true;
-      if (settled) current.last = seen;
+      const focus = focused(result);
+      if (focus !== current.focus) {
+        // The last action moved the focus, as when it tapped a field. Only what came after it counts.
+        current.focus = focus;
+        current.scrolled = current.scrolledSinceAction;
+      }
+      // After a scroll the focused field is not checked, so the same screen is worth saving again once it can be.
+      if (seen === current.last && (current.scrolled || !current.lastScrolled)) return true;
+      if (settled) {
+        current.last = seen;
+        current.lastScrolled = current.scrolled;
+      }
       const file = `${current.id}-${current.step}.png`;
       let pictured = false;
       if (settled && screenshot) {
@@ -105,7 +138,7 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
         if (!pictured) rmSync(join(dir, file), { force: true });
       }
       const size = await textSize?.();
-      record = { ...common, settled, snapshot: size ? { ...result, textSize: size } : result, ...(pictured ? { screenshot: file } : {}) };
+      record = { ...common, settled, scrolled: current.scrolled, snapshot: size ? { ...result, textSize: size } : result, ...(pictured ? { screenshot: file } : {}) };
     } catch (error) {
       record = { ...common, error: String(error) };
     }
@@ -121,21 +154,29 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
       try {
         return await run(...args);
       } finally {
-        acted();
+        acted(name);
       }
     };
   }
 
-  function acted() {
+  function acted(kind: string) {
     if (!attempt) return;
     attempt.acted = true;
     attempt.fresh = false;
+    if (SCROLLS.has(kind)) return;
+    attempt.scrolledSinceAction = false;
+    if (TYPES.has(kind)) attempt.scrolled = false;
+  }
+
+  /** Call it before the scroll, as one that fails may have moved the content too. */
+  function scrolling(kind: string) {
+    if (attempt && SCROLLS.has(kind)) attempt.scrolled = attempt.scrolledSinceAction = true;
   }
 
   const wrapped: WrappedEngine = {
     ...base,
     async startAttempt(context) {
-      attempt = { id: context.attemptId, step: 0, acted: false, fresh: false, last: '' };
+      attempt = { id: context.attemptId, step: 0, acted: false, fresh: false, last: '', lastScrolled: false, focus: '', scrolled: false, scrolledSinceAction: false };
       return base.startAttempt(context);
     },
     async endAttempt(context) {
@@ -149,9 +190,14 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
         // is how an engine asks e2e to find it again; it then calls us back.
         throw new EngineError('NODE_STALE', 'the layout oracle captured the screen', { retryable: true });
       }
+      scrolling(action.kind);
       const result = await base.perform(ref, action, operation);
-      acted();
+      acted(action.kind);
       return result;
+    },
+    async performAt(point, action, operation) {
+      scrolling(action.kind);
+      return base.performAt(point, action, operation);
     },
     keyboard: {
       ...base.keyboard,
@@ -196,6 +242,10 @@ function geometry(snapshot: RawSnapshot): string {
     nodes.map(({ identifier, label, rect }) => [identifier, label, rect?.x, rect?.y, rect?.width, rect?.height]),
   );
 }
+
+/** Names what has the focus, to see when it moves. */
+const focused = (snapshot: RawSnapshot) =>
+  normalize(snapshot).nodes.filter((node) => node.focused).map(({ identifier, label }) => identifier ?? label).join('|');
 
 /** Writes `run.json`, which tells which test each capture file belongs to and which seeded bugs were on. */
 export function layoutRunReporter(dir: string, bugs: string[]): Reporter {

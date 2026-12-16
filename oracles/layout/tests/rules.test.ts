@@ -36,7 +36,7 @@ const includes = (found: string[], text: string) =>
 for (const name of samples) {
   const sample = loadSample(name);
   test(`${name}: ${sample.bugs.length ? `finds ${sample.bugs.join(', ')}` : 'nothing is wrong'}`, () => {
-    const found = findings(toScreen(sample.snapshot));
+    const found = findings(toScreen(sample.snapshot, sample.scrolled));
     if (sample.bugs.length) assert.notDeepEqual(found, []);
     else assert.deepEqual(found, []);
   });
@@ -89,6 +89,16 @@ test('a field in focus without a keyboard on the screen is not checked', () => {
   delete screen.keyboard;
   const rule = genericRules.find((r) => r.name === 'under-keyboard')!;
   assert.match(rule.check(screen).notChecked ?? '', /no keyboard/);
+});
+
+test('a field the test scrolled away from is not checked, covered or not', () => {
+  const rule = genericRules.find((r) => r.name === 'under-keyboard')!;
+  for (const name of ['checkout-scrolled-from-field', 'cart-full-keyboard']) {
+    assert.match(rule.check(toScreen(loadSample(name).snapshot, true)).notChecked ?? '', /scrolled/);
+  }
+  // Runs saved before captures told about scrolls are checked as they were.
+  const old = rule.check(toScreen(loadSample('checkout-scrolled-from-field').snapshot));
+  assert.deepEqual(old.findings.map((f) => Object.keys(f.elements)), [['checkout-expiry', '$keyboard']]);
 });
 
 test('android: boxes are in dp and only the app counts', () => {

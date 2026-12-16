@@ -1,0 +1,156 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, test } from 'node:test';
+import { PNG } from 'pngjs';
+
+import { readRun, type RawSnapshot } from '../src/capture/format.ts';
+import { withLayoutCapture } from '../src/capture/with-layout-capture.ts';
+import { checkRun } from '../src/check.ts';
+import { loadDesign } from '../src/design.ts';
+
+const design = await loadDesign(new URL('../design.yaml', import.meta.url).pathname);
+const picture = PNG.sync.write(new PNG({ width: 390, height: 844 }));
+
+/** Where a field is: the keyboard starts at 560. */
+const CLEAR = 300;
+const COVERED = 700;
+
+/** A form with two fields and the keyboard up. Actions change it the way a test says. */
+interface Form {
+  focus: string;
+  card: number;
+  expiry: number;
+}
+type Change = Partial<Form>;
+
+const snapshotOf = (form: Form): RawSnapshot => ({
+  nodes: [
+    { index: 0, kind: 'application', label: 'Shop', rect: { x: 0, y: 0, width: 390, height: 844 } },
+    ...(['card', 'expiry'] as const).map((id, i) => ({
+      index: i + 1, parentIndex: 0, kind: 'text-field', identifier: id, label: id, focused: form.focus === id, rect: { x: 16, y: form[id], width: 358, height: 42 },
+    })),
+  ],
+  keyboard: { kind: 'visible', frame: { x: 0, y: 560, width: 390, height: 284 } },
+});
+
+interface Actions {
+  /** An action on an element or the screen, such as `fill` or `swipe`. */
+  perform(kind: string, change?: Change): Promise<unknown>;
+  /** `screen.swipe({ from, to })`, which e2e sends another way. */
+  drag(change?: Change): Promise<unknown>;
+  type(): Promise<unknown>;
+}
+
+/** Runs a test on the form with the capture around a fake engine. Gives what each capture says, and the report. */
+async function run(steps: (actions: Actions) => Promise<void>) {
+  const dir = mkdtempSync(join(tmpdir(), 'layout-capture-'));
+  const form: Form = { focus: '', card: 200, expiry: CLEAR };
+  const apply = async (_target: unknown, _action: unknown, change?: Change) => void Object.assign(form, change);
+  const client = {
+    capture: {
+      snapshot: async () => snapshotOf(form),
+      screenshot: async ({ path }: { path: string }) => writeFileSync(path, picture),
+    },
+    settings: { update: async () => ({}) },
+  };
+  const nothing = async (..._args: unknown[]) => {};
+  const engine = withLayoutCapture(
+    {
+      startAttempt: nothing,
+      endAttempt: nothing,
+      perform: apply,
+      performAt: apply,
+      keyboard: { type: nothing, press: nothing },
+      session: { back: nothing, restart: nothing },
+      fixtures: { device: (_context: unknown) => ({ unstable_raw: { client, selection: {} } }) },
+    },
+    dir,
+  );
+  try {
+    engine.fixtures.device({});
+    await engine.startAttempt({ attemptId: 'a' });
+    await steps({
+      async perform(kind, change) {
+        const send = () => engine.perform({ id: 'n1' }, { kind }, change);
+        // Like e2e, finds the element again when the capture made it stale.
+        await send().catch((error: { code?: string }) => (error.code === 'NODE_STALE' ? send() : Promise.reject(error)));
+      },
+      drag: (change) => engine.performAt({ x: 0, y: 0 }, { kind: 'swipeTo' }, change),
+      type: () => engine.keyboard.type('1'),
+    });
+    await engine.endAttempt({});
+    const info = { bugs: [], tests: { a: { title: 'form', file: 'form.e2e.ts', status: 'passed', durationMs: 1 } } };
+    writeFileSync(join(dir, 'run.json'), JSON.stringify(info));
+    const scrolled = readRun(dir).records.map((record) => `${record.before}: ${'snapshot' in record ? record.scrolled : record.error}`);
+    const { findings, unchecked } = checkRun(dir, [], design);
+    return { scrolled, covered: findings.filter(({ rule }) => rule === 'under-keyboard').map(({ message, before }) => `${before}: ${message}`), unchecked };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe('the keyboard over a field, after', { concurrency: true }, () => {
+  test('typing: found', async () => {
+    const { covered } = await run(async ({ perform }) => {
+      await perform('fill', { focus: 'expiry', expiry: COVERED });
+    });
+    assert.deepEqual(covered, ['end: the keyboard covers 42 pt of expiry while it is being typed in']);
+  });
+
+  test('scrolling to the field and typing: found', async () => {
+    const { covered, scrolled } = await run(async ({ perform, drag }) => {
+      await perform('fill', { focus: 'card' });
+      await perform('swipe', { card: 100 });
+      await drag({ card: 90 });
+      await perform('fill', { focus: 'expiry', expiry: COVERED });
+      await perform('tap');
+    });
+    assert.deepEqual(scrolled, ['fill: false', 'fill: true', 'tap: false']);
+    assert.equal(covered.length, 1);
+  });
+
+  for (const how of ['swipe', 'scrollTo', 'drag'] as const) {
+    test(`typing and a ${how}: not checked, also after a tap that moves things`, async () => {
+      const { covered, scrolled, unchecked } = await run(async ({ perform, drag }) => {
+        await perform('fill', { focus: 'expiry' });
+        await (how === 'drag' ? drag({ expiry: 500 }) : perform(how, { expiry: 500 }));
+        await perform('tap', { expiry: COVERED });
+      });
+      assert.deepEqual(scrolled, ['fill: false', 'tap: true', 'end: true']);
+      assert.deepEqual(covered, []);
+      assert.deepEqual(unchecked['under-keyboard (expiry)'], ['the test scrolled after typing in expiry']);
+    });
+  }
+
+  test('a scroll, then a tap that moves the focus to the field: found', async () => {
+    const { covered } = await run(async ({ perform }) => {
+      await perform('fill', { focus: 'card' });
+      await perform('swipe', { card: 100 });
+      await perform('tap', { focus: 'expiry', expiry: COVERED });
+    });
+    assert.equal(covered.length, 1);
+  });
+
+  test('a tap that moves the focus to the field, then a scroll: not checked', async () => {
+    const { covered, unchecked } = await run(async ({ perform }) => {
+      await perform('fill', { focus: 'card', card: 210 });
+      await perform('tap', { focus: 'expiry' });
+      await perform('swipe', { expiry: COVERED });
+    });
+    assert.deepEqual(covered, []);
+    assert.ok(unchecked['under-keyboard (expiry)']);
+    assert.ok(!unchecked['under-keyboard (card)'] && !unchecked['under-keyboard'], 'card was checked before the scroll');
+  });
+
+  test('a scroll, then typing again on the very same screen: found', async () => {
+    const { covered, scrolled } = await run(async ({ perform, type }) => {
+      await perform('fill', { focus: 'expiry' });
+      await perform('swipe', { expiry: COVERED });
+      await type();
+    });
+    assert.deepEqual(scrolled, ['fill: false', 'type: true', 'end: false']);
+    assert.equal(covered.length, 1);
+  });
+});

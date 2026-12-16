@@ -17,6 +17,8 @@ export interface Result {
   findings: Finding[];
   /** Why a rule could not be checked here, such as an element that is missing. */
   notChecked?: string;
+  /** The element this was about, when a run should tell for each one whether it was ever checked. */
+  subject?: string;
 }
 
 /** A rule looks at one screen and nothing else, so saved screens give the same answer every time. */

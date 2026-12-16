@@ -32,25 +32,36 @@ export const cards = {
   insufficientFunds: '4000000000009995',
 } as const;
 
+export function isAndroid(device: Device) {
+  return device.unstable_raw.platform === 'android';
+}
+
 /**
  * Starts the app on fresh seed data. The app reads `-user` and `-orders`
  * when it builds its seed, so a test that needs them relaunches right after
  * the reset, before anything is saved. `largeText` starts the app at iOS's
- * first accessibility text size, for this launch only: the simulator's own
- * setting stays as it is.
+ * first accessibility text size (on iOS for this launch only: the simulator's
+ * own setting stays as it is).
  */
 export async function start(
   { app, device, screen }: { app: { clearState(): Promise<void> }; device: Device; screen: Screen },
   { largeText, ...seed }: { user?: 'alex' | 'sam'; orders?: 'none'; largeText?: boolean } = {},
 ) {
+  const android = isAndroid(device);
+  if (android) {
+    // Android has no such launch argument, so this changes the device's own
+    // setting; every test sets it, so none inherits it from the one before.
+    const { client, selection } = device.unstable_raw;
+    await client.settings.update({ ...selection, setting: 'text-size', state: largeText ? 'accessibility-medium' : 'large' });
+  }
   await app.clearState();
-  if (seed.user || seed.orders || largeText) {
+  if (seed.user || seed.orders || (largeText && !android)) {
     await device.openApp(BUNDLE_ID, {
       relaunch: true,
       launchArguments: {
         ...launchArguments,
         ...seed,
-        ...(largeText ? { UIPreferredContentSizeCategoryName: 'UICTContentSizeCategoryAccessibilityM' } : {}),
+        ...(largeText && !android ? { UIPreferredContentSizeCategoryName: 'UICTContentSizeCategoryAccessibilityM' } : {}),
       },
     });
   }
@@ -144,7 +155,9 @@ async function clearView(screen: Screen, view: Locator, target: Locator, barId?:
     const bar = barId ? await boxOf(screen.getByTestId(barId)) : null;
     const top = Math.max(area.y, header ? header.y + header.height : 0);
     const bottom = Math.min(area.y + area.height, bar ? bar.y : Infinity);
-    const margin = 12;
+    // Boxes are in points on iOS and in pixels on Android.
+    const unit = area.width / 390;
+    const margin = 12 * unit;
     let shift = 0; // content moves this much; negative is up
     if (box.y < top) shift = top + margin - box.y;
     else if (box.y + box.height > bottom) shift = bottom - margin - (box.y + box.height);
@@ -154,7 +167,7 @@ async function clearView(screen: Screen, view: Locator, target: Locator, barId?:
     const half = (bottom - top) / 2 - margin;
     // A drag's first ~10 points only beat the touch slop and move nothing, so
     // every drag gets that much extra and is never shorter than 30 points.
-    const wanted = Math.sign(shift) * Math.max(30, Math.abs(shift) + 12);
+    const wanted = Math.sign(shift) * Math.max(30 * unit, Math.abs(shift) + 12 * unit);
     const drag = Math.max(-half, Math.min(half, wanted));
     await screen.swipe({
       from: { x, y: Math.round(mid - drag / 2) },
@@ -214,6 +227,7 @@ export function within(screen: Screen, name: ScreenName) {
  */
 export async function openLink({ device, screen }: { device: Device; screen: Screen }, url: string) {
   await device.openLink(url);
+  if (isAndroid(device)) return;
   const open = screen.getByRole('button', 'Open');
   const asksBy = Date.now() + 2000;
   while (Date.now() < asksBy) {

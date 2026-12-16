@@ -1,7 +1,7 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
 
-import { openProduct, products, start, within } from './helpers.ts';
+import { isAndroid, openProduct, products, start, within } from './helpers.ts';
 import { P2 } from './priority.ts';
 
 test('[P2] guests are asked to sign in before writing a review', P2, async ({ app, device, screen }) => {
@@ -12,6 +12,7 @@ test('[P2] guests are asked to sign in before writing a review', P2, async ({ ap
 });
 
 test('[P2] write a review and see it on the product', P2, async ({ app, device, screen }) => {
+  test.fixme(isAndroid(device), 'Android: the scroll up flings past the review summary');
   await start({ app, device, screen }, { user: 'alex' });
   await openProduct(screen, products.runner.id);
   const product = within(screen, 'product');

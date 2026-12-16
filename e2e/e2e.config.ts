@@ -4,7 +4,7 @@ import { mobile } from '@e2e-dev/mobile';
 import pool from './devices.json' with { type: 'json' };
 import { launchArguments } from './launch-arguments.ts';
 
-// GitHub's macOS runners take several times longer than a Mac to launch the
+// GitHub's runners take several times longer than a Mac to launch the
 // app, read a screen or finish a transition.
 const slow = Boolean(process.env.CI);
 
@@ -19,6 +19,7 @@ const slow = Boolean(process.env.CI);
  * its own agent-device session (E2E_SESSION) and results directory
  * (--output), or the two runs mix taps.
  */
+const app = { bundleId: 'dev.testingoracles.shop', launchArguments };
 const devices = process.env.E2E_DEVICE?.split(',') ?? pool.ios.map((device) => device.udid);
 
 export default {
@@ -30,10 +31,13 @@ export default {
         device: devices,
         session: process.env.E2E_SESSION,
       }),
-      app: {
-        bundleId: 'dev.testingoracles.shop',
-        launchArguments,
-      },
+      app,
+    },
+    {
+      // Uses the booted emulator; `--device <serial>` picks one of several.
+      name: 'android',
+      engine: mobile({ platform: 'android', session: process.env.E2E_SESSION }),
+      app,
     },
   ],
   workers: devices.length,

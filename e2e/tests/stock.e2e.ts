@@ -1,10 +1,11 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
 
-import { openProduct, pickSize, products, start, within } from './helpers.ts';
+import { isAndroid, openProduct, pickSize, products, start, within } from './helpers.ts';
 import { P2 } from './priority.ts';
 
 test('[P2] a sold-out product offers a back-in-stock alert instead of add to cart', P2, async ({ app, device, screen }) => {
+  test.fixme(isAndroid(device), 'Android: a card that only peeks in counts as in view, without its sold-out label');
   await start({ app, device, screen });
   await screen.getByTestId('category-accessories').tap();
   await within(screen, 'catalog').scrollTo(`product-card-${products.watch.id}`);
@@ -22,6 +23,7 @@ test('[P2] a sold-out product offers a back-in-stock alert instead of add to car
 });
 
 test('[P2] sold-out sizes are disabled and quantity is capped by stock', P2, async ({ app, device, screen }) => {
+  test.fixme(isAndroid(device), 'Android: the app once stayed in the foreground after close');
   await start({ app, device, screen });
   await screen.getByTestId('category-shoes').tap();
   await openProduct(screen, products.trail.id);

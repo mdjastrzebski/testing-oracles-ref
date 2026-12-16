@@ -38,9 +38,9 @@ the Layout column is how many problems that test came across, so one problem
 can count for many tests.
 
 `check` and `report` fail when there are findings. `report` also fails when no
-screen was checked. Both also list what they could **not**
-check, such as an id that never appeared or a screen that never stopped
-moving. Those are never counted as passes.
+screen was checked. Both list what they could **not** check, such as an id that
+never appeared or a screen that never stopped moving. Those are never counted as
+passes.
 
 ## Generic rules
 

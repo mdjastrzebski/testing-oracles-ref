@@ -10,8 +10,8 @@ export type Color = number;
 
 /** The picture of a screen. Boxes are in points, like everything else. */
 export interface Pixels {
-  /** The colours inside a box, with how many pixels each has, most common first. */
-  count(box: Rect): [Color, number][];
+  /** The colours inside a box but outside the `except` boxes, with how many pixels each has, most common first. */
+  count(box: Rect, except?: Rect[]): [Color, number][];
 }
 
 /** Reads a screenshot of a screen that is this many points wide. */
@@ -19,11 +19,18 @@ export function readPixels(file: string, screenWidth: number): Pixels {
   const { width, height, data } = PNG.sync.read(readFileSync(file));
   const scale = width / screenWidth;
   return {
-    count(box) {
+    count(box, except = []) {
       const counts = new Map<Color, number>();
       const clamp = (value: number, most: number) => Math.max(0, Math.min(most, Math.round(value * scale)));
+      const holes = except.map((hole) => ({
+        left: clamp(hole.x, width),
+        top: clamp(hole.y, height),
+        right: clamp(hole.x + hole.width, width),
+        bottom: clamp(hole.y + hole.height, height),
+      }));
       for (let y = clamp(box.y, height); y < clamp(box.y + box.height, height); y++) {
         for (let x = clamp(box.x, width); x < clamp(box.x + box.width, width); x++) {
+          if (holes.some((hole) => x >= hole.left && x < hole.right && y >= hole.top && y < hole.bottom)) continue;
           const at = (y * width + x) * 4;
           const color = (data[at]! << 16) | (data[at + 1]! << 8) | data[at + 2]!;
           counts.set(color, (counts.get(color) ?? 0) + 1);
@@ -41,9 +48,10 @@ const BACKGROUND_SHARE = 0.4;
  * The background and the colour of the text or icon on it. The edges of
  * letters blend into the background in many shades, while their insides all
  * have the one colour, so that is the most common one after the background.
+ * `except` are the boxes of what lies on top and has a background of its own.
  */
-export function colorsIn(pixels: Pixels, box: Rect): { background: Color; text?: Color } | undefined {
-  const counts = pixels.count(box);
+export function colorsIn(pixels: Pixels, box: Rect, except?: Rect[]): { background: Color; text?: Color } | undefined {
+  const counts = pixels.count(box, except);
   const total = counts.reduce((sum, [, count]) => sum + count, 0);
   const [background, ...rest] = counts;
   if (!background || background[1] < total * BACKGROUND_SHARE) return undefined;

@@ -78,6 +78,7 @@ A style with a `fontFamily` also needs that name under `fonts` in `design.yaml`.
 Each capture comes with a screenshot, and the capture says where every element
 is in it. The most common colour in a box is its background, and the next one is
 its text: the edges of letters are blended, but their insides have one colour.
+A spec's `background` leaves out what lies on top, such as the button on a bar.
 
 Only elements in full view are read. A text over a photo, under a bar or behind
 a sheet is skipped, and so is a disabled one, as in WCAG.

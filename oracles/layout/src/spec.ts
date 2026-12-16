@@ -7,7 +7,7 @@ import { colorsIn, schemeOf, withoutEdges } from './colors.ts';
 import type { Design } from './design.ts';
 import { checkColor, colorRelations, relations, type Named } from './rules/relations.ts';
 import type { Rule } from './rules/rule.ts';
-import { isControl, isDisabled, isEmpty, overlap, whyNotSeen, type Element, type Screen } from './screen.ts';
+import { drawnOn, isControl, isDisabled, isEmpty, overlap, whyNotSeen, type Element, type Screen } from './screen.ts';
 
 /** The states of a control that can have a colour of their own. `default` is for all the others. */
 const STATES = ['default', 'selected', 'checked', 'disabled'] as const;
@@ -171,7 +171,10 @@ function toColorRule(scope: string, rule: SpecRule, is: string | ColorByState, o
             return [];
           }
           const hidden = target.element && whyNotSeen(screen, target.element);
-          const actual = hidden ? undefined : colorsIn(pixels, target.element && isControl(target.element) ? withoutEdges(target.box) : target.box)?.[part];
+          const box = target.element && isControl(target.element) ? withoutEdges(target.box) : target.box;
+          // A button can fill more of a bar than the bar itself does.
+          const onTop = part === 'background' && target.element ? drawnOn(screen, target.element).map((other) => other.box) : [];
+          const actual = hidden ? undefined : colorsIn(pixels, box, onTop)?.[part];
           if (actual === undefined) {
             reasons.add(`${target.name}: ${hidden ?? 'it has no plain background'}`);
             return [];

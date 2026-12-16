@@ -107,3 +107,19 @@ test('contrast: the label of a button that iOS does not list, held to the limit 
   assert.deepEqual(unreadable('cart-full-discount', 'cart-checkout', parseHex('#8FB0FF'), light.primary!), ['cart-checkout']);
   assert.deepEqual(unreadable('cart-full-discount', 'cart-checkout', light.badge!, light.background!), []);
 });
+
+test('spec: the background of a bar is not the colour of the button on it', () => {
+  const [rule] = specRules(parseSpec('screen: s\nwhen: w\nrules:\n  - background: [cart-summary]\n    is: surface\n', 's.layout.yaml'), design);
+  const messages = (bar: Color) => {
+    const screen = darkCart(dark.text!);
+    const button = screen.elements.find((e) => e.id === 'cart-checkout')!.box;
+    const isButton = (box: Rect) => JSON.stringify(box) === JSON.stringify(button);
+    screen.pixels = {
+      count: (box, except = []) =>
+        box === screen.box ? [[dark.background!, 1000]] : [...(except.some(isButton) ? [] : [[dark.primary!, 900] as [Color, number]]), [bar, 500]],
+    };
+    return rule!.check(screen).findings.map(({ message }) => message);
+  };
+  assert.deepEqual(messages(dark.surface!), []);
+  assert.deepEqual(messages(light.surface!), ['the background of cart-summary is #FFFFFF, expected surface, #1A1A1F']);
+});

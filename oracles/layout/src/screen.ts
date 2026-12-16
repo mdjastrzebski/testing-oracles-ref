@@ -218,6 +218,20 @@ export function isDisabled(element: Element): boolean {
   return false;
 }
 
+/**
+ * What is drawn on an element: texts, controls and images inside its box that
+ * come later. They need not be its children, as iOS lists those of a plain view
+ * next to it.
+ */
+export function drawnOn(screen: Screen, element: Element): Element[] {
+  const { box } = element;
+  return screen.elements.slice(screen.elements.indexOf(element) + 1).filter(
+    (other) =>
+      (isText(other) || isControl(other) || other.kind === 'image') &&
+      other.box.x >= box.x - 1 && other.box.y >= box.y - 1 && right(other.box) <= right(box) + 1 && bottom(other.box) <= bottom(box) + 1,
+  );
+}
+
 /** Why a screenshot does not show all of an element, or nothing when it does. */
 export function whyNotSeen(screen: Screen, element: Element): string | undefined {
   const { box } = element;
@@ -234,7 +248,8 @@ export function whyNotSeen(screen: Screen, element: Element): string | undefined
   if (headers.length > 1 && headerOf(screen, element) !== top!.box) return 'another page covers it';
 
   const bars = [screen.keyboard, ...(element.scroller ? [headerOf(screen, element), screen.tabBar] : [])];
-  if (bars.some((bar) => bar && overlap(box, bar) > 0)) return 'a bar or the keyboard covers it';
+  // Boxes that only touch can overlap by less than a thousandth of a point.
+  if (bars.some((bar) => bar && overlap(box, bar) > 0.1)) return 'a bar or the keyboard covers it';
   // Anything drawn later over a part of it, such as a sticky bar.
   const later = screen.elements.slice(screen.elements.indexOf(element) + 1);
   const covering = later.some(

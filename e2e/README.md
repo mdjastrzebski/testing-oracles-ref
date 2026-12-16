@@ -118,12 +118,24 @@ this. The helpers work around these gaps in e2e and agent-device on iOS:
 |---|---|
 | A screen-level scroll starts its drag at a fixed point near the bottom of the screen. On the product page that point is on the sticky "Add to cart" bar, and with the keyboard up it is on the keyboard, so nothing moves (yet it reports "Scrolled down"). | `within` swipes inside the screen's scroll view. |
 | A node that shows only a sliver past an edge counts as visible: under the sticky bar, or under the status bar and the translucent header. A tap at its centre lands on what covers it. | `within` drags the target fully into the uncovered part of the view with one slow drag. A quick swipe flings the content several times its length, and a drag's first ~10 points move nothing. |
-| A tap right after a scroll lands while the list still glides, and iOS takes it as "stop scrolling". | `within` waits until the target holds still for three reads; if a fling carried it off screen, it scrolls back. |
+| A tap right after a scroll lands while the list still glides, and iOS takes it as "stop scrolling". | `patches/` makes e2e wait for the screen to settle after a swipe. |
 | Moving focus to a field with another keyboard (text to number pad) re-lays out the form, and the focusing tap now and then misses; the field reads back empty. | `within(...).fill` taps and fills once more. |
 | The first screen read after a launch can take longer than an expect's default 5 s. | `start` waits up to 20 s for the catalog (60 s on CI). |
 | iOS asks things a user answers: "Save Password?" after signing in or up, "Use Strong Password?" on a new-password field, "Open in “Shop”?" on the first link into the app. | `submitCredentials` answers "Not Now", `closeStrongPasswordSheet` closes the other, `openLink` taps Open. |
 
 Forms keep taps working while the keyboard is up, so tests don't dismiss it.
+
+### Workarounds to remove
+
+These are not how tests should have to be written. Each is marked
+`WORKAROUND (<name>)` in the code; `grep -rn WORKAROUND tests` finds them all.
+Try removing them with each `@e2e-dev/mobile` update.
+
+| Name | Problem in e2e 0.13.1 | Workaround | Remove when |
+|---|---|---|---|
+| `settle-after-fill` | e2e checks that a target stopped moving only after a swipe. After a fill, the opening keyboard can cover the next target or shift it, so the test waits for a covered field or taps beside a button. | `within` waits for the target to hold still after a fill, and scrolls again if it got covered. Outside `within`, use `tapAfterFill`. | e2e waits for the screen to settle after a fill |
+| `scroll-during-transition` | `scrollUntilVisible` starts while a screen is still closing, swipes away from a target that was about to appear, and never turns back. | The review test waits for the form to be gone and the product page to show before it scrolls. | `scrollUntilVisible` waits for transitions, or turns back at the end of the list |
+| `clipped-bounds` | On Android a partly visible node reports only its visible part as its size, so it looks fully in view. | The sold-out test scrolls to the label at the bottom of the card. | Android reports full bounds, or says that they are clipped |
 
 ## agent-device version
 

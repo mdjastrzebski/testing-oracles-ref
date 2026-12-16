@@ -1,16 +1,33 @@
+diff --git a/dist/actions.js b/dist/actions.js
+index b734c34847f3fc50ecc49345e8adcdf5656d44f9..d96743e709c9f34a4894ac834e0021f626515484 100644
+--- a/dist/actions.js
++++ b/dist/actions.js
+@@ -73,6 +73,7 @@ export function pointerInteraction(client, point, action, settle, stabilization,
+                     dx: to.x - at.x,
+                     dy: to.y - at.y,
+                     durationMs,
++                    ...stabilization,
+                 }), durationMs);
+             }
+             return input.send(() => client.interactions.swipe({ from: at, to, ...stabilization }));
 diff --git a/dist/surface.js b/dist/surface.js
-index 00fbbfe1738ff1d9d132cb976844773c9b38fbd9..19d11fee24ab5f2ea2660231016aafb25804cf01 100644
+index 00fbbfe1738ff1d9d132cb976844773c9b38fbd9..b4116543fbda1977dd0b1d936b70e1bb048dc3b2 100644
 --- a/dist/surface.js
 +++ b/dist/surface.js
-@@ -235,9 +235,9 @@ function transitionMs(transition) {
+@@ -235,9 +235,14 @@ function transitionMs(transition) {
      }
      return budget;
  }
 -/** The stabilization wait a gesture carries: none for a test's own step, agent-device's default for the agent. */
-+/** The stabilization wait a gesture carries: agent-device's default, so the next read waits until the content rests. */
++/**
++ * The wait a gesture carries: a test's own step returns once the screen is
++ * quiet, so the next step never meets a list still gliding. agent-device's
++ * default, which the agent gets, gives up after 1.5 s; an iOS list can glide
++ * for 2 s.
++ */
  function gestureStabilization(operation) {
 -    return operation.origin === 'test' ? { postGestureStabilization: false } : {};
-+    return {};
++    return operation.origin === 'test' ? { settle: true } : {};
  }
  /** True when two bounds are the same; a control without bounds has nothing to compare, so it counts as unmoved. */
  function sameBounds(a, b) {

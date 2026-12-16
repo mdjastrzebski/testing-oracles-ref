@@ -57,6 +57,7 @@ test('a missed bug fails, and comes first', () => {
   const { page, ok } = renderDetection(run([overlap], all), run([]), planted);
   assert.ok(!ok);
   assert.match(titleOf(page)!, /❌ Layout oracle: 1 of 2 bugs found$/);
+  assert.ok(page.indexOf('- ❌ **A tiny button** (Touch target) was missed') < page.indexOf('<summary>All 2 planted bugs</summary>'), 'in view, above the folded table');
   assert.ok(page.indexOf('| A tiny button | Touch target | ❌ missed |') < page.indexOf('| Prices over names |'));
 });
 

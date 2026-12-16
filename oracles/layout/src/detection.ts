@@ -27,6 +27,9 @@ export function renderDetection(withBugs: CheckedRun | undefined, withoutBugs: C
   const checked = withBugs.report.screens > 0 && withoutBugs.report.screens > 0;
   const ok = tests.ok && control.ok && checked && bugs.length > 0 && !missed.length && !falseAlarms.length;
 
+  const notShownNote =
+    notShown.length && `<sub>Not counted, as they don't show on ${text(withBugs.info.run?.target ?? 'this platform')}: ${notShown.map((id) => text(planted[id]!.what)).join(' · ')}.</sub>`;
+
   const page = [
     `## ${tests.ok ? '✅' : '❌'} Tests: ${tests.passed} of ${tests.total} passed · ${missed.length || !bugs.length ? '❌' : '🎯'} Layout oracle: ${found} of ${bugs.length} bugs found`,
     `Both results come from the same run, with ${count(withBugs.report.bugs.length, 'bug')} planted in the app.${tests.ok ? ' The tests noticed none of them.' : ''}`,
@@ -36,8 +39,8 @@ export function renderDetection(withBugs: CheckedRun | undefined, withoutBugs: C
     details(`All ${count(tests.total, 'scenario')}`, scenarios(withBugs.info)),
 
     `### ${missed.length || !bugs.length ? '❌' : '🎯'} Planted bugs: ${found} of ${bugs.length} found`,
-    bugTable(bugs),
-    notShown.length && `<sub>Not counted, as they don't show on ${text(withBugs.info.run?.target ?? 'this platform')}: ${notShown.map((id) => text(planted[id]!.what)).join(' · ')}.</sub>`,
+    missed.map(({ bug }) => `- ❌ **${text(bug.what)}** (${text(bug.kind)}) was missed`).join('\n'),
+    details(`All ${count(bugs.length, 'planted bug')}`, [bugTable(bugs), notShownNote].filter(Boolean).join('\n\n')),
     unexpected.length &&
       details(`⚠️ ${count(unexpected.length, 'other finding')} that no planted bug explains`, unexpected.map((finding) => `- ${message(finding)} (${text(finding.rule)}; ${where(finding)})`).join('\n')),
 

@@ -47,7 +47,8 @@ Both runs save their screens, and the `report` job has the
 GitHub then shows three things:
 
 - **Business scenarios:** the tests that passed with the bugs on.
-- **Planted bugs:** which of them the oracle found, with what it measured.
+- **Planted bugs:** how many of them the oracle found, and any that it missed. The
+  folded table has what it measured for each.
 - **False alarms:** what the oracle reports when no bug is on.
 
 The `report` job fails when a test failed, a bug was missed or there is a false

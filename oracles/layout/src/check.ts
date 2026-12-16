@@ -10,18 +10,26 @@ import { toScreen, transition } from './screen.ts';
 import { appliesTo, specRules, type Spec } from './spec.ts';
 import type { Design } from './design.ts';
 
-/** A finding, and where it was first seen. The same one on later screens only adds to `seen`. */
+/** A finding, and where it was first seen. The same one on later screens only adds to `seenOn`. */
 export interface ReportedFinding extends Finding {
   layer: 'generic' | 'spec';
   test: string;
   step: number;
   before: string;
-  seen: number;
+  /** Every screen that has it, the first one included. */
+  seenOn: ScreenId[];
+}
+
+export interface ScreenId {
+  attemptId: string;
+  step: number;
 }
 
 export interface RunReport {
   bugs: string[];
   screens: number;
+  /** Screens checked in each test, by attempt id. A test that is missing had none. */
+  screensOf: Record<string, number>;
   findings: ReportedFinding[];
   /** Rules that no screen of this run could check, with the reasons. Also `rule (element)`, for one element a rule could never check. */
   unchecked: Record<string, string[]>;
@@ -41,6 +49,7 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
   const checked = new Set<string>();
   const gaps: string[] = [];
   let screens = 0;
+  const screensOf: Record<string, number> = {};
 
   for (const [id, test] of Object.entries(info.tests)) {
     if (!records.some((record) => record.attemptId === id)) gaps.push(`${test.title}: nothing was captured`);
@@ -58,6 +67,7 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
     const screen = toScreen(record.snapshot, record.scrolled);
     if (record.screenshot) screen.pixels = readPixels(join(dir, record.screenshot), screen.box.width);
     screens++;
+    screensOf[record.attemptId] = (screensOf[record.attemptId] ?? 0) + 1;
 
     const run = (rule: Rule, layer: ReportedFinding['layer']) => {
       const result = rule.check(screen);
@@ -68,8 +78,9 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
       for (const finding of result.findings) {
         const key = fingerprint(finding);
         const known = findings.get(key);
-        if (known) known.seen++;
-        else findings.set(key, { ...finding, layer, test, step: record.step, before: record.before, seen: 1 });
+        const here = { attemptId: record.attemptId, step: record.step };
+        if (known) known.seenOn.push(here);
+        else findings.set(key, { ...finding, layer, test, step: record.step, before: record.before, seenOn: [here] });
       }
     };
     for (const rule of everywhere) run(rule, 'generic');
@@ -79,6 +90,7 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
   return {
     bugs: info.bugs,
     screens,
+    screensOf,
     findings: [...findings.values()],
     unchecked: Object.fromEntries(
       [...reasons].filter(([name]) => !checked.has(name)).map(([name, why]) => [name, why.size ? [...why] : ['its screen never appeared']]),

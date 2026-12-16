@@ -83,7 +83,17 @@ export type CaptureRecord = Capture | CaptureFailure;
 export interface RunInfo {
   bugs: string[];
   /** Attempt id to the test that ran in it. */
-  tests: Record<string, { title: string; file: string; status: string; durationMs: number }>;
+  tests: Record<string, { title: string; file: string; status: string; durationMs: number; error?: string }>;
+  /** The run as a whole. Old runs do not have it. */
+  run?: {
+    status: string;
+    target: string;
+    durationMs: number;
+    /** What went wrong outside a test. */
+    errors: string[];
+    /** Selected tests that never started, with the reason. */
+    notRun: { title: string; reason: string }[];
+  };
 }
 
 /** Reads every capture of a run directory, one `<attempt id>.jsonl` per test attempt. */

@@ -247,18 +247,32 @@ function geometry(snapshot: RawSnapshot): string {
 const focused = (snapshot: RawSnapshot) =>
   normalize(snapshot).nodes.filter((node) => node.focused).map(({ identifier, label }) => identifier ?? label).join('|');
 
-/** Writes `run.json`, which tells which test each capture file belongs to and which seeded bugs were on. */
+/** Writes `run.json`: which test each capture file belongs to, how the tests went and which seeded bugs were on. */
 export function layoutRunReporter(dir: string, bugs: string[]): Reporter {
   return {
     name: 'layout-oracle',
     async onRunFinished({ report }) {
       const tests: RunInfo['tests'] = {};
+      const notRun: NonNullable<RunInfo['run']>['notRun'] = [];
       for (const result of report.run.results) {
-        for (const { id, status, durationMs } of result.attempts) {
-          tests[id] = { title: result.titlePath.join(' > '), file: result.file, status, durationMs };
+        const title = result.titlePath.join(' > ');
+        for (const { id, status, durationMs, error } of result.attempts) {
+          tests[id] = { title, file: result.file, status, durationMs, ...(error ? { error: `${error.code}: ${error.message}` } : {}) };
+        }
+        // Tests that --grep or --tag left out were not meant to run.
+        if (!result.attempts.length && result.skip?.cause !== 'filtered') {
+          notRun.push({ title, reason: result.skip?.reason ?? result.skip?.cause ?? result.status });
         }
       }
-      writeFileSync(join(dir, 'run.json'), JSON.stringify({ bugs, tests } satisfies RunInfo, null, 2));
+      const { status, durationMs = 0, targets, errors } = report.run;
+      const run = {
+        status,
+        target: targets.map(({ id }) => id).join(', '),
+        durationMs,
+        errors: errors.map(({ code, message }) => `${code}: ${message}`),
+        notRun,
+      };
+      writeFileSync(join(dir, 'run.json'), JSON.stringify({ bugs, tests, run } satisfies RunInfo, null, 2));
       return [{ label: 'Layout', text: `captures in ${dir}` }];
     },
   };

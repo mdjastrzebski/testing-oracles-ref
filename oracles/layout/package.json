@@ -7,6 +7,7 @@
   },
   "scripts": {
     "check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/cli.ts check",
+    "report": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/cli.ts report",
     "score": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/cli.ts score",
     "sample": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/cli.ts sample",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'tests/*.test.ts'",

@@ -1,0 +1,8 @@
+# What the catalog must look like. See cart.layout.yaml and ../README.md.
+screen: catalog
+when: catalog-list
+
+each:
+  product-card-*:
+    - stacked: [name, price, sold-out?]
+    - align-left: [name, price, sold-out?]

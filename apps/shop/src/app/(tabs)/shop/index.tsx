@@ -115,7 +115,7 @@ function ProductCard({ product }: { product: Product }) {
   const price = money(product.priceUsd);
   const soldOut = isSoldOut(product);
   const name = (
-    <AppText numberOfLines={2} style={styles.name}>
+    <AppText testID={`product-card-${product.id}-name`} numberOfLines={2} style={styles.name}>
       {product.name}
     </AppText>
   );

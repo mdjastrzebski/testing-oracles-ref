@@ -76,8 +76,9 @@ each:
 ## How it captures
 
 `withLayoutCapture` wraps the e2e engine in `e2e.config.ts`. It reads the
-screen before every action and at the end of each test, once two reads in a
-row agree.
+screen before every action except scrolling, and at the end of each test. It
+first waits until the screen has held still for half a second, as iOS reports
+leftovers of the previous screen until an animation ends.
 
 - It takes its own captures, in agent-device's `raw` mode. e2e's captures trim
   every box to its visible part, so content that runs off-screen looks fine.
@@ -110,4 +111,8 @@ bun run sample <run> "full cart" 18 cart-full-keyboard
 - Colours, fonts, images and cut-off text ("Gesamt…") are not in the captures.
 - Only elements in the accessibility tree are seen. Product names in the
   catalog are not, for example.
+- A control that shrinks its own text is not seen: iOS reports the shrunk box,
+  so `large-text-clipped` looks consistent.
+- `under-keyboard` needs the on-screen keyboard. A simulator with a hardware
+  keyboard attached hides it, and the rule is then reported as not checked.
 - Content hidden under a header or sticky bar is not checked yet.

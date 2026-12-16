@@ -70,7 +70,9 @@ const keyboardClear: Rule = {
   check(screen) {
     const { keyboard } = screen;
     const field = screen.elements.find((element) => element.focused && isControl(element));
-    if (!keyboard || !field || bottom(field.box) <= keyboard.y + TOLERANCE) return { findings: [] };
+    if (!field) return { findings: [], notChecked: 'no field was being typed in' };
+    if (!keyboard) return { findings: [], notChecked: 'a field had the focus, but no keyboard was on the screen' };
+    if (bottom(field.box) <= keyboard.y + TOLERANCE) return { findings: [] };
     return {
       findings: [{
         rule: 'under-keyboard',

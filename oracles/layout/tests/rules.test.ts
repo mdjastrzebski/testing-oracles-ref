@@ -80,3 +80,10 @@ test('a missing element is reported as not checked, not as fine', () => {
   const rule = specs.flatMap(specRules).find((r) => r.name.includes('align-right'))!;
   assert.deepEqual(rule.check(screen), { findings: [], notChecked: 'no cart-shipping' });
 });
+
+test('a field in focus without a keyboard on the screen is not checked', () => {
+  const screen = toScreen(loadSample('cart-full-keyboard').snapshot);
+  delete screen.keyboard;
+  const rule = genericRules.find((r) => r.name === 'under-keyboard')!;
+  assert.match(rule.check(screen).notChecked ?? '', /no keyboard/);
+});

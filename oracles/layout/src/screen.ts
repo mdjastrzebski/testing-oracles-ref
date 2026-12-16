@@ -39,8 +39,8 @@ export function toScreen({ nodes, keyboard }: RawSnapshot): Screen {
 
   for (const node of nodes) {
     const parent = node.parentIndex === undefined ? undefined : byIndex.get(node.parentIndex);
-    // The keyboard and system sheets are applications of their own inside the app's tree.
-    const foreign = node !== root && kindOf(node) === 'application';
+    // System sheets, and on some phones the keyboard, are applications of their own inside the app's tree.
+    const foreign = node !== root && (kindOf(node) === 'application' || isKeyboard(node));
     // React Native reports each text twice, as the view and as the text in it.
     const repeated = kindOf(node) === 'text' && parent?.kind === 'text';
     if (foreign || repeated || (node.parentIndex !== undefined && skipped.has(node.parentIndex))) {
@@ -68,9 +68,27 @@ export function toScreen({ nodes, keyboard }: RawSnapshot): Screen {
     elements,
     ...(header ? { header } : {}),
     ...(tabBar ? { tabBar } : {}),
-    ...(keyboard?.frame ? { keyboard: withSuggestions(keyboard.frame, nodes) } : {}),
+    // With a hardware keyboard, iOS keeps the one on screen below the bottom edge.
+    ...(keyboard?.frame && keyboard.frame.y < bottom(box) ? { keyboard: withSuggestions(keyboard.frame, nodes) } : {}),
   };
 }
+
+/** Why a screen can't be at rest, if its boxes show so. */
+export function transition({ nodes }: RawSnapshot): string | undefined {
+  const screen = nodes[0]?.rect;
+  if (!screen) return undefined;
+  // While a screen is pushed, the one before it stays behind it, shifted to the side. It goes when the push is done.
+  const fullWidth = nodes.filter(({ rect }) => rect && Math.abs(rect.width - screen.width) <= 1 && rect.height > screen.height / 2);
+  const parked = fullWidth.some(
+    (node) =>
+      Math.abs(node.rect!.x) > 1 &&
+      fullWidth.some((other) => other.parentIndex === node.parentIndex && other.index > node.index && Math.abs(other.rect!.x) <= 1),
+  );
+  return parked ? 'a screen was still being pushed' : undefined;
+}
+
+const isKeyboard = (node: RawNode) =>
+  ['keyboard', 'key'].includes(kindOf(node)) || ['inputView', 'SystemInputAssistantView'].includes(node.identifier ?? '');
 
 const kindOf = (node: RawNode) => node.kind ?? 'other';
 

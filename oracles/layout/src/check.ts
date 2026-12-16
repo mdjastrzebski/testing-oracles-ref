@@ -1,7 +1,7 @@
 import { readRun, type CaptureRecord } from './capture/format.ts';
 import { genericRules } from './rules/generic.ts';
 import type { Finding, Rule } from './rules/rule.ts';
-import { toScreen } from './screen.ts';
+import { toScreen, transition } from './screen.ts';
 import { appliesTo, specRules, type Spec } from './spec.ts';
 
 /** A finding, and where it was first seen. The same one on later screens only adds to `seen`. */
@@ -17,7 +17,7 @@ export interface RunReport {
   bugs: string[];
   screens: number;
   findings: ReportedFinding[];
-  /** Spec rules that no screen of this run could check, with the reasons. */
+  /** Rules that no screen of this run could check, with the reasons. */
   unchecked: Record<string, string[]>;
   /** Screens and tests this run says nothing about. */
   gaps: string[];
@@ -28,7 +28,9 @@ export function checkRun(dir: string, specs: Spec[]): RunReport {
   const { info, records } = readRun(dir);
   const specified = specs.map((spec) => ({ spec, rules: specRules(spec) }));
   const findings = new Map<string, ReportedFinding>();
-  const reasons = new Map<string, Set<string>>(specified.flatMap(({ rules }) => rules.map((rule) => [rule.name, new Set()])));
+  const reasons = new Map<string, Set<string>>(
+    [...genericRules, ...specified.flatMap(({ rules }) => rules)].map((rule) => [rule.name, new Set()]),
+  );
   const checked = new Set<string>();
   const gaps: string[] = [];
   let screens = 0;
@@ -77,7 +79,7 @@ export function checkRun(dir: string, specs: Spec[]): RunReport {
 
 function unusable(record: CaptureRecord): string | undefined {
   if ('error' in record) return record.error;
-  return record.settled ? undefined : 'the screen never stopped moving';
+  return record.settled ? transition(record.snapshot) : `the screen never came to rest`;
 }
 
 /** What makes two findings the same: the rule and the elements, not where they were. */

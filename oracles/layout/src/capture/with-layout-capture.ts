@@ -1,9 +1,11 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { Reporter } from 'e2e';
 import { EngineError } from 'e2e/engine';
 
 import { CAPTURE_VERSION, type CaptureRecord, type RawSnapshot, type RunInfo } from './format.ts';
+import { transition } from '../screen.ts';
 
 /**
  * Saves the layout of every screen a test acts on, without changing the test.
@@ -16,8 +18,23 @@ import { CAPTURE_VERSION, type CaptureRecord, type RawSnapshot, type RunInfo } f
  * A capture never fails a test. What goes wrong is written down instead.
  */
 
-/** Reads of a moving screen before giving up. A read takes about 70 ms. */
-const MAX_READS = 15;
+/**
+ * How long a screen must hold still to count as at rest. iOS reports the final
+ * boxes when an animation starts and cleans up the old ones when it ends, so
+ * reads in between agree with each other and are still wrong.
+ */
+const QUIET_MS = 500;
+
+/** How long to wait for a screen to come to rest. A read takes about 70 ms. */
+const MAX_WAIT_MS = 3000;
+const POLL_MS = 100;
+
+/**
+ * Scrolling shows no new screen: captures hold what is scrolled away too, and
+ * the next action captures the screen anyway. Tests also scroll again while
+ * the content still glides, so there would be nothing at rest to capture.
+ */
+const SCROLLS = new Set(['swipe', 'scrollTo']);
 
 type Snapshot = (options: { raw: true }) => Promise<RawSnapshot>;
 
@@ -58,14 +75,17 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
       let seen = geometry(result);
       // The screen this test last saw at rest needs no second look.
       let settled = seen === current.last;
-      for (let reads = 1; !settled && reads < MAX_READS; reads++) {
+      const giveUpAt = Date.now() + MAX_WAIT_MS;
+      for (let stillSince = Date.now(); !settled && Date.now() < giveUpAt; ) {
+        await sleep(POLL_MS);
         result = await snapshot({ raw: true });
         const now = geometry(result);
-        settled = now === seen;
+        if (now !== seen || transition(result)) stillSince = Date.now();
         seen = now;
+        settled = Date.now() - stillSince >= QUIET_MS;
       }
       if (seen === current.last) return true;
-      current.last = seen;
+      if (settled) current.last = seen;
       record = { ...common, settled, snapshot: result };
     } catch (error) {
       record = { ...common, error: String(error) };
@@ -105,7 +125,7 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
       return base.endAttempt(context);
     },
     async perform(ref, action, operation) {
-      if ((await capture(action.kind)) && ref.id !== ROOT_ID) {
+      if (!SCROLLS.has(action.kind) && (await capture(action.kind)) && ref.id !== ROOT_ID) {
         // Our capture made agent-device forget the element e2e had found. This
         // is how an engine asks e2e to find it again; it then calls us back.
         throw new EngineError('NODE_STALE', 'the layout oracle captured the screen', { retryable: true });

@@ -13,6 +13,8 @@ export interface Element {
   scroller?: Element;
   /** For a scroll view: whether its content runs sideways. */
   sideways?: boolean;
+  /** For a scroll view on a trimmed screen: whether content is scrolled away past its top or bottom. */
+  hides?: { above: boolean; below: boolean };
   /** On a trimmed screen: the sides that a scroll view may have cut, so their size says nothing. */
   cut?: { width: boolean; height: boolean };
 }
@@ -72,6 +74,7 @@ export function toScreen(snapshot: RawSnapshot): Screen {
       focused: node.focused === true,
       ...(parent ? { parent } : {}),
       ...(kindOf(node) === SIDEWAYS ? { sideways: true } : {}),
+      ...(trimmed ? { hides: { above: node.hiddenContentAbove === true, below: node.hiddenContentBelow === true } } : {}),
     };
     const scroller = parent?.kind === 'scroll-area' ? parent : parent?.scroller;
     if (scroller) element.scroller = scroller;
@@ -115,12 +118,13 @@ export function transition(snapshot: RawSnapshot): string | undefined {
   return parked ? 'a screen was still being pushed' : undefined;
 }
 
-/** An element that ends exactly where its scroll view does may go on behind that edge. */
+/** An element that ends exactly where its scroll view does may go on behind that edge, if there is more to scroll to. */
 function cutOf({ box, scroller }: Element): { width: boolean; height: boolean } {
   const cut = { width: false, height: false };
   const touches = (a: number, b: number) => Math.abs(a - b) < 0.5;
   for (let view = scroller; view; view = view.scroller) {
-    if (touches(box.y, view.box.y) || touches(bottom(box), bottom(view.box))) cut.height = true;
+    if (view.hides?.above && touches(box.y, view.box.y)) cut.height = true;
+    if (view.hides?.below && touches(bottom(box), bottom(view.box))) cut.height = true;
     if (view.sideways && (touches(box.x, view.box.x) || touches(right(box), right(view.box)))) cut.width = true;
   }
   return cut;

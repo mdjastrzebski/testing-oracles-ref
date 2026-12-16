@@ -1,0 +1,11 @@
+# What a product's page must look like. See cart.layout.yaml and ../README.md.
+screen: product
+when: product-bar
+
+rules:
+  # Photos are square, here and in the catalog.
+  - aspect-ratio: [product-image]
+    ratio: 1
+  - stacked: [product-image, product-name, product-price, product-description]
+  - inside: [add-to-cart?, product-bar]
+  - inside: [notify-me?, product-bar]

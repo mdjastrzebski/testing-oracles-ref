@@ -8,7 +8,7 @@ no baseline images.
 e2e run → saved screens → generic rules + cart.layout.yaml → findings
 ```
 
-The cart and the catalog have a spec so far. Generic rules run on every screen.
+The cart, the catalog and the product page have a spec so far. Generic rules run on every screen.
 
 It works on iOS and Android, with the same rules and the same spec files.
 
@@ -98,6 +98,7 @@ each:
 | `same-size` | Same width and height |
 | `same-height` | Same height. For one-line texts: the same text size, with nothing cut |
 | `min-size` | At least `width` × `height` |
+| `aspect-ratio` | Width divided by height is `ratio` |
 
 - Elements are test ids. `name?` may be missing. Inside `each`, `price` means
   `cart-line-…-price`, `$self` the line itself, and `/cart-total` an element
@@ -138,7 +139,7 @@ past the screen. What gives it away instead:
 | Completely past the right side | Its position, with no width |
 | Partly past the right side | It ends exactly at the edge |
 | Cut by its card | A sliver, which `touch-target` finds when under 24 |
-| Partly scrolled away | It ends where the scroll view does. Its size is then not checked |
+| Partly scrolled away | It ends where the scroll view does, which says it has more to scroll to. Its size is then not checked |
 
 This depends on `device.unstable_raw` and on how engines are put together in
 e2e 0.26 and `@e2e-dev/mobile` 0.13. Check it when upgrading either.

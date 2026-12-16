@@ -184,3 +184,16 @@ test('generic: the same at a large text size', () => {
 test('spec: a product name cut by the box around it', () => {
   includes(findings(toScreen(loadSample('catalog-names-clipped').snapshot)), 'inside [name, name-box]');
 });
+
+test('spec: a stretched photo', () => {
+  includes(findings(toScreen(loadSample('android-product-all-bugs').snapshot)), 'aspect-ratio [product-image]: product-image');
+  includes(broken('product-sold-out-end', 'product-image', (box) => ({ height: box.height / 1.5 })), 'aspect-ratio');
+});
+
+test('android: an element at the top of a page is only cut when the page is scrolled', () => {
+  const { snapshot } = loadSample('android-product-all-bugs');
+  const cut = (hiddenContentAbove: boolean) =>
+    toScreen({ ...snapshot, nodes: snapshot.nodes.map((node) => (node.identifier === 'product-scroll' ? { ...node, hiddenContentAbove } : node)) }).elements.find((e) => e.id === 'product-image')!.cut!.height;
+  assert.equal(cut(false), false);
+  assert.equal(cut(true), true);
+});

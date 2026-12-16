@@ -30,6 +30,9 @@ export interface RawNode {
   bundleId?: string;
   clickable?: boolean;
   roleDescription?: string;
+  /** Android only, on a scroll view: whether there is more to scroll to. */
+  hiddenContentAbove?: boolean;
+  hiddenContentBelow?: boolean;
 }
 
 export interface RawSnapshot {

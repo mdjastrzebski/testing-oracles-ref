@@ -94,6 +94,17 @@ export const relations: Record<string, Relation> = {
           : undefined,
       ),
   },
+  /** Width divided by height, such as 1 for a square. A picture whose box is another shape is stretched or cropped. */
+  'aspect-ratio': {
+    elements: 'one or more',
+    sizes: true,
+    settings: ['ratio'],
+    check: (elements, { ratio = 1 }) =>
+      elements
+        // The height that goes with the width may be off by a rounding difference, however large the box is.
+        .filter(({ box }) => Math.abs(box.height - box.width / ratio) > TOLERANCE)
+        .map(({ name, box }) => `${name} is ${points(box.width)} × ${points(box.height)}, a ratio of ${(box.width / box.height).toFixed(2)}, expected ${ratio}`),
+  },
   'min-size': {
     elements: 'one or more',
     sizes: true,

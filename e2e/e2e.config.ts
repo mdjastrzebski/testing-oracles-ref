@@ -23,29 +23,30 @@ const slow = Boolean(process.env.CI);
 const app = { bundleId: 'dev.testingoracles.shop', launchArguments };
 const devices = process.env.E2E_DEVICE?.split(',') ?? pool.ios.map((device) => device.udid);
 
-const engine = mobile({
-  platform: 'ios',
-  device: devices,
-  session: process.env.E2E_SESSION,
-});
-
 /**
  * E2E_LAYOUT_DIR=<dir> saves the layout of every screen the tests act on, for
  * the layout oracle to check after the run. See oracles/layout/README.md.
  */
 const layoutDir = process.env.E2E_LAYOUT_DIR;
+const observed = <E extends object>(engine: E) => (layoutDir ? withLayoutCapture(engine, layoutDir) : engine);
 
 export default {
   targets: [
     {
       name: 'ios',
-      engine: layoutDir ? withLayoutCapture(engine, layoutDir) : engine,
+      engine: observed(
+        mobile({
+          platform: 'ios',
+          device: devices,
+          session: process.env.E2E_SESSION,
+        }),
+      ),
       app,
     },
     {
       // Uses the booted emulator; `--device <serial>` picks one of several.
       name: 'android',
-      engine: mobile({ platform: 'android', session: process.env.E2E_SESSION }),
+      engine: observed(mobile({ platform: 'android', session: process.env.E2E_SESSION })),
       app,
     },
   ],
@@ -56,6 +57,6 @@ export default {
   launchTimeout: slow ? 180_000 : 60_000,
   assertionTimeout: slow ? 30_000 : 5_000,
   ...(layoutDir
-    ? { reporters: ['list', layoutRunReporter(layoutDir, process.env.E2E_BUGS?.split(',') ?? [])] }
+    ? { reporters: ['list', layoutRunReporter(layoutDir, (process.env.E2E_BUGS ?? '').split(',').filter(Boolean))] }
     : {}),
 } satisfies E2EConfig;

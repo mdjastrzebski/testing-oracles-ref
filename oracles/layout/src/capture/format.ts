@@ -26,12 +26,19 @@ export interface RawNode {
   rect?: Rect;
   enabled?: boolean;
   focused?: boolean;
+  /** Android only: the app that owns the node, whether it takes taps, and the role React Native gave it. */
+  bundleId?: string;
+  clickable?: boolean;
+  roleDescription?: string;
 }
 
 export interface RawSnapshot {
   nodes: RawNode[];
   viewport?: { width: number; height: number };
   keyboard?: { kind: string; frame?: Rect };
+  appBundleId?: string;
+  /** Only Android captures have it. Their boxes are in pixels. */
+  androidSnapshot?: { pixelDensity?: number };
 }
 
 export interface Capture {

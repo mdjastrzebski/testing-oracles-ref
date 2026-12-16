@@ -87,3 +87,45 @@ test('a field in focus without a keyboard on the screen is not checked', () => {
   const rule = genericRules.find((r) => r.name === 'under-keyboard')!;
   assert.match(rule.check(screen).notChecked ?? '', /no keyboard/);
 });
+
+test('android: boxes are in dp and only the app counts', () => {
+  const screen = toScreen(loadSample('android-cart').snapshot);
+  assert.equal(Math.round(screen.box.width), 411);
+  assert.ok(screen.trimmed);
+  assert.ok(!screen.elements.some((e) => e.id?.startsWith('com.android.systemui')), 'the status bar is not part of the app');
+  assert.ok(screen.header && screen.tabBar, 'the app bar and the tab bar are found');
+});
+
+test('android: controls past the side of the screen, cut or completely hidden', () => {
+  const found = findings(toScreen(loadSample('android-product-all-bugs').snapshot));
+  includes(found, 'off-screen: size-44');
+  includes(found, 'off-screen: size-45');
+  assert.ok(!found.some((finding) => finding.includes('size-43')));
+});
+
+test('android: chips past the side of a sideways scroller are fine', () => {
+  const screen = toScreen(loadSample('android-catalog').snapshot);
+  const chip = screen.elements.find((e) => e.id === 'category-accessories')!;
+  assert.equal(Math.round(chip.box.x + chip.box.width), Math.round(screen.box.width), 'the sample should have a chip that is cut');
+  assert.deepEqual(findings(screen), []);
+});
+
+test('android: a control that is partly scrolled away is not too small', () => {
+  const screen = toScreen(loadSample('android-cart').snapshot);
+  const button = screen.elements.find((e) => e.id === 'cart-line-p01-M-quantity-decrease')!;
+  button.box = { ...button.box, height: 10 };
+  const touch = (found: string[]) => found.filter((finding) => finding.startsWith('touch-target') || finding.includes('-size'));
+  assert.notDeepEqual(touch(findings(screen)), []);
+  button.cut = { width: false, height: true };
+  assert.deepEqual(touch(findings(screen)), []);
+});
+
+test('a row with a missing element does not hide problems in the rows after it', () => {
+  const screen = toScreen(loadSample('cart-full-discount').snapshot);
+  const [first, ...others] = screen.elements.filter((e) => /^cart-line-.*-remove$/.test(e.id ?? ''));
+  assert.ok(first && others.length, 'the sample should have several rows');
+  screen.elements = screen.elements.filter((e) => e !== first);
+  const last = others.at(-1)!;
+  last.box = { ...last.box, x: 380 };
+  includes(findings(screen), `inside [remove, $self]: ${last.id}`);
+});

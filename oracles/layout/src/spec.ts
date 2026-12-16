@@ -112,34 +112,44 @@ function toRule(scope: string, rule: SpecRule, owners: (screen: Screen) => strin
   return {
     name,
     check(screen) {
+      const relation = relations[rule.relation]!;
       const missing = new Set<string>();
+      const hidden = new Set<string>();
       let checked = 0;
       const findings = owners(screen).flatMap((owner) => {
         const found: Named[] = [];
+        let complete = true;
         for (const element of rule.elements) {
           const optional = element.endsWith('?');
           const target = resolve(screen, optional ? element.slice(0, -1) : element, owner);
-          if (typeof target === 'string') {
-            if (!optional) missing.add(target);
-          } else found.push(target);
+          if ('box' in target && !(relation.sizes && target.cut)) found.push(target);
+          else if ('box' in target || target.hidden) {
+            hidden.add(`${'box' in target ? target.name : target.hidden} is scrolled away`);
+            complete = false;
+          } else if (!optional) {
+            missing.add(target.missing!);
+            complete = false;
+          }
         }
-        const least = relations[rule.relation]!.elements === 'one or more' ? 1 : 2;
-        if (missing.size || found.length < least) return [];
+        const least = relation.elements === 'one or more' ? 1 : 2;
+        if (!complete || found.length < least) return [];
         checked++;
-        return relations[rule.relation]!.check(found, rule.settings).map((message) => ({
+        return relation.check(found, rule.settings).map((message) => ({
           rule: name,
           elements: Object.fromEntries(found.map((element) => [element.name, element.box])),
           message: rule.why ? `${message} (${rule.why})` : message,
         }));
       });
       if (missing.size) return { findings, notChecked: [...missing].join(', ') };
-      return checked ? { findings } : { findings, notChecked: 'none of its elements were on the screen' };
+      // Of a long list, only some rows are in view. The others are checked on another screen, or never existed.
+      if (!checked) return { findings, notChecked: [...hidden].join(', ') || 'none of its elements were on the screen' };
+      return { findings };
     },
   };
 }
 
 /** Finds an element by what the spec calls it, or says why it can't. `owner` is the repeated element, if any. */
-function resolve(screen: Screen, name: string, owner: string): Named | string {
+function resolve(screen: Screen, name: string, owner: string): (Named & { cut?: boolean }) | { missing?: string; hidden?: string } {
   const regions: Record<string, Rect | undefined> = {
     $screen: screen.box,
     $header: screen.header,
@@ -149,11 +159,13 @@ function resolve(screen: Screen, name: string, owner: string): Named | string {
   if (name.startsWith('$') && name !== '$self') {
     if (!(name in regions)) throw new Error(`there is no area called ${name}; use ${Object.keys(regions).join(', ')} or $self`);
     const box = regions[name];
-    return box ? { name, box } : `no ${name}`;
+    return box ? { name, box } : { missing: `no ${name}` };
   }
   const id = name === '$self' ? owner : owner ? `${owner}-${name}` : name;
   const matches = screen.elements.filter((element) => element.id === id);
-  if (matches.length > 1) return `${matches.length} elements are called ${id}`;
+  if (matches.length > 1) return { missing: `${matches.length} elements are called ${id}` };
   const match = matches[0];
-  return match && !isEmpty(match.box) ? { name: id, box: match.box } : `no ${id}`;
+  if (!match) return { missing: `no ${id}` };
+  if (isEmpty(match.box)) return { hidden: id };
+  return { name: id, box: match.box, cut: Boolean(match.cut?.width || match.cut?.height) };
 }

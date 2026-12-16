@@ -10,13 +10,15 @@ e2e run → saved screens → generic rules + cart.layout.yaml → findings
 
 Only the cart has a spec so far. Generic rules run on every screen.
 
+It works on iOS and Android, with the same rules and the same spec files.
+
 ## Use
 
 From `e2e/`, save the screens of a run. From here, check them, as often as you
 like and without a simulator:
 
 ```bash
-E2E_LAYOUT_DIR=.e2e/layout/my-run bun run test            # in e2e/
+E2E_LAYOUT_DIR=.e2e/layout/my-run bun run test:android --workers 1   # in e2e/, or `bun run test` for iOS
 bun run check ../../e2e/.e2e/layout/my-run                # here
 
 bun run bugs none cart-row-overflow --layout .e2e/layout/bugs   # in e2e/
@@ -67,9 +69,11 @@ each:
 - Elements are test ids. `name?` may be missing. Inside `each`, `price` means
   `cart-line-…-price` and `$self` the line itself.
 - `$screen`, `$header`, `$tab-bar` and `$keyboard` are areas of the system.
-- Write relations, not positions, so one file works on every iPhone, in every
-  language and at every text size. Ask of each rule: would a designer call it
-  a bug if this broke?
+- Numbers are points on iOS and dp on Android, which mean the same here.
+  Reports say "pt" for both.
+- Write relations, not positions, so one file works on iOS and Android, at
+  every screen size, in every language and at every text size. Ask of each
+  rule: would a designer call it a bug if this broke?
 - Write them from the design, not from `docs/bugs.md`, or the score only shows
   that we can find bugs we already know.
 
@@ -87,6 +91,21 @@ leftovers of the previous screen until an animation ends.
 - Captures keep everything agent-device reports, so a better rule or screen
   model can be tried on old runs.
 
+- Android captures are rewritten to look like iOS ones (`src/android.ts`): only
+  the app's own nodes, boxes in dp, the same kinds.
+
+### Android trims boxes
+
+Android reports only the visible part of a box, so an element never reaches
+past the screen. What gives it away instead:
+
+| Where the element is | What is left of its box |
+|---|---|
+| Completely past the right side | Its position, with no width |
+| Partly past the right side | It ends exactly at the edge |
+| Cut by its card | A sliver, which `touch-target` finds when under 24 |
+| Partly scrolled away | It ends where the scroll view does. Its size is then not checked |
+
 This depends on `device.unstable_raw` and on how engines are put together in
 e2e 0.26 and `@e2e-dev/mobile` 0.13. Check it when upgrading either.
 
@@ -96,7 +115,7 @@ e2e 0.26 and `@e2e-dev/mobile` 0.13. Check it when upgrading either.
 |---|---|
 | Add a check for all screens | `src/rules/generic.ts` |
 | Add a relation for spec files | `src/rules/relations.ts` |
-| Read more from a capture | `src/screen.ts`, the only file that knows iOS and agent-device |
+| Read more from a capture | `src/screen.ts`, or `src/android.ts` for what Android does differently |
 
 `samples/` holds a few saved screens for the rule tests. They are not a
 baseline: the app is never compared with them. Add one for every false alarm
@@ -109,10 +128,13 @@ bun run sample <run> "full cart" 18 cart-full-keyboard
 ## Limits
 
 - Colours, fonts, images and cut-off text ("Gesamt…") are not in the captures.
-- Only elements in the accessibility tree are seen. Product names in the
-  catalog are not, for example.
+- Only elements in the accessibility tree are seen. On iOS, product names in the
+  catalog usually are not, for example. On Android they are.
 - A control that shrinks its own text is not seen: iOS reports the shrunk box,
   so `large-text-clipped` looks consistent.
 - `under-keyboard` needs the on-screen keyboard. A simulator with a hardware
   keyboard attached hides it, and the rule is then reported as not checked.
+- On Android, what runs past the left side is not seen: it is reported at 0.
+- On Android, e2e fills fields without opening the keyboard, so
+  `under-keyboard` is not checked there.
 - Content hidden under a header or sticky bar is not checked yet.

@@ -5,7 +5,7 @@ import type { Reporter } from 'e2e';
 import { EngineError } from 'e2e/engine';
 
 import { CAPTURE_VERSION, type CaptureRecord, type RawSnapshot, type RunInfo } from './format.ts';
-import { transition } from '../screen.ts';
+import { normalize, transition } from '../screen.ts';
 
 /**
  * Saves the layout of every screen a test acts on, without changing the test.
@@ -161,8 +161,13 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
   return wrapped as unknown as E;
 }
 
-/** What has to hold still: which elements there are, and where. By value, as key order differs between reads. */
-function geometry({ nodes }: RawSnapshot): string {
+/**
+ * What has to hold still: which elements of the app there are, and where. By
+ * value, as key order differs between reads. Android's status bar is left out,
+ * as its clock and icons change at any time.
+ */
+function geometry(snapshot: RawSnapshot): string {
+  const { nodes } = normalize(snapshot);
   return JSON.stringify(
     nodes.map(({ identifier, label, rect }) => [identifier, label, rect?.x, rect?.y, rect?.width, rect?.height]),
   );

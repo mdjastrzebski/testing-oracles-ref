@@ -1,4 +1,4 @@
-import { bottom, isAncestor, isControl, isEmpty, isText, nameOf, overlap, right, type Element, type Screen } from '../screen.ts';
+import { bottom, isAncestor, isControl, isEmpty, isText, nameOf, overlap, right, scrollsSideways, type Element, type Screen } from '../screen.ts';
 import { points, TOLERANCE, type Rule } from './rule.ts';
 
 /** Rules that hold on any screen of any app. They must not name elements of this one. */
@@ -9,29 +9,42 @@ const MIN_TARGET = 24;
 const content = (screen: Screen) =>
   screen.elements.filter((element) => (isControl(element) || isText(element)) && !isEmpty(element.box));
 
-/** A scroll view scrolls sideways when the content view inside it is wider than itself. */
-function scrollsSideways(screen: Screen, element: Element): boolean {
-  for (let view = element.scroller; view; view = view.scroller) {
-    const { width } = view.box;
-    if (screen.elements.some((child) => child.parent === view && child.box.width > width + TOLERANCE)) return true;
-  }
-  return false;
-}
-
 const insideScreen: Rule = {
   name: 'off-screen',
   check: (screen) => ({
-    findings: content(screen).flatMap((element) => {
-      const over = Math.max(screen.box.x - element.box.x, right(element.box) - right(screen.box));
-      if (over <= TOLERANCE || scrollsSideways(screen, element)) return [];
-      return [{
-        rule: 'off-screen',
-        elements: { [nameOf(element)]: element.box },
-        message: `${nameOf(element)} runs ${points(over)} past the side of the screen`,
-      }];
-    }),
+    findings: screen.elements
+      .filter((element) => (isControl(element) || isText(element)) && !scrollsSideways(element))
+      .flatMap((element) => {
+        const problem = screen.trimmed ? pastTrimmedSide(screen, element) : pastSide(screen, element);
+        if (!problem) return [];
+        return [{ rule: 'off-screen', elements: { [nameOf(element)]: element.box }, message: `${nameOf(element)} ${problem}` }];
+      }),
   }),
 };
+
+function pastSide(screen: Screen, { box }: Element): string | undefined {
+  if (isEmpty(box)) return undefined;
+  const over = Math.max(screen.box.x - box.x, right(box) - right(screen.box));
+  return over > TOLERANCE ? `runs ${points(over)} past the side of the screen` : undefined;
+}
+
+/**
+ * Android cuts boxes at the edge of the screen, so this looks for what that
+ * leaves behind: no width at all, or an end exactly at the edge. Only the
+ * right side is checked, as a box past the left one is reported at 0.
+ */
+function pastTrimmedSide(screen: Screen, element: Element): string | undefined {
+  const { box } = element;
+  const edge = right(screen.box);
+  if (box.width <= 0) return box.x >= edge ? `starts ${points(box.x - edge)} past the side of the screen` : undefined;
+  if (isEmpty(box) || right(box) < edge - 0.5 || box.x <= TOLERANCE) return undefined;
+  // Bars have buttons at the very edge, and so do rows of controls that share the whole width.
+  const inBar = [screen.header, screen.tabBar].some((bar) => bar && overlap(bar, box) > 0);
+  const fillsRow = screen.elements.some(
+    (other) => other.parent === element.parent && isControl(other) && Math.abs(right(other.box) - box.x) <= TOLERANCE && overlap(other.box, box) > -TOLERANCE,
+  );
+  return inBar || fillsRow ? undefined : `is cut off at the side of the screen, with ${points(box.width)} showing`;
+}
 
 const noOverlap: Rule = {
   name: 'overlap',
@@ -56,7 +69,10 @@ const touchTarget: Rule = {
   name: 'touch-target',
   check: (screen) => ({
     findings: content(screen)
-      .filter((element) => isControl(element) && Math.min(element.box.width, element.box.height) < MIN_TARGET)
+      .filter((element) => {
+        const { box, cut } = element;
+        return isControl(element) && ((!cut?.width && box.width < MIN_TARGET) || (!cut?.height && box.height < MIN_TARGET));
+      })
       .map((element) => ({
         rule: 'touch-target',
         elements: { [nameOf(element)]: element.box },

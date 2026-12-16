@@ -1,6 +1,7 @@
+import { fromAndroid, isAndroid, SIDEWAYS } from './android.ts';
 import type { RawNode, RawSnapshot, Rect } from './capture/format.ts';
 
-/** One element of the app, with its whole box, also where that is off-screen or scrolled away. */
+/** One element of the app. Its box is the whole element, also off-screen or scrolled away, unless the screen is `trimmed`. */
 export interface Element {
   id?: string;
   kind: string;
@@ -10,6 +11,10 @@ export interface Element {
   parent?: Element;
   /** The scroll view it scrolls in. Elements of different layers may overlap: content scrolls under bars. */
   scroller?: Element;
+  /** For a scroll view: whether its content runs sideways. */
+  sideways?: boolean;
+  /** On a trimmed screen: the sides that a scroll view may have cut, so their size says nothing. */
+  cut?: { width: boolean; height: boolean };
 }
 
 export interface Screen {
@@ -18,18 +23,28 @@ export interface Screen {
   header?: Rect;
   tabBar?: Rect;
   keyboard?: Rect;
+  /**
+   * Android reports only the visible part of each box. One that is completely
+   * hidden keeps its position and loses its width or height.
+   */
+  trimmed: boolean;
 }
 
-const CONTROLS = new Set(['button', 'link', 'switch', 'slider', 'text-field', 'securetextfield', 'search-field', 'text-view']);
+const CONTROLS = new Set(['button', 'link', 'switch', 'slider', 'text-field', 'securetextfield', 'search-field', 'text-view', 'radiobutton', 'checkbox']);
 
 export const isControl = (element: Element) => CONTROLS.has(element.kind);
 export const isText = (element: Element) => element.kind === 'text';
 
+/** A capture with the same units and kinds on both platforms, and the app itself as the first node. */
+export const normalize = (snapshot: RawSnapshot) => (isAndroid(snapshot) ? fromAndroid(snapshot) : snapshot);
+
 /**
- * Reads agent-device's nodes into elements. This is the only place that knows
- * how iOS and agent-device report a screen.
+ * Reads agent-device's nodes into elements. This file knows how iOS and
+ * agent-device report a screen; android.ts knows what Android does differently.
  */
-export function toScreen({ nodes, keyboard }: RawSnapshot): Screen {
+export function toScreen(snapshot: RawSnapshot): Screen {
+  const trimmed = isAndroid(snapshot);
+  const { nodes, keyboard } = normalize(snapshot);
   const root = nodes[0];
   if (!root?.rect) throw new Error('the capture has no application node with a box');
   const box = root.rect;
@@ -49,11 +64,12 @@ export function toScreen({ nodes, keyboard }: RawSnapshot): Screen {
     }
     const element: Element = {
       ...(node.identifier ? { id: node.identifier } : {}),
-      kind: kindOf(node),
+      kind: kindOf(node) === SIDEWAYS ? 'scroll-area' : kindOf(node),
       label: node.label ?? '',
       box: node.rect ?? { x: 0, y: 0, width: 0, height: 0 },
       focused: node.focused === true,
       ...(parent ? { parent } : {}),
+      ...(kindOf(node) === SIDEWAYS ? { sideways: true } : {}),
     };
     const scroller = parent?.kind === 'scroll-area' ? parent : parent?.scroller;
     if (scroller) element.scroller = scroller;
@@ -61,11 +77,19 @@ export function toScreen({ nodes, keyboard }: RawSnapshot): Screen {
     elements.push(element);
   }
 
+  for (const element of elements) {
+    // iOS does not say which way a scroll view scrolls, but shows content wider than the view.
+    const view = element.parent;
+    if (view?.kind === 'scroll-area' && element.box.width > view.box.width + 1) view.sideways = true;
+  }
+  if (trimmed) for (const element of elements) element.cut = cutOf(element);
+
   const header = elements.find((element) => element.kind === 'navigation-bar')?.box;
   const tabBar = findTabBar(elements, box);
   return {
     box,
     elements,
+    trimmed,
     ...(header ? { header } : {}),
     ...(tabBar ? { tabBar } : {}),
     // With a hardware keyboard, iOS keeps the one on screen below the bottom edge.
@@ -74,7 +98,8 @@ export function toScreen({ nodes, keyboard }: RawSnapshot): Screen {
 }
 
 /** Why a screen can't be at rest, if its boxes show so. */
-export function transition({ nodes }: RawSnapshot): string | undefined {
+export function transition(snapshot: RawSnapshot): string | undefined {
+  const { nodes } = normalize(snapshot);
   const screen = nodes[0]?.rect;
   if (!screen) return undefined;
   // While a screen is pushed, the one before it stays behind it, shifted to the side. It goes when the push is done.
@@ -85,6 +110,22 @@ export function transition({ nodes }: RawSnapshot): string | undefined {
       fullWidth.some((other) => other.parentIndex === node.parentIndex && other.index > node.index && Math.abs(other.rect!.x) <= 1),
   );
   return parked ? 'a screen was still being pushed' : undefined;
+}
+
+/** An element that ends exactly where its scroll view does may go on behind that edge. */
+function cutOf({ box, scroller }: Element): { width: boolean; height: boolean } {
+  const cut = { width: false, height: false };
+  const touches = (a: number, b: number) => Math.abs(a - b) < 0.5;
+  for (let view = scroller; view; view = view.scroller) {
+    if (touches(box.y, view.box.y) || touches(bottom(box), bottom(view.box))) cut.height = true;
+    if (view.sideways && (touches(box.x, view.box.x) || touches(right(box), right(view.box)))) cut.width = true;
+  }
+  return cut;
+}
+
+export function scrollsSideways(element: Element): boolean {
+  for (let view = element.scroller; view; view = view.scroller) if (view.sideways) return true;
+  return false;
 }
 
 const isKeyboard = (node: RawNode) =>

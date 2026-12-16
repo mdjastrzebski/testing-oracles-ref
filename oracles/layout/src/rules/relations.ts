@@ -19,6 +19,8 @@ export interface Relation {
   /** Extra settings it needs, as numbers. */
   settings?: readonly string[];
   optional?: readonly string[];
+  /** Whether it compares sizes, which an element that is partly scrolled away does not show on Android. */
+  sizes?: true;
   check(elements: Named[], settings: Record<string, number>): string[];
 }
 
@@ -73,6 +75,7 @@ export const relations: Record<string, Relation> = {
   },
   'same-size': {
     elements: 'two or more',
+    sizes: true,
     check: (elements) =>
       pairs(elements, (a, b) =>
         Math.abs(a.box.width - b.box.width) > TOLERANCE || Math.abs(a.box.height - b.box.height) > TOLERANCE
@@ -82,6 +85,7 @@ export const relations: Record<string, Relation> = {
   },
   'min-size': {
     elements: 'one or more',
+    sizes: true,
     settings: ['width', 'height'],
     check: (elements, { width = 0, height = 0 }) =>
       elements

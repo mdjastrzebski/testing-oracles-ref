@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet } from 'react-native';
 
 import { Button, Card, TextField } from '@/components/ui';
 import { useColors, useT } from '@/state/prefs';
@@ -44,7 +44,7 @@ export default function EditProfileScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior="padding">
       <ScrollView
         testID="edit-profile-form"
         contentInsetAdjustmentBehavior="automatic"

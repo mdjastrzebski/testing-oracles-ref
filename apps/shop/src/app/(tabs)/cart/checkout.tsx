@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText, Banner, Button, Card, Chip, SectionTitle, TextField } from '@/components/ui';
 import { getProduct, submitOrder, type PaymentError } from '@/data/api';
@@ -125,7 +125,7 @@ export default function CheckoutScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior="padding">
       <ScrollView
         testID="checkout-scroll"
         contentInsetAdjustmentBehavior="automatic"

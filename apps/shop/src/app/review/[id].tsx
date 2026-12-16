@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, EmptyState, TextField } from '@/components/ui';
 import { getProduct } from '@/data/api';
@@ -57,7 +57,7 @@ export default function WriteReviewScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior="padding">
       <ScrollView testID="review-form" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <AppText variant="bodyStrong">{product.name}</AppText>
         <Card style={styles.card}>

@@ -1,13 +1,16 @@
+import { requireOptionalNativeModule } from 'expo';
 import { Platform, Settings } from 'react-native';
 
+// Android only; see modules/launch-args.
+const LaunchArgs = requireOptionalNativeModule<{ get(name: string): string | null }>('LaunchArgs');
+
 /**
- * Reads a launch argument. On iOS, `-name value` process arguments land in
- * NSUserDefaults, which React Native's `Settings` reads. e2e passes them via
- * `app.launchArguments`. Other platforms return undefined for now.
+ * Reads a launch argument; e2e passes them via `app.launchArguments`. On iOS,
+ * `-name value` process arguments land in NSUserDefaults, which React Native's
+ * `Settings` reads. On Android they are extras of the launch intent.
  */
 export function launchArg(name: string): string | undefined {
-  if (Platform.OS !== 'ios') return undefined;
-  const value = Settings.get(name);
+  const value = Platform.OS === 'ios' ? Settings.get(name) : LaunchArgs?.get(name);
   if (value === undefined || value === null) return undefined;
   return String(value);
 }

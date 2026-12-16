@@ -157,7 +157,7 @@ test('generic: a title and the title of the sheet over it are on two screens', (
   const bar = screen.elements.find((e) => e.kind === 'navigation-bar')!;
   const title = screen.elements.find((e) => e.parent === bar && e.kind === 'text')!;
   const add = (parent: Element, kind: string, box: Rect): Element => {
-    const element: Element = { kind, label: 'Sheet', box, focused: false, disabled: false, parent };
+    const element: Element = { kind, label: 'Sheet', box, focused: false, disabled: false, selected: false, checked: false, parent };
     screen.elements.push(element);
     return element;
   };

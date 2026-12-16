@@ -26,6 +26,9 @@ export interface RawNode {
   rect?: Rect;
   enabled?: boolean;
   focused?: boolean;
+  /** iOS leaves these out when they are false. */
+  selected?: boolean;
+  checked?: boolean;
   /** Android only: the app that owns the node, whether it takes taps, and the role React Native gave it. */
   bundleId?: string;
   clickable?: boolean;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { Rect } from '../src/capture/format.ts';
-import { colorsIn, contrast, parseHex, schemeOf, type Color, type Pixels } from '../src/colors.ts';
+import { colorsIn, contrast, parseHex, schemeOf, withoutEdges, type Color, type Pixels } from '../src/colors.ts';
 import { loadDesign } from '../src/design.ts';
 import { readable } from '../src/rules/contrast.ts';
 import { loadSample } from '../src/sample.ts';
@@ -65,4 +65,25 @@ test('colours without a screenshot are not checked', () => {
 test('refuses a colour the design does not have', () => {
   const spec = parseSpec('screen: s\nwhen: w\nrules:\n  - background: [a]\n    is: pink\n', 's.layout.yaml');
   assert.throws(() => specRules(spec, design), /has no colour "pink"/);
+});
+
+test('spec: a colour for each state of a control', () => {
+  const [rule] = specRules(parseSpec('screen: s\nwhen: w\nrules:\n  - background: [cart-checkout]\n    is: { default: surface, selected: primary }\n', 's.layout.yaml'), design);
+  const messages = (background: Color, state: { selected?: boolean; disabled?: boolean }) => {
+    const screen = darkCart(dark.text!);
+    const button = screen.elements.find((e) => e.id === 'cart-checkout')!;
+    Object.assign(button, state);
+    screen.pixels = painted(dark.background!, dark.text!, { box: withoutEdges(button.box), background, text: dark.text! });
+    return rule!.check(screen).findings.map(({ message }) => message);
+  };
+  assert.deepEqual(messages(dark.surface!, {}), []);
+  assert.deepEqual(messages(dark.primary!, { selected: true }), []);
+  assert.deepEqual(messages(dark.surface!, { selected: true }), ['the background of cart-checkout (selected) is #1A1A1F, expected primary, #6E95FF']);
+  assert.deepEqual(messages(dark.danger!, { selected: true, disabled: true }), [], 'faded colours are not checked');
+});
+
+test('refuses a state that does not exist', () => {
+  const spec = (is: string) => () => parseSpec(`screen: s\nwhen: w\nrules:\n  - background: [a]\n    is: ${is}\n`, 's.layout.yaml');
+  assert.throws(spec('{ default: text, hovered: text }'), /does not know the state "hovered"/);
+  assert.throws(spec('{ selected: text }'), /needs a "default" colour/);
 });

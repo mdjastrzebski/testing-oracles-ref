@@ -10,6 +10,8 @@ export interface Element {
   box: Rect;
   focused: boolean;
   disabled: boolean;
+  selected: boolean;
+  checked: boolean;
   parent?: Element;
   /** The scroll view it scrolls in. Elements of different layers may overlap: content scrolls under bars. */
   scroller?: Element;
@@ -81,6 +83,8 @@ export function toScreen(snapshot: RawSnapshot): Screen {
       box: node.rect ?? { x: 0, y: 0, width: 0, height: 0 },
       focused: node.focused === true,
       disabled: node.enabled === false,
+      selected: node.selected === true,
+      checked: node.checked === true,
       ...(parent ? { parent } : {}),
       ...(kindOf(node) === SIDEWAYS ? { sideways: true } : {}),
       ...(trimmed ? { hides: { above: node.hiddenContentAbove === true, below: node.hiddenContentBelow === true } } : {}),

@@ -15,3 +15,11 @@ rules:
     is: warning
   - inside: [add-to-cart?, product-bar]
   - inside: [notify-me?, product-bar]
+
+each:
+  # The chosen size stands out from the others.
+  size-*:
+    - background: [$self]
+      is: { default: surface, selected: primary }
+    - text-color: [$self]
+      is: { default: text, selected: onPrimary }

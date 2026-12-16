@@ -50,11 +50,28 @@ export function colorsIn(pixels: Pixels, box: Rect): { background: Color; text?:
   return { background: background[0], ...(rest[0] ? { text: rest[0][0] } : {}) };
 }
 
+/**
+ * A box without its edges. A button can be round, up to half its height, and
+ * then its corners show the page behind it. This is what fits inside the round
+ * shape, and it leaves out the border too.
+ */
+export function withoutEdges({ x, y, width, height }: Rect): Rect {
+  const edge = 0.15 * Math.min(width, height);
+  return { x: x + edge, y: y + edge, width: width - 2 * edge, height: height - 2 * edge };
+}
+
+const schemes = new WeakMap<Pixels, string>();
+
 /** The scheme, such as `light`, whose colours fill most of a screen. */
-export function schemeOf(pixels: Pixels, box: Rect, schemes: Record<string, Record<string, Color>>): string {
+export function schemeOf(pixels: Pixels, box: Rect, palettes: Record<string, Record<string, Color>>): string {
+  // Many rules ask this of the same screen, and counting all of it is slow.
+  const known = schemes.get(pixels);
+  if (known) return known;
   const counts = new Map(pixels.count(box));
   const area = (colors: Record<string, Color>) => [...new Set(Object.values(colors))].reduce((sum, color) => sum + (counts.get(color) ?? 0), 0);
-  return Object.keys(schemes).sort((a, b) => area(schemes[b]!) - area(schemes[a]!))[0]!;
+  const scheme = Object.keys(palettes).sort((a, b) => area(palettes[b]!) - area(palettes[a]!))[0]!;
+  schemes.set(pixels, scheme);
+  return scheme;
 }
 
 /** The contrast of two colours as WCAG defines it, from 1 (the same) to 21 (black on white). */

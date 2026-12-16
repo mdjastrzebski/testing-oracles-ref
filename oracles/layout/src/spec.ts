@@ -3,19 +3,23 @@ import { basename, join } from 'node:path';
 import { parse } from 'yaml';
 
 import type { Rect } from './capture/format.ts';
-import { colorsIn, schemeOf } from './colors.ts';
+import { colorsIn, schemeOf, withoutEdges } from './colors.ts';
 import type { Design } from './design.ts';
 import { checkColor, colorRelations, relations, type Named } from './rules/relations.ts';
 import type { Rule } from './rules/rule.ts';
-import { isEmpty, overlap, whyNotSeen, type Element, type Screen } from './screen.ts';
+import { isControl, isDisabled, isEmpty, overlap, whyNotSeen, type Element, type Screen } from './screen.ts';
+
+/** The states of a control that can have a colour of their own. `default` is for all the others. */
+const STATES = ['default', 'selected', 'checked', 'disabled'] as const;
+type ColorByState = Partial<Record<(typeof STATES)[number], string>>;
 
 /** One line of a spec: a relation, the elements it is about, and its settings. */
 interface SpecRule {
   relation: string;
   elements: string[];
   settings: Record<string, number>;
-  /** For a rule about a colour: its name in the design tokens. */
-  is?: string;
+  /** For a rule about a colour: its name in the design tokens, or one for each state. */
+  is?: string | ColorByState;
   why?: string;
 }
 
@@ -65,8 +69,15 @@ export function parseSpec(text: string, file: string): Spec {
     if ('color' in relation) {
       const { is, ...others } = settings;
       if (Object.keys(others).length) fail(`${name} does not know "${Object.keys(others).join('", "')}"`);
-      if (typeof is !== 'string') return fail(`${name} needs "is", the name of a colour`);
-      return { relation: name, elements, settings: {}, is, ...reason };
+      if (isRecord(is)) {
+        const states = Object.keys(is).filter((state) => !(STATES as readonly string[]).includes(state));
+        if (states.length) fail(`${name} does not know the state "${states.join('", "')}", only ${STATES.join(', ')}`);
+        if (!is.default) fail(`${name} needs a "default" colour`);
+      }
+      if (typeof is !== 'string' && !(isRecord(is) && Object.values(is).every((color) => typeof color === 'string'))) {
+        return fail(`${name} needs "is", the name of a colour, or one for each state`);
+      }
+      return { relation: name, elements, settings: {}, is: is as string | ColorByState, ...reason };
     }
     const allowed = [...(relation.settings ?? []), ...(relation.optional ?? [])];
     for (const [key, setting] of Object.entries(settings)) {
@@ -121,16 +132,28 @@ function instances(screen: Screen, pattern: string): string[] {
   return ids.filter((id) => !ids.some((other) => other !== id && id.startsWith(`${other}-`)));
 }
 
-function toColorRule(scope: string, rule: SpecRule, is: string, owners: (screen: Screen) => string[], { colors }: Design): Rule {
-  const name = `${scope}: ${rule.relation} [${rule.elements.join(', ')}] is ${is}`;
+/** The colour a spec wants in the state an element is in, if any. What is disabled is often faded, so it needs a colour of its own. */
+function colorFor(is: string | ColorByState, element: Element | undefined): { token: string; state?: string } | undefined {
+  const byState = typeof is === 'string' ? { default: is } : is;
+  if (element && isDisabled(element)) return byState.disabled ? { token: byState.disabled, state: 'disabled' } : undefined;
+  for (const state of ['checked', 'selected'] as const) if (element?.[state] && byState[state]) return { token: byState[state], state };
+  return { token: byState.default! };
+}
+
+function toColorRule(scope: string, rule: SpecRule, is: string | ColorByState, owners: (screen: Screen) => string[], { colors }: Design): Rule {
+  const name = `${scope}: ${rule.relation} [${rule.elements.join(', ')}] is ${typeof is === 'string' ? is : Object.entries(is).map(([state, token]) => `${token} (${state})`).join(', ')}`;
   const { color: part } = colorRelations[rule.relation]!;
-  for (const [scheme, tokens] of Object.entries(colors)) if (tokens[is] === undefined) throw new Error(`${name}: ${scheme} has no colour "${is}"`);
+  for (const [scheme, tokens] of Object.entries(colors)) {
+    for (const token of typeof is === 'string' ? [is] : Object.values(is)) {
+      if (tokens[token] === undefined) throw new Error(`${name}: ${scheme} has no colour "${token}"`);
+    }
+  }
   return {
     name,
     check(screen) {
       const { pixels } = screen;
       if (!pixels) return { findings: [], notChecked: 'the capture has no screenshot' };
-      const expected = colors[schemeOf(pixels, screen.box, colors)]![is]!;
+      const palette = colors[schemeOf(pixels, screen.box, colors)]!;
       const reasons = new Set<string>();
       let checked = 0;
       const findings = owners(screen).flatMap((owner) =>
@@ -140,14 +163,22 @@ function toColorRule(scope: string, rule: SpecRule, is: string, owners: (screen:
             if (target.hidden || !written.endsWith('?')) reasons.add(target.missing ?? `${target.hidden} is scrolled away`);
             return [];
           }
+          // Only controls have states. `size-*` also finds the text `size-error`, for example.
+          if (typeof is !== 'string' && target.element && !isControl(target.element)) return [];
+          const wanted = colorFor(is, target.element);
+          if (!wanted) {
+            reasons.add(`${target.name} is disabled`);
+            return [];
+          }
           const hidden = target.element && whyNotSeen(screen, target.element);
-          const actual = hidden ? undefined : colorsIn(pixels, target.box)?.[part];
+          const actual = hidden ? undefined : colorsIn(pixels, target.element && isControl(target.element) ? withoutEdges(target.box) : target.box)?.[part];
           if (actual === undefined) {
             reasons.add(`${target.name}: ${hidden ?? 'it has no plain background'}`);
             return [];
           }
           checked++;
-          const message = checkColor(target.name, part, actual, expected, is);
+          const called = wanted.state ? `${target.name} (${wanted.state})` : target.name;
+          const message = checkColor(called, part, actual, palette[wanted.token]!, wanted.token);
           return message ? [{ rule: name, elements: { [target.name]: target.box }, message: rule.why ? `${message} (${rule.why})` : message }] : [];
         }),
       );

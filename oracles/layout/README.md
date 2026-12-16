@@ -119,6 +119,17 @@ screen is in light or dark mode, so one rule covers both:
   is: primary
 ```
 
+A control can have a colour for each state:
+
+```yaml
+- background: [$self]
+  is: { default: surface, selected: primary }
+```
+
+The states are `selected`, `checked` and `disabled`, as the phone tells them to
+screen readers. `default` is for every other state. A disabled control is only
+checked when `disabled` has a colour, as apps often fade it.
+
 - Elements are test ids. `name?` may be missing. Inside `each`, `price` means
   `cart-line-…-price`, `$self` the line itself, and `/cart-total` an element
   outside the line.

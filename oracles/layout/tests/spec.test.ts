@@ -219,6 +219,13 @@ test('there can be no repeated elements, but each one needs its parts', () => {
   assert.deepEqual(check(undefined, cut).presence.findings, [], 'it may be in the part that is scrolled away');
 });
 
+test('a missing part says when the repeated element may be an undeclared part of another', () => {
+  const rows = { ...A, 'row-1': [0, 100, 400, 50], 'row-1-name': [0, 100, 50, 20], 'row-1-badge': [0, 100, 10, 10], 'row-1-M': [0, 160, 400, 50], 'row-1-M-name': [0, 160, 50, 20] } satisfies Parameters<typeof screen>[0];
+  assert.deepEqual(check(undefined, screen(rows)).presence.findings, [
+    'row-1-badge-name is missing (row-1-badge may be an undeclared part of row-1: declare it in the spec)',
+  ]);
+});
+
 test('an element of its own and a declared part are no repeated elements', () => {
   const rows = screen({ ...A, 'row-1': [0, 100, 50, 50], 'row-1-name': [0, 100, 10, 10], 'row-error': [0, 200, 10, 10] });
   assert.deepEqual(check('{ expect: $row, min-size: 44 }', rows).rule, { findings: [], notChecked: [] });

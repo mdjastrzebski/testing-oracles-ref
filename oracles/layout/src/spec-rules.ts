@@ -120,9 +120,15 @@ function presence(spec: Spec, declared: Declared, scrolled: Set<string>): Rule {
 
       const away = missing.filter((key) => mayBeAway(spec, screen, declared, key, scrolled));
       const lost = missing.filter((key) => !away.includes(key));
+      // A key that extends another one and has none of the parts may be an id that the spec does not declare.
+      const parts = [...spec.elements.values()].filter(({ owner }) => owner && owner === declared.owner);
+      const hint = (key: string) => {
+        const base = keys.find((other) => key.startsWith(`${other}-`) && !parts.some((part) => exists(fill(part, key))));
+        return base ? ` (${fill(spec.elements.get(declared.owner!)!, key)} may be an undeclared part of ${fill(spec.elements.get(declared.owner!)!, base)}: declare it in the spec)` : '';
+      };
       const each = keys.map((key) => [fill(spec.elements.get(declared.owner ?? declared.name)!, key), away.includes(key) ? `${fill(declared, key)} may be scrolled away` : undefined]);
       return {
-        findings: lost.map((key) => ({ rule: name, elements: { [fill(declared, key)]: missingBox }, message: `${fill(declared, key)} is missing` })),
+        findings: lost.map((key) => ({ rule: name, elements: { [fill(declared, key)]: missingBox }, message: `${fill(declared, key)} is missing${declared.owner ? hint(key) : ''}` })),
         ...(away.length && away.length === keys.length ? { notChecked: `${declared.testId} may be scrolled away` } : {}),
         ...(declared.owner ? { each: Object.fromEntries(each) } : {}),
       };

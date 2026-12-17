@@ -14,12 +14,13 @@ elements:
   $summary: { test-id: "cart-summary" }
   $discount?: { test-id: "cart-discount" }
   $total: { test-id: "cart-total" }
+  $checkout: { test-id: "cart-checkout" }
   $line: { test-id: "cart-line-{key}" }
   $line.remove: { test-id: "cart-line-{key}-remove" }
 
 rules:
   amounts-line-up: { column: [$discount, $total], align: end }
-  total-in-summary: { expect: $total, inside: $summary }
+  checkout: { expect: $checkout, inside: $summary, background: color.primary, min-size: size.touch }
   remove-is-tappable: { expect: $line.remove, min-size: size.touch, why: Apple's minimum touch target }
 ```
 
@@ -28,7 +29,7 @@ rules:
 | `$total` | An element on the screen |
 | `"cart-total"` | A test id in the app |
 | `color.primary`, `space.sm`, `size.touch` | A value from the app's design tokens, set up in [`design.yaml`](../oracles/layout/design.yaml) |
-| `amounts-line-up` | The id of a rule. Reports call it `cart/amounts-line-up` |
+| `amounts-line-up` | A rule id. Reports list `cart/amounts-line-up (column)` and `cart/amounts-line-up (align)` |
 
 ## `name` and `precondition`
 
@@ -77,7 +78,8 @@ slipped to the next line. Add `align` to rule that out. A `column` or `row` can 
 | `min-gap: space.sm` | At least this much space between neighbours |
 | `spacing: equal` | The same space between all. Needs three elements |
 
-**Everything else** starts with `expect`, for one element or a list, and has exactly one of:
+**Other checks** start with `expect` for one element or a list. Include one or
+more of these assertions in the same rule.
 
 | Check | Means |
 |---|---|
@@ -104,11 +106,17 @@ up to 1 are ignored.
 | Failed | It was checked and is wrong, or a required element is missing |
 | Not checked | It could not be judged, such as an element that is scrolled away |
 
-One failure on any screen fails the rule. A rule is listed as not checked when
-no screen could judge all of it. A rule about a repeated element is judged for
-each one, on any screen. The ones that no screen could judge are listed by
-name, such as `cart/remove-is-tappable (cart-line-p13)`. If that is all of them,
-only the rule is listed.
+Each assertion has its own result. Its name combines the spec, rule id and
+assertion key, such as `cart/checkout (inside)`. Adding or reordering other
+assertions leaves that name unchanged. Without a screenshot the oracle can
+still check containment and size while listing `cart/checkout (background)`
+as unchecked.
+
+One failure on any screen fails the assertion. An assertion is listed as
+unchecked when no screen could judge all of it. Repeated items are judged
+individually across screens. The ones that no screen could judge are listed by
+name, such as `cart/remove-is-tappable (min-size) (cart-line-p13)`. If that is all of them,
+only the assertion is listed.
 
 A missing element is "not checked" when other screens of the same run show it
 inside a container with `scrolls: true`. If it was never there in the whole run,

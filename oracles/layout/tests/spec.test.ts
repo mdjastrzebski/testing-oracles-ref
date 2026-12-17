@@ -44,8 +44,8 @@ test('a column can also ask for an alignment, a gap and equal spacing', () => {
 
 for (const [what, rule, message] of [
   ['an unknown check', '{ expect: $a, insde: $b }', /the-rule: does not know "insde"/],
-  ['no check', '{ expect: $a }', /needs exactly one of align/],
-  ['two checks in one rule', '{ expect: $a, inside: $b, min-size: 44 }', /needs exactly one of align/],
+  ['no check', '{ expect: $a }', /needs at least one of align/],
+  ['one invalid check among several', '{ expect: $a, inside: $b, min-size: -1 }', /must be a number of points/],
   ['two lists', '{ row: [$a, $b], column: [$a, $b] }', /needs exactly one of expect, column, row/],
   ['an element that is not declared', '{ expect: $aa, inside: $b }', /\$aa is not declared/],
   ['a test id in place of an element', '{ expect: a, inside: $b }', /those start with \$/],
@@ -123,6 +123,20 @@ function check(rule: string | undefined, shown: Screen, others: Screen[] = []) {
   };
   return { rule: about((name) => name.startsWith('s/')), presence: about((name) => name.startsWith('s: ')) };
 }
+
+test('each assertion keeps its name and result independently of its neighbours', () => {
+  const results = (asks: string) => specRules(parse({ rule: `{ expect: $a, ${asks} }` }), design)
+    .filter(({ name }) => name.startsWith('s/'))
+    .map((rule) => ({ name: rule.name, ...rule.check(screen(A)) }));
+  const inside = results('inside: $b');
+  assert.equal(inside[0]!.name, 's/the-rule (inside)');
+  assert.equal(inside[0]!.findings.length, 1);
+  const all = results('background: color.primary, inside: $b, min-size: 44, text-color: color.text');
+  assert.deepEqual(all, results('text-color: color.text, inside: $b, min-size: 44, background: color.primary'));
+  assert.deepEqual(all[0], inside[0]);
+  assert.deepEqual(all.flatMap(({ findings }) => findings.map(({ rule }) => rule)), ['s/the-rule (inside)', 's/the-rule (min-size)']);
+  assert.deepEqual(all.filter(({ notChecked }) => notChecked).map(({ name }) => name), ['s/the-rule (background)', 's/the-rule (text-color)']);
+});
 
 test('applies only when the element of its precondition is on the screen', () => {
   const spec = parse();
@@ -216,15 +230,21 @@ function uncheckedIn(rule: string, ...screens: Record<string, { height: number; 
   }
 }
 
+test('a checked assertion does not hide an unchecked sibling in the run report', () => {
+  const report = uncheckedIn('{ expect: $row.name, min-size: 44, text-color: color.text }', { 1: { height: 20 } });
+  assert.equal(report.findings.length, 1);
+  assert.deepEqual(report.unchecked, { 's/the-rule (text-color)': ['the capture has no screenshot'] });
+});
+
 const NAMES = '{ expect: $row.name, min-size: 44 }';
 const SHOWN = { height: 50 };
 const AWAY = { height: 0 };
 
 test('a repeated element that was never checked is listed, although the rule was checked for others', () => {
-  assert.deepEqual(uncheckedIn(NAMES, { 1: SHOWN, 2: AWAY }).unchecked, { 's/the-rule (row-2)': ['row-2-name is scrolled away'] });
+  assert.deepEqual(uncheckedIn(NAMES, { 1: SHOWN, 2: AWAY }).unchecked, { 's/the-rule (min-size) (row-2)': ['row-2-name is scrolled away'] });
   assert.deepEqual(uncheckedIn(NAMES, { 1: SHOWN, 2: { height: 0, name: false } }).unchecked, {
     's: $row.name (row-2)': ['row-2-name may be scrolled away'],
-    's/the-rule (row-2)': ['no row-2-name'],
+    's/the-rule (min-size) (row-2)': ['no row-2-name'],
   });
 });
 
@@ -233,23 +253,23 @@ test('repeated elements can be checked on different screens', () => {
 });
 
 test('a rule that was checked for no repeated element is listed once', () => {
-  assert.deepEqual(uncheckedIn(NAMES, { 1: AWAY, 2: AWAY }).unchecked, { 's/the-rule': ['row-1-name is scrolled away, row-2-name is scrolled away'] });
+  assert.deepEqual(uncheckedIn(NAMES, { 1: AWAY, 2: AWAY }).unchecked, { 's/the-rule (min-size)': ['row-1-name is scrolled away, row-2-name is scrolled away'] });
 });
 
 test('one repeated element that is wrong fails, with another that was not checked', () => {
   const { findings, unchecked } = uncheckedIn(NAMES, { 1: { height: 20 }, 2: AWAY });
   assert.deepEqual(findings, ['row-1-name is 100 pt × 20 pt, expected at least 44 × 44']);
-  assert.deepEqual(Object.keys(unchecked), ['s/the-rule (row-2)']);
+  assert.deepEqual(Object.keys(unchecked), ['s/the-rule (min-size) (row-2)']);
 });
 
 test('an optional part that a repeated element does not have is nothing to check', () => {
   assert.deepEqual(uncheckedIn('{ expect: [$row.name, $row.note], align: start }', { 1: SHOWN, 2: SHOWN }).unchecked, {
-    's/the-rule': ['none of its elements were on the screen'],
+    's/the-rule (align)': ['none of its elements were on the screen'],
   });
 });
 
 test('a colour is told for each repeated element', () => {
-  const rule = specRules(parse({ rule: '{ expect: $row.name, text-color: color.text }' }), design).find(({ name }) => name === 's/the-rule')!;
+  const rule = specRules(parse({ rule: '{ expect: $row.name, text-color: color.text }' }), design).find(({ name }) => name === 's/the-rule (text-color)')!;
   const shown = screen({ ...A, 'row-1': [0, 100, 400, 50], 'row-1-name': [0, 100, 100, 20], 'row-2': [0, 200, 400, 0], 'row-2-name': [0, 200, 100, 0] });
   assert.deepEqual(rule.check(shown).each, { 'row-1': 'the capture has no screenshot', 'row-2': 'the capture has no screenshot' });
   const { background, text } = design.colors.light!;

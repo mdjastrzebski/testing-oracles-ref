@@ -13,14 +13,14 @@ card-name-clipped:
   kind: Clipping
   found-by:
     - { rule: text-fit, on: product-card-*-name }
-    - { rule: catalog/name-fits-its-box, on: product-card-*-name-box }
+    - { rule: catalog/name-fits-its-box (inside), on: product-card-*-name-box }
 card-price-overlap:
   what: Prices are drawn over product names
   kind: Overlap
   found-by:
     - { rule: overlap, on: product-card-*-price }
   explains:
-    - { rule: catalog/card-text, on: product-card-*-price }
+    - { rule: catalog/card-text (column), on: product-card-*-price }
 card-price-truncated:
   what: Prices in PLN end in "…"
   kind: Truncation
@@ -37,7 +37,7 @@ image-stretched:
   what: The product photo is squashed
   kind: Distortion
   found-by:
-    - { rule: product/photo-is-square, on: product-image }
+    - { rule: product/photo-is-square (aspect-ratio), on: product-image }
 cart-row-overflow:
   what: A long name pushes Remove off-screen
   kind: Off-screen
@@ -49,16 +49,16 @@ cart-row-overflow:
     - { rule: off-screen, on: 'text "✕"' }
     - { rule: touch-target, on: cart-line-*-remove }
     - { rule: text-fit, on: cart-line-*-name }
-    - { rule: cart/line-holds-content, on: cart-line-* }
-    - { rule: cart/line-buttons-are-tappable, on: cart-line-*-remove }
+    - { rule: cart/line-holds-content (inside), on: cart-line-* }
+    - { rule: cart/line-buttons-are-tappable (min-size), on: cart-line-*-remove }
 tiny-decrease:
   what: The "−" button is too small to tap
   kind: Touch target
   found-by:
     - { rule: touch-target, on: "*-quantity-decrease" }
   explains:
-    - { rule: cart/stepper-buttons-match, on: "*-quantity-decrease" }
-    - { rule: cart/line-buttons-are-tappable, on: "*-quantity-decrease" }
+    - { rule: cart/stepper-buttons-match (same), on: "*-quantity-decrease" }
+    - { rule: cart/line-buttons-are-tappable (min-size), on: "*-quantity-decrease" }
 summary-label-truncated:
   what: German summary labels end in "…"
   kind: Truncation
@@ -112,7 +112,7 @@ large-text-clipped:
   what: Summary rows are cut off at large text sizes
   kind: Clipping
   found-by:
-    - { rule: cart/prices-match-amounts, on: cart-subtotal }
+    - { rule: cart/prices-match-amounts (same), on: cart-subtotal }
   explains:
     # Rows of a fixed height leave uneven gaps, at any text size.
     - { rule: cart/summary-column (spacing), on: cart-subtotal }
@@ -139,29 +139,30 @@ dark-bar-light:
   what: The product bar stays white in dark mode
   kind: Wrong colour
   found-by:
-    - { rule: product/bar-is-surface, on: product-bar }
+    - { rule: product/bar-is-surface (background), on: product-bar }
   explains:
     - { rule: contrast, on: product-added }
 checkout-wrong-color:
   what: The checkout button is green, not blue
   kind: Wrong colour
   found-by:
-    - { rule: cart/checkout-is-primary, on: cart-checkout }
+    - { rule: cart/checkout (background), on: cart-checkout }
 low-stock-wrong-color:
   what: The low-stock warning is green
   kind: Wrong colour
   found-by:
-    - { rule: product/low-stock-looks-like-warning, on: product-low-stock }
+    - { rule: product/low-stock-looks-like-warning (text-color), on: product-low-stock }
 promo-error-gray:
   what: The promo code error is grey, not red
   kind: Wrong colour
   found-by:
-    - { rule: cart/promo-error-looks-like-error, on: promo-error }
+    - { rule: cart/promo-error-looks-like-error (text-color), on: promo-error }
 chip-selection-hidden:
   what: The selected category looks like the others
   kind: Wrong colour
   found-by:
-    - { rule: catalog/category-background-shows-selection, on: category-* }
+    - { rule: catalog/category-shows-selection (background), on: category-* }
   explains:
-    - { rule: catalog/category-text-shows-selection, on: category-* }
-    - { rule: product/size-, on: size-* }
+    - { rule: catalog/category-shows-selection (text-color), on: category-* }
+    - { rule: product/size-shows-selection (background), on: size-* }
+    - { rule: product/size-shows-selection (text-color), on: size-* }

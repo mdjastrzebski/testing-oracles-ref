@@ -203,41 +203,42 @@ function parseRule(
   } else {
     only(value, ['expect', ...EXPECTS, 'why'], fail);
     const asked = EXPECTS.filter((key) => key in value);
-    if (asked.length !== 1) fail(`needs exactly one of ${EXPECTS.join(', ')}`);
-    const what = asked[0]!;
-    const asks = value[what];
-    switch (what) {
-      case 'align':
-        atLeast(2, what);
-        expectations.push({ check: what, edge: edge(Object.keys(edges)) });
-        break;
-      case 'inside': {
-        const container = reference(asks);
-        if (list.includes(container)) fail(`${container} can't be inside itself`);
-        expectations.push({ check: what, container });
-        break;
+    if (!asked.length) fail(`needs at least one of ${EXPECTS.join(', ')}`);
+    for (const what of asked) {
+      const asks = value[what];
+      switch (what) {
+        case 'align':
+          atLeast(2, what);
+          expectations.push({ check: what, edge: edge(Object.keys(edges)) });
+          break;
+        case 'inside': {
+          const container = reference(asks);
+          if (list.includes(container)) fail(`${container} can't be inside itself`);
+          expectations.push({ check: what, container });
+          break;
+        }
+        case 'same':
+          atLeast(2, what);
+          if (!Object.hasOwn(same, asks as string)) fail(`same must be ${Object.keys(same).join(' or ')}`);
+          expectations.push({ check: what, what: asks as keyof typeof same });
+          break;
+        case 'min-size': {
+          const sides = isRecord(asks) ? asks : { width: asks, height: asks };
+          only(sides, ['width', 'height'], fail);
+          if (!('width' in sides || 'height' in sides)) fail('min-size needs a width or a height, or one size for both');
+          // A side that is left out has no minimum; one that is written must be a real length, so `null` is an error.
+          const side = (key: 'width' | 'height') => (key in sides ? size(sides[key], key) : 0);
+          expectations.push({ check: what, width: side('width'), height: side('height') });
+          break;
+        }
+        case 'aspect-ratio':
+          if (typeof asks !== 'number' || !Number.isFinite(asks) || asks <= 0) return fail('aspect-ratio must be width divided by height, such as 1');
+          expectations.push({ check: what, ratio: asks });
+          break;
+        default:
+          expectations.push({ check: 'color', part: what === 'background' ? what : 'text', is: color(asks, what) });
+          if (list.some((name) => name.startsWith('$system.'))) fail(`${what} can't be checked on parts of the phone`);
       }
-      case 'same':
-        atLeast(2, what);
-        if (!Object.hasOwn(same, asks as string)) fail(`same must be ${Object.keys(same).join(' or ')}`);
-        expectations.push({ check: what, what: asks as keyof typeof same });
-        break;
-      case 'min-size': {
-        const sides = isRecord(asks) ? asks : { width: asks, height: asks };
-        only(sides, ['width', 'height'], fail);
-        if (!('width' in sides || 'height' in sides)) fail('min-size needs a width or a height, or one size for both');
-        // A side that is left out has no minimum; one that is written must be a real length, so `null` is an error.
-        const side = (key: 'width' | 'height') => (key in sides ? size(sides[key], key) : 0);
-        expectations.push({ check: what, width: side('width'), height: side('height') });
-        break;
-      }
-      case 'aspect-ratio':
-        if (typeof asks !== 'number' || !Number.isFinite(asks) || asks <= 0) return fail('aspect-ratio must be width divided by height, such as 1');
-        expectations.push({ check: what, ratio: asks });
-        break;
-      default:
-        expectations.push({ check: 'color', part: what === 'background' ? what : 'text', is: color(asks, what) });
-        if (list.some((name) => name.startsWith('$system.'))) fail(`${what} can't be checked on parts of the phone`);
     }
   }
 

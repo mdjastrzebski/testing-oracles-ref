@@ -34,15 +34,19 @@ export function specRules(spec: Spec, design: Design, scrolled = new Set<string>
     ...[...spec.elements.values()].map((element) => presence(spec, element, scrolled)),
     ...spec.rules.flatMap((rule) =>
       rule.expectations.map((expectation) => {
-        // A rule that asks for more than one thing has a result for each.
-        const name = `${spec.name}/${rule.id}${rule.expectations.length > 1 ? ` (${labelOf(expectation)})` : ''}`;
+        // An assertion keeps its name when others are added, removed or reordered.
+        const name = `${spec.name}/${rule.id} (${labelOf(expectation)})`;
         return expectation.check === 'color' ? toColorRule(spec, rule, name, expectation, design) : toLayoutRule(spec, rule, name, expectation);
       }),
     ),
   ];
 }
 
-const labelOf = (expectation: Expectation) => (expectation.check === 'order' ? expectation.arrangement : expectation.check);
+function labelOf(expectation: Expectation) {
+  if (expectation.check === 'order') return expectation.arrangement;
+  if (expectation.check === 'color') return expectation.part === 'text' ? 'text-color' : 'background';
+  return expectation.check;
+}
 
 const fill = ({ testId }: Declared, key: string) => testId.replace('{key}', key);
 

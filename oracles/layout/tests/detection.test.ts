@@ -44,6 +44,15 @@ test('planted.yaml has every bug that can be turned on', () => {
   assert.deepEqual(Object.keys(loadPlanted()), ids);
 });
 
+test('only a background failure proves the checkout colour bug', () => {
+  const detectCheckout = (check: string) => detect(
+    run([finding(`cart/checkout (${check})`, 'cart-checkout')], ['checkout-wrong-color']).report,
+    run([]).report, loadPlanted(), 'ios',
+  ).bugs[0]!.proof;
+  assert.ok(detectCheckout('background'));
+  assert.equal(detectCheckout('inside'), undefined);
+});
+
 test('green tests and every bug found', () => {
   const { page, ok } = renderDetection(run([overlap, tiny], all), run([]), planted);
   assert.ok(ok);

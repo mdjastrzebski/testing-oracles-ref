@@ -40,5 +40,7 @@ rules:
   bar-holds-buttons: { expect: [$add-to-cart, $notify-me], inside: $bar }
 
   # The chosen size stands out from the others.
-  size-background-shows-selection: { expect: $size, background: { default: color.surface, selected: color.primary } }
-  size-text-shows-selection: { expect: $size, text-color: { default: color.text, selected: color.onPrimary } }
+  size-shows-selection:
+    expect: $size
+    background: { default: color.surface, selected: color.primary }
+    text-color: { default: color.text, selected: color.onPrimary }

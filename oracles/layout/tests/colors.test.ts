@@ -16,7 +16,7 @@ const { light, dark } = design.colors as { light: Record<string, Color>; dark: R
 /** The check of a spec with one rule about one element. */
 const colorRule = (testId: string, asks: string) =>
   specRules(parseSpec(`version: 0\nname: s\nprecondition: { visible: $x }\nelements:\n  $x: { test-id: "${testId}" }\nrules:\n  r: { expect: $x, ${asks} }\n`, 's.layout.yaml', design), design).find(
-    ({ name }) => name === 's/r',
+    ({ name }) => name.startsWith('s/r '),
   )!;
 
 /** A screenshot of plain text in one colour on another, with the edges of its letters blended. `at` paints one element its own way. */

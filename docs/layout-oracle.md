@@ -136,7 +136,7 @@ elements:
 
 rules:
   amounts-line-up: { column: [$discount, $total], align: end }
-  checkout-is-primary: { expect: $checkout, background: color.primary }   # from the app's design tokens
+  checkout: { expect: $checkout, inside: $summary, background: color.primary, min-size: size.touch }
 ```
 
 Elements are found by the app's `testID`s. Specs describe how elements relate, never

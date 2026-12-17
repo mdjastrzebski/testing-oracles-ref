@@ -14,8 +14,10 @@ elements:
 
 rules:
   # The chosen category stands out from the others.
-  category-background-shows-selection: { expect: $category, background: { default: color.surface, selected: color.primary } }
-  category-text-shows-selection: { expect: $category, text-color: { default: color.text, selected: color.onPrimary } }
+  category-shows-selection:
+    expect: $category
+    background: { default: color.surface, selected: color.primary }
+    text-color: { default: color.text, selected: color.onPrimary }
 
   # Every product card
   card-text: { column: [$card.name, $card.price, $card.sold-out], align: start }

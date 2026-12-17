@@ -88,7 +88,7 @@ test('spec: amounts that are not aligned', () => {
 const moved = (dx: number, dy: number) => (box: Rect) => ({ x: box.x + dx, y: box.y + dy });
 for (const [what, sample, id, change, rule] of [
   ['uneven gaps in the summary', 'cart-full-discount', 'cart-shipping', moved(0, 4), 'cart/summary-column (spacing)'],
-  ['a checkout button that is off centre', 'cart-full-discount', 'cart-checkout', moved(6, 0), 'cart/checkout-is-centred'],
+  ['a checkout button that is off centre', 'cart-full-discount', 'cart-checkout', moved(6, 0), 'cart/checkout-is-centred (align)'],
   ['a promo button that is lower than its field', 'cart-full-keyboard', 'promo-apply', moved(0, 5), 'cart/promo-row (align)'],
   ['a Remove button that has slipped down', 'cart-full-discount', 'cart-line-p13-remove', moved(0, 5), 'cart/line-controls (align)'],
   ['a heart that is lower than the name', 'product-sold-out-end', 'wishlist-toggle', moved(0, 8), 'product/title-row (align)'],
@@ -105,7 +105,7 @@ test('spec: uneven stepper buttons that are still big enough', () => {
 });
 
 test('spec: the cart list running under the summary', () => {
-  includes(broken('cart-large-text', 'cart-list', (box) => ({ height: box.height + 60 })), 'cart/summary-between-list-and-tabs: cart-list, cart-summary, $system.tab-bar');
+  includes(broken('cart-large-text', 'cart-list', (box) => ({ height: box.height + 60 })), 'cart/summary-between-list-and-tabs (column): cart-list, cart-summary, $system.tab-bar');
 });
 
 test('spec: a missing amount is found, and the rule about it is not checked', () => {
@@ -208,7 +208,7 @@ test('a row with a missing element does not hide problems in the rows after it',
   screen.elements = screen.elements.filter((e) => e !== first);
   const last = others.at(-1)!;
   last.box = { ...last.box, x: 380 };
-  includes(findings(screen), `cart/line-holds-content: ${last.id}`);
+  includes(findings(screen), `cart/line-holds-content (inside): ${last.id}`);
 });
 
 test('generic: content that is too short to scroll out from under the header', () => {
@@ -264,7 +264,7 @@ test('spec: a product name cut by the box around it', () => {
 });
 
 test('spec: a stretched photo', () => {
-  includes(findings(toScreen(loadSample('android-product-all-bugs').snapshot)), 'product/photo-is-square: product-image');
+  includes(findings(toScreen(loadSample('android-product-all-bugs').snapshot)), 'product/photo-is-square (aspect-ratio): product-image');
   includes(broken('product-sold-out-end', 'product-image', (box) => ({ height: box.height / 1.5 })), 'product/photo-is-square');
 });
 

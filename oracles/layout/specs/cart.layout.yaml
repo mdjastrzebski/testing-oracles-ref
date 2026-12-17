@@ -34,10 +34,8 @@ rules:
   amounts-stand-out: { expect: [$subtotal, $discount, $shipping, $total], text-color: color.text }
 
   # Checkout button
-  checkout-in-summary: { expect: $checkout, inside: $summary }
+  checkout: { expect: $checkout, inside: $summary, background: color.primary, min-size: size.touch }
   checkout-is-centred: { expect: [$summary, $checkout], align: center-x }
-  checkout-is-primary: { expect: $checkout, background: color.primary }
-  checkout-is-tappable: { expect: $checkout, min-size: size.touch }
 
   # Promo code
   promo-row: { row: [$promo-input, $promo-apply], align: center-y, min-gap: space.sm }

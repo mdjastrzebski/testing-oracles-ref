@@ -7,10 +7,14 @@ elements:
   $page: { test-id: "product-scroll", scrolls: true }
   $image: { test-id: "product-image" }
   $name: { test-id: "product-name" }
+  $wishlist: { test-id: "wishlist-toggle" }
   $price: { test-id: "product-price" }
   $description: { test-id: "product-description" }
   $sold-out?: { test-id: "product-sold-out" }
   $low-stock?: { test-id: "product-low-stock" }
+  $decrease?: { test-id: "product-quantity-decrease" }
+  $quantity?: { test-id: "product-quantity-value" }
+  $increase?: { test-id: "product-quantity-increase" }
   $bar: { test-id: "product-bar" }
   $add-to-cart?: { test-id: "add-to-cart" }
   $notify-me?: { test-id: "notify-me" }
@@ -24,6 +28,9 @@ rules:
   photo-is-square: { expect: $image, aspect-ratio: 1 }
 
   page-order: { column: [$image, $name, $price, $description] }
+  # The heart stays level with the first line of a long name.
+  title-row: { row: [$name, $wishlist], align: top }
+  stepper-row: { row: [$decrease, $quantity, $increase], align: center-y }
   name-and-price-stand-out: { expect: [$name, $price], text-color: color.text }
   sold-out-looks-like-error: { expect: $sold-out, text-color: color.danger }
   low-stock-looks-like-warning: { expect: $low-stock, text-color: color.warning }

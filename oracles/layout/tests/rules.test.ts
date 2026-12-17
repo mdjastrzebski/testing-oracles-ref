@@ -85,6 +85,21 @@ test('spec: amounts that are not aligned', () => {
   includes(broken('cart-full-discount', 'cart-shipping', (box) => ({ x: box.x - 40 })), 'cart/summary-column (align)');
 });
 
+const moved = (dx: number, dy: number) => (box: Rect) => ({ x: box.x + dx, y: box.y + dy });
+for (const [what, sample, id, change, rule] of [
+  ['uneven gaps in the summary', 'cart-full-discount', 'cart-shipping', moved(0, 4), 'cart/summary-column (spacing)'],
+  ['a checkout button that is off centre', 'cart-full-discount', 'cart-checkout', moved(6, 0), 'cart/checkout-is-centred'],
+  ['a promo button that is lower than its field', 'cart-full-keyboard', 'promo-apply', moved(0, 5), 'cart/promo-row (align)'],
+  ['a Remove button that has slipped down', 'cart-full-discount', 'cart-line-p13-remove', moved(0, 5), 'cart/line-controls (align)'],
+  ['a heart that is lower than the name', 'product-sold-out-end', 'wishlist-toggle', moved(0, 8), 'product/title-row (align)'],
+  ['a quantity that is not level with its buttons', 'android-product-all-bugs', 'product-quantity-value', moved(0, 6), 'product/stepper-row (align)'],
+] as const) {
+  test(`spec: ${what}`, () => {
+    assert.ok(!findings(toScreen(loadSample(sample).snapshot)).some((finding) => finding.startsWith(rule)), 'the sample itself is right');
+    includes(broken(sample, id, change), `${rule}: `);
+  });
+}
+
 test('spec: uneven stepper buttons that are still big enough', () => {
   includes(broken('cart-full-discount', 'cart-line-p01-M-quantity-decrease', () => ({ width: 48 })), 'cart/stepper-buttons-match');
 });

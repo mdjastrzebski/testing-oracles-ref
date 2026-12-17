@@ -29,17 +29,18 @@ elements:
 rules:
   # Summary
   summary-between-list-and-tabs: { column: [$list, $summary, $system.tab-bar] }
-  summary-column: { column: [$subtotal, $discount, $shipping, $total, $checkout], align: end }
+  summary-column: { column: [$subtotal, $discount, $shipping, $total, $checkout], align: end, spacing: equal }
   summary-is-surface: { expect: $summary, background: color.surface }
   amounts-stand-out: { expect: [$subtotal, $discount, $shipping, $total], text-color: color.text }
 
   # Checkout button
   checkout-in-summary: { expect: $checkout, inside: $summary }
+  checkout-is-centred: { expect: [$summary, $checkout], align: center-x }
   checkout-is-primary: { expect: $checkout, background: color.primary }
   checkout-is-tappable: { expect: $checkout, min-size: size.touch }
 
   # Promo code
-  promo-row: { row: [$promo-input, $promo-apply], min-gap: space.sm }
+  promo-row: { row: [$promo-input, $promo-apply], align: center-y, min-gap: space.sm }
   promo-error-looks-like-error: { expect: $promo-error, text-color: color.danger }
   promo-applied-looks-like-success: { expect: $promo-applied, text-color: color.success }
 
@@ -47,7 +48,7 @@ rules:
   line-order: { column: [$line.name, $line.price, $line.quantity] }
   line-text-lines-up: { expect: [$line.name, $line.price], align: start }
   line-holds-content: { expect: [$line.name, $line.remove], inside: $line }
-  line-controls: { row: [$line.decrease, $line.quantity, $line.increase, $line.remove] }
+  line-controls: { row: [$line.decrease, $line.quantity, $line.increase, $line.remove], align: center-y }
   stepper-buttons-match: { expect: [$line.decrease, $line.increase], same: size }
   line-buttons-are-tappable:
     expect: [$line.decrease, $line.increase, $line.remove]

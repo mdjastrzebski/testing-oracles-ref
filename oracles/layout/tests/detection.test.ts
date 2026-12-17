@@ -79,6 +79,18 @@ test('only the smallest gap above shipping proves uneven spacing, even when fixe
   assert.deepEqual(fixed.unexpected, [], 'fixed heights explain the gap but a gap alone does not prove clipping');
 });
 
+test('uneven spacing is also proven on a discounted cart', () => {
+  const ids = ['cart-subtotal', 'cart-discount', 'cart-shipping', 'cart-total'];
+  const rows = [0, 30, 52, 82].map((y, i) => ({ name: ids[i]!, box: { x: 0, y, width: 80, height: 20 } }));
+  const [message] = checkGap('column', { equal: true })(rows);
+  assert.ok(message?.includes('between cart-discount and cart-shipping,'), message);
+  if (!message) return;
+  const gap = { ...finding('cart/summary-column (gap)', ...ids), message };
+  const result = detect(run([gap], ['summary-uneven']).report, run([]).report, loadPlanted(), 'android');
+  assert.deepEqual(result.bugs.filter(({ proof }) => proof).map(({ id }) => id), ['summary-uneven']);
+  assert.deepEqual(result.unexpected, []);
+});
+
 test('the wishlist heart must fail alignment with the product name', () => {
   const proof = (rule: string, id: string) =>
     detect(run([finding(rule, id)], ['heart-slipped']).report, run([]).report, loadPlanted(), 'android').bugs[0]!.proof;

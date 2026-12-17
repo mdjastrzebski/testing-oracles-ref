@@ -14,11 +14,11 @@
     "bugs": "node scripts/bug-matrix.mjs"
   },
   "devDependencies": {
-    "@e2e-dev/mobile": "^0.13.1",
+    "@e2e-dev/mobile": "0.14.0-nightly-20261217143832",
     "@oracles/layout": "workspace:*",
     "@types/node": "^26.6.12",
-    "agent-device": "0.21.45",
-    "e2e": "^0.26.1",
+    "agent-device": "0.22.4",
+    "e2e": "0.27.0-nightly-20261217143832",
     "typescript": "^7.0.2"
   }
 }

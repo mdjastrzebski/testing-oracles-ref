@@ -1,9 +1,7 @@
-import type { Device } from '@e2e-dev/mobile';
+import type { MobileContext } from '@e2e-dev/mobile';
 import { expect, type Screen } from 'e2e';
 
 import { launchArguments } from '../launch-arguments.ts';
-
-export const BUNDLE_ID = 'dev.testingoracles.shop';
 
 /** Seeded products used across journeys. Prices are USD. */
 export const products = {
@@ -32,28 +30,23 @@ export const cards = {
   insufficientFunds: '4000000000009995',
 } as const;
 
-export function isAndroid(device: Device) {
-  return device.unstable_raw.platform === 'android';
-}
-
 /**
  * Starts the app on fresh seed data. The app reads `-user` and `-orders`
- * when it builds its seed, so a test that needs them relaunches right after
- * the reset, before anything is saved. `largeText` sets the phone's text size
- * to its first accessibility size. Every test sets it, so none inherits it
- * from the one before. It is the phone's own setting, and not a launch
- * argument for this app, so the layout oracle can read it with each screen.
+ * when it builds its seed, so it clears saved data before the launch.
+ * `largeText` sets the phone's text size to its first accessibility size.
+ * Every test sets it, so none inherits it from the one before. It is the
+ * phone's own setting, and not a launch argument for this app, so the layout
+ * oracle can read it with each screen.
  */
 export async function start(
-  { app, device, screen }: { app: { clearState(): Promise<void> }; device: Device; screen: Screen },
+  context: MobileContext,
   { largeText, ...seed }: { user?: 'alex' | 'sam'; orders?: 'none'; largeText?: boolean } = {},
 ) {
-  const { client, selection } = device.unstable_raw;
+  const { app, screen, unstable_raw } = context;
+  const { client, selection } = unstable_raw;
   await client.settings.update({ ...selection, setting: 'text-size', state: largeText ? 'accessibility-medium' : 'large' });
-  await app.clearState();
-  if (seed.user || seed.orders) {
-    await device.openApp(BUNDLE_ID, { relaunch: true, launchArguments: { ...launchArguments, ...seed } });
-  }
+  await context.storage.clear();
+  await app.open({ launchArguments: { ...launchArguments, ...seed } });
   // Wait for the first screen: a deep link sent while the app is still
   // starting arrives before its router listens, and is dropped.
   // The first read after a launch can take longer than an expect's default,
@@ -104,43 +97,6 @@ async function boxOf(target: Locator) {
 }
 
 /**
- * Screens with a fill since the last settled action, so the keyboard may
- * still be opening and moving the content.
- */
-const filled = new WeakSet<Screen>();
-
-/**
- * WORKAROUND (settle-after-fill): e2e 0.13.1 checks that a target has stopped
- * moving only after a swipe, not after a fill. The keyboard that a fill opens
- * can still be sliding over the next target, or shifting it, when that target
- * is read. Waits until the box holds for three reads in a row; false if the
- * node went off screen, for example under the keyboard.
- * Remove when e2e waits for the screen to settle after a fill.
- */
-async function untilStill(target: Locator) {
-  let last: string | null = null;
-  let same = 0;
-  for (let i = 0; i < 20 && same < 2; i++) {
-    if (i > 0) await new Promise((resolve) => setTimeout(resolve, 150));
-    const box = await boxOf(target);
-    // Compare the numbers: agent-device returns the keys in a random order.
-    const now = box && [box.x, box.y, box.width, box.height].join();
-    same = i > 0 && now === last ? same + 1 : 0;
-    last = now;
-  }
-  return last !== null;
-}
-
-/**
- * Taps a node right after a fill outside `within`, once the keyboard has
- * stopped moving it. WORKAROUND (settle-after-fill), see `untilStill`.
- */
-export async function tapAfterFill(target: Locator) {
-  await untilStill(target);
-  await target.tap();
-}
-
-/**
  * Moves a node fully into the part of the scroll view that nothing covers:
  * below the navigation header (translucent on iOS 26+, content scrolls under
  * it) and above a sticky bar or the view's bottom. e2e counts a node that
@@ -184,9 +140,7 @@ async function clearView(screen: Screen, view: Locator, target: Locator, barId?:
 /**
  * Actions on one screen that scroll its scroll view to the node first:
  * `within(screen, 'checkout').fill('checkout-card', '4242…')`. Taps work
- * while the keyboard is up, so nothing dismisses it. Nothing here waits for a
- * scroll to end: patches/ makes e2e do that. Only the first action after a
- * fill waits, for the keyboard.
+ * while the keyboard is up, so nothing dismisses it.
  */
 export function within(screen: Screen, name: ScreenName) {
   const view = screen.getByTestId(scrollViews[name]);
@@ -194,17 +148,8 @@ export function within(screen: Screen, name: ScreenName) {
 
   async function scrollTo(testId: string, direction: 'up' | 'down' = 'down') {
     const target = screen.getByTestId(testId);
-    // WORKAROUND (settle-after-fill): the keyboard may still cover a node that
-    // just read as visible; then scroll on to it.
-    for (let attempt = 0; attempt < 3; attempt++) {
-      await view.scrollUntilVisible(target, { direction });
-      if (!(await clearView(screen, view, target, bar))) continue;
-      if (!filled.has(screen)) return target;
-      if (!(await untilStill(target))) continue;
-      filled.delete(screen);
-      // The keyboard may have moved the node partly under an edge.
-      if (await clearView(screen, view, target, bar)) return target;
-    }
+    await view.scrollUntilVisible(target, { direction });
+    if (await clearView(screen, view, target, bar)) return target;
     throw new Error(`${testId} does not stay in view in ${scrollViews[name]}`);
   }
 
@@ -214,17 +159,7 @@ export function within(screen: Screen, name: ScreenName) {
       await (await scrollTo(testId, direction)).tap();
     },
     async fill(testId: string, value: string) {
-      try {
-        await (await scrollTo(testId)).fill(value);
-      } catch (error) {
-        // Moving focus to a field with another keyboard type (text to number
-        // pad) re-lays out the form, and the focusing tap now and then lands
-        // where the field just was. agent-device then reads the field back
-        // empty; like a user, tap it again.
-        if (!String(error).includes('read-back did not match')) throw error;
-        await (await scrollTo(testId)).fill(value);
-      }
-      filled.add(screen);
+      await (await scrollTo(testId)).fill(value);
     },
   };
 }
@@ -233,9 +168,9 @@ export function within(screen: Screen, name: ScreenName) {
  * Opens a deep link. The first link into the app on a simulator makes iOS ask
  * "Open in “Shop”?"; like a user, the test taps Open.
  */
-export async function openLink({ device, screen }: { device: Device; screen: Screen }, url: string) {
-  await device.openLink(url);
-  if (isAndroid(device)) return;
+export async function openLink({ screen, unstable_raw }: MobileContext, url: string) {
+  await screen.navigate(url);
+  if (unstable_raw.platform === 'android') return;
   const open = screen.getByRole('button', 'Open');
   const asksBy = Date.now() + 2000;
   while (Date.now() < asksBy) {

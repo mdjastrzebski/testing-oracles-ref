@@ -4,8 +4,8 @@ import { expect } from 'e2e';
 import { addProductToCart, products, start } from './helpers.ts';
 import { P0 } from './priority.ts';
 
-test('[P0] cart: change quantity, remove items, totals and free shipping', P0, async ({ app, device, screen }) => {
-  await start({ app, device, screen });
+test('[P0] cart: change quantity, remove items, totals and free shipping', P0, async ({ context, screen }) => {
+  await start(context);
   await addProductToCart(screen, products.mug.id);
 
   await screen.getByTestId('tab-cart').tap();

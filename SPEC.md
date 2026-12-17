@@ -83,7 +83,7 @@ Mock backend (in-app, deterministic):
 - ~24 products in 4 categories, some with long names and descriptions.
 
 State is saved on the device (cart, session, orders, wishlist…), so it
-survives a restart; clearing app data (`app.clearState()`) resets it to the
+survives a restart; clearing app data (`context.storage.clear()`) resets it to the
 seed. Launch arguments shape the seed: `-user alex|sam` starts signed in,
 `-orders none` starts with no orders, `-latency 0` removes simulated latency.
 Deep links use the `oracleshop://` scheme, e.g. `oracleshop://shop/product/p07`.

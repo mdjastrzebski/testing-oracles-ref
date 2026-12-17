@@ -4,8 +4,8 @@ import { expect } from 'e2e';
 import { start, within } from './helpers.ts';
 import { P1 } from './priority.ts';
 
-test('[P1] edit the profile name and see it in the header', P1, async ({ app, device, screen }) => {
-  await start({ app, device, screen }, { user: 'alex' });
+test('[P1] edit the profile name and see it in the header', P1, async ({ context, screen }) => {
+  await start(context, { user: 'alex' });
   await screen.getByTestId('tab-profile').tap();
   await expect(screen.getByTestId('profile-name')).toHaveText('Alex Morgan');
 

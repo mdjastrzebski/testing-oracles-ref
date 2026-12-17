@@ -90,6 +90,8 @@ for (const [what, change, message] of [
   test(`refuses ${what}`, () => assert.throws(() => parse(change), message));
 }
 
+test('refuses a spec named like a generic rule', () => assert.throws(() => parse({ head: 'version: 0\nname: overlap' }), /name of a generic rule/));
+
 test('same height compares the extremes, whatever the order', () => {
   const heights = (list: number[]) =>
     same.height(list.map((height, i) => ({ name: `e${i}`, box: { x: 0, y: 0, width: 10, height } })));

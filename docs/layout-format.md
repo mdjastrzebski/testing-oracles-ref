@@ -32,7 +32,7 @@ rules:
 
 ## `name` and `precondition`
 
-`name` is a label for reports. `precondition` decides where the file applies:
+`name` is a label for reports. It can't be the name of a generic rule, such as `overlap`. `precondition` decides where the file applies:
 on every saved screen where that element is visible. Other screens are skipped,
 which is not a failure. Several files can apply to one screen.
 

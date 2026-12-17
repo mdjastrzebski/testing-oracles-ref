@@ -310,6 +310,26 @@ test('gaps skip truly absent optional elements but never bridge an unobservable 
   assert.deepEqual(check(part, cut).rule, { findings: [], notChecked: ['row-1-note may be scrolled away'] });
 });
 
+test('a pass on an element that is partly scrolled away is not complete, but its findings stand', () => {
+  const inside = '{ expect: $a, inside: $b }';
+  const trim = (shown: Screen, id: string, cut: { width: boolean; height: boolean }) => {
+    shown.elements.find((element) => element.id === id)!.cut = cut;
+    return shown;
+  };
+  const fits = screen({ a: [10, 10, 20, 20], b: [0, 0, 100, 100] });
+  assert.deepEqual(check(inside, fits).rule, { findings: [], notChecked: [] });
+  const both = { width: false, height: true };
+  assert.deepEqual(check(inside, trim(trim(fits, 'a', both), 'b', both)).rule, { findings: [], notChecked: ['b is partly scrolled away, a is partly scrolled away'] });
+  const sticksOut = trim(screen({ a: [10, 90, 20, 30], b: [0, 0, 100, 100] }), 'a', both);
+  assert.equal(check(inside, sticksOut).rule.findings.length, 1);
+
+  const start = '{ expect: [$a, $b], align: start }';
+  const sideways = trim(screen({ a: [0, 0, 20, 20], b: [0, 30, 20, 20] }), 'a', { width: true, height: false });
+  assert.deepEqual(check(start, sideways).rule, { findings: [], notChecked: ['a is partly scrolled away'] });
+  const vertical = trim(screen({ a: [0, 0, 20, 20], b: [0, 30, 20, 20] }), 'a', both);
+  assert.deepEqual(check(start, vertical).rule, { findings: [], notChecked: [] });
+});
+
 test('scalar gaps are exact, and both bounds allow one point of rounding', () => {
   const gaps = (gap: string, space: number) => check(`{ row: [$a, $b], gap: ${gap} }`, screen({ ...A, b: [100 + space, 0, 100, 20] })).rule.findings;
   for (const exact of ['space.sm', '8']) {

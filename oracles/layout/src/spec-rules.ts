@@ -201,6 +201,11 @@ interface LayoutCheck {
   least: number;
   /** Compares sizes, which an element that is partly scrolled away does not show on Android. */
   sizes?: boolean;
+  /**
+   * Compares positions that a cut box still shows truthfully, so a finding stands. The part that is scrolled
+   * away was never seen, so a pass is not complete. `width` is for checks that only read the sides.
+   */
+  trims?: 'any' | 'width';
 }
 
 function layoutCheck(expectation: LayoutExpectation): LayoutCheck {
@@ -212,9 +217,9 @@ function layoutCheck(expectation: LayoutExpectation): LayoutCheck {
       return { check: checkGap(arrangement, gap), least: gap.equal && gap.min === undefined && gap.max === undefined ? 3 : 2 };
     }
     case 'align':
-      return { check: aligned(expectation.edge), least: 2, sizes: 'sizes' in edges[expectation.edge] };
+      return { check: aligned(expectation.edge), least: 2, sizes: 'sizes' in edges[expectation.edge], trims: 'width' };
     case 'inside':
-      return { check: inside, each: true, least: 1 };
+      return { check: inside, each: true, least: 1, trims: 'any' };
     case 'same':
       return { check: same[expectation.what], least: 2, sizes: true };
     case 'min-size':
@@ -225,7 +230,7 @@ function layoutCheck(expectation: LayoutExpectation): LayoutCheck {
 }
 
 function toLayoutRule(spec: Spec, rule: SpecRule, name: string, expectation: LayoutExpectation, scrolled: Set<string>): Rule {
-  const { check, each, least, sizes } = layoutCheck(expectation);
+  const { check, each, least, sizes, trims: watched } = layoutCheck(expectation);
   const container = expectation.check === 'inside' ? expectation.container : undefined;
   return {
     name,
@@ -236,7 +241,12 @@ function toLayoutRule(spec: Spec, rule: SpecRule, name: string, expectation: Lay
           const found = find(spec, screen, element, key);
           if (found.state === 'found') {
             const { name: id, box, element: shown } = found.target;
-            if (!sizes || !(shown?.cut?.width || shown?.cut?.height)) return { name: id, box };
+            const cut = shown?.cut;
+            if (!sizes || !(cut?.width || cut?.height)) {
+              // The box is judged as seen, but a pass cannot cover what lies behind the scroll edge.
+              if (watched && (cut?.width || (watched === 'any' && cut?.height))) reasons.add(`${id} is partly scrolled away`);
+              return { name: id, box };
+            }
             reasons.add(`${id} is partly scrolled away`);
           } else if (found.state === 'absent') {
             const declared = spec.elements.get(element)!;

@@ -127,6 +127,11 @@ summary-uneven:
   found-by:
     # The comma picks out the smallest gap. Fixed-height rows alone can make this the largest.
     - { rule: cart/summary-column (gap), on: cart-shipping, saying: "between cart-subtotal and cart-shipping," }
+heart-slipped:
+  what: The wishlist heart sits below the top of the product name
+  kind: Alignment
+  found-by:
+    - { rule: product/title-row (align), on: wishlist-toggle }
 description-faint:
   what: The product description is too pale
   kind: Contrast

@@ -79,6 +79,14 @@ test('only the smallest gap above shipping proves uneven spacing, even when fixe
   assert.deepEqual(fixed.unexpected, [], 'fixed heights explain the gap but a gap alone does not prove clipping');
 });
 
+test('the wishlist heart must fail alignment with the product name', () => {
+  const proof = (rule: string, id: string) =>
+    detect(run([finding(rule, id)], ['heart-slipped']).report, run([]).report, loadPlanted(), 'android').bugs[0]!.proof;
+  assert.ok(proof('product/title-row (align)', 'wishlist-toggle'));
+  assert.equal(proof('product/title-row (row)', 'wishlist-toggle'), undefined);
+  assert.equal(proof('product/title-row (align)', 'product-name'), undefined);
+});
+
 test('green tests and every bug found', () => {
   const { page, ok } = renderDetection(run([overlap, tiny], all), run([]), planted);
   assert.ok(ok);

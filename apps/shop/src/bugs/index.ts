@@ -24,6 +24,7 @@ export const BUG_IDS = [
   'large-text-clipped',
   'remove-slipped',
   'summary-uneven',
+  'heart-slipped',
   'description-faint',
   'placeholder-faint',
   'button-label-faint',

@@ -160,8 +160,12 @@ on purpose, such as a long product name, can be listed as an exception.
 
 ## Results
 
-Measured on 2026-12-16, with saved runs from an iPhone 17 and an iPhone 17e
-(iOS 27.2) and from an Android 16 emulator.
+The [current set](bugs.md) has 19 layout bugs and 8 colour bugs. All 27 apply on
+iOS and 24 apply on Android.
+
+These measurements from 2026-12-16 predate the three alignment and spacing
+bugs. They use saved runs from an iPhone 17 and an iPhone 17e (iOS 27.2)
+and from an Android 16 emulator.
 
 | | iOS | Android |
 |---|---|---|
@@ -169,7 +173,7 @@ Measured on 2026-12-16, with saved runs from an iPhone 17 and an iPhone 17e
 | Planted colour bugs found | 8 of 8 | 8 of 8 |
 | Findings with no bugs planted, whole suite | 0 on 241 screens | 0 on 238 screens |
 
-Three of the 16 layout bugs don't show on Android, so they are not counted
+Three layout bugs don't show on Android, so they are not counted
 there. A bug counts as found only when a finding is about that bug.
 
 iOS had six false alarms before we fixed the rules behind them. Four were about

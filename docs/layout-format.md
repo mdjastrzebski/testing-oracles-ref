@@ -1,0 +1,135 @@
+# The layout spec format (v0)
+
+A `*.layout.yaml` file says what one screen, or a part of one, must look like.
+It holds only what is specific to the design. Overlaps, cut-off text and other
+problems that are wrong in any app are found [without a spec](layout-oracle.md#generic-rules).
+
+```yaml
+version: 0
+name: cart
+precondition: { visible: $summary }
+
+elements:
+  $list: { test-id: "cart-list", scrolls: true }
+  $summary: { test-id: "cart-summary" }
+  $discount?: { test-id: "cart-discount" }
+  $total: { test-id: "cart-total" }
+  $line: { test-id: "cart-line-{key}" }
+  $line.remove: { test-id: "cart-line-{key}-remove" }
+
+rules:
+  amounts-line-up: { column: [$discount, $total], align: end }
+  total-in-summary: { expect: $total, inside: $summary }
+  remove-is-tappable: { expect: $line.remove, min-size: size.touch, why: Apple's minimum touch target }
+```
+
+| Looks like | Is |
+|---|---|
+| `$total` | An element on the screen |
+| `"cart-total"` | A test id in the app |
+| `color.primary`, `space.sm`, `size.touch` | A value from the app's design tokens, set up in [`design.yaml`](../oracles/layout/design.yaml) |
+| `amounts-line-up` | The id of a rule. Reports call it `cart/amounts-line-up` |
+
+## `name` and `precondition`
+
+`name` is a label for reports. `precondition` decides where the file applies:
+on every saved screen where that element is visible. Other screens are skipped,
+which is not a failure. Several files can apply to one screen.
+
+Pick an element that is always there, and on no other screen.
+
+## `elements`
+
+| Written as | Means |
+|---|---|
+| `$total` | Required. It is a failure when it is missing |
+| `$discount?` | Optional. Rules leave it out when it is missing. Write the `?` only here, not in rules |
+| `{key}` in a test id | A repeated element. There can be any number of them, also none |
+| `$line.remove` | A part of the repeated element `$line`. Each line must have it, unless it has a `?` |
+| `scrolls: true` | What is inside can be scrolled out of view |
+
+`cart-line-{key}` also fits `cart-line-p13-remove`. An id that is declared as a
+part, or as an element of its own, does not count as a repeated element. Declare
+such ids, even if no rule uses them.
+
+Parts of the phone need no declaration: `$system.screen`, `$system.header`,
+`$system.tab-bar` and `$system.keyboard`.
+
+## `rules`
+
+A rule has an id, the elements, and what must be true of them. `why` is
+optional, and is added to the report. A rule about a part of a repeated element
+is checked for each one, and can also name elements outside it.
+
+**Arrangement.** The order of the list matters.
+
+| Rule | Means |
+|---|---|
+| `column: [$a, $b]` | Each is below the one before, without overlap |
+| `row: [$a, $b]` | Each is right of the one before, without overlap |
+
+They don't look at the other direction: a `row` accepts an element that has
+slipped to the next line. Add `align` to rule that out. A `column` or `row` can have:
+
+| Setting | Means |
+|---|---|
+| `align` | In a column `start`, `end` or `center-x`. In a row `top`, `bottom` or `center-y` |
+| `min-gap: space.sm` | At least this much space between neighbours |
+| `spacing: equal` | The same space between all. Needs three elements |
+
+**Everything else** starts with `expect`, for one element or a list, and has exactly one of:
+
+| Check | Means |
+|---|---|
+| `align: end` | Edges or centres line up. Any of the six values above |
+| `inside: $summary` | Each is completely inside the other |
+| `same: size`, `same: height` | They are equally large. For one-line texts, the same height means the same text size with nothing cut |
+| `min-size: size.touch` | At least this wide and high. Also `{ width: 120, height: size.touch }` |
+| `aspect-ratio: 1` | Width divided by height |
+| `background: color.primary` | What fills the element |
+| `text-color: color.text` | The text or icon in it |
+
+Colours can differ by state: `background: { default: color.surface, selected: color.primary }`.
+The states are `selected`, `checked` and `disabled`. A disabled element is only
+checked when `disabled` has a colour.
+
+Sizes are tokens or numbers, in points on iOS and dp on Android. Differences of
+up to 1 are ignored.
+
+## Results
+
+| Result | When |
+|---|---|
+| Passed | It was checked, and it is right |
+| Failed | It was checked and is wrong, or a required element is missing |
+| Not checked | It could not be judged, such as an element that is scrolled away |
+
+One failure on any screen fails the rule. A rule is listed as not checked when
+no screen could judge all of it.
+
+A missing element is "not checked" when other screens of the same run show it
+inside a container with `scrolls: true`. If it was never there in the whole run,
+it fails: it is gone, or its test id is wrong.
+
+## Check a file
+
+```bash
+bun run validate   # in oracles/layout, needs no run or simulator
+```
+
+It finds unknown elements, tokens, checks and settings. It can't know whether a
+test id exists in the app. That shows in the first run.
+
+## Writing good rules
+
+- Ask of each rule: would a designer call it a bug if this broke?
+- Write relations, not positions, so one file works on every phone, in every
+  language and at every text size.
+- Name the purpose: `promo-error-looks-like-error`, not `promo-error-is-red`.
+- Keep an id when the details of a rule change.
+
+## Not in v0
+
+`align: baseline`, finding elements by label or role, groups, waivers and
+conditions per platform. `start` is always left and `end` right, as saved
+screens don't say when a language runs from right to left.

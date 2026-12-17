@@ -124,20 +124,22 @@ No general rule knows that your Checkout button is blue, or that product photos
 are square. A short spec file for a screen says so:
 
 ```yaml
-screen: cart
-when: cart-summary        # applies whenever this element is on the screen
+version: 0
+name: cart
+precondition: { visible: $summary }   # applies whenever this element is on the screen
+
+elements:
+  $summary: { test-id: "cart-summary" }
+  $discount?: { test-id: "cart-discount" }   # may be missing
+  $total: { test-id: "cart-total" }
+  $checkout: { test-id: "cart-checkout" }
+
 rules:
-  - align-right: [cart-subtotal, cart-discount?, cart-total]
-  - background: [cart-checkout]
-    is: primary           # a colour from the app's design tokens
-each:
-  cart-line-*:            # every product in the cart
-    - min-size: [quantity-decrease, remove]
-      width: 44
-      height: 44
+  amounts-line-up: { column: [$discount, $total], align: end }
+  checkout-is-primary: { expect: $checkout, background: color.primary }   # from the app's design tokens
 ```
 
-The names are the app's `testID`s. Specs describe how elements relate, never
+Elements are found by the app's `testID`s. Specs describe how elements relate, never
 where they are. The same file therefore works on iOS and Android, on any phone
 size, in German and at large text sizes.
 
@@ -214,5 +216,5 @@ parts](../oracles/layout/README.md#how-it-captures).
 ## Next
 
 - [Switch on a planted bug](bugs.md) and see if the oracle finds it
-- [Write a spec file](../oracles/layout/README.md#spec-files)
+- [Write a spec file](layout-format.md)
 - [Read what other oracles must prove](../oracles/README.md)

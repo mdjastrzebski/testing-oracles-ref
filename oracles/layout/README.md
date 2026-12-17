@@ -128,63 +128,16 @@ a sheet is skipped, and so is a disabled one, as in WCAG.
 
 ## Spec files
 
-`specs/<screen>.layout.yaml` says what is specific to one screen:
+`specs/*.layout.yaml` say what is specific to one screen. [The layout spec
+format](../../docs/layout-format.md) explains how to read and write them.
+Check them without a run or a simulator:
 
-```yaml
-screen: cart
-when: cart-summary        # the spec applies when this element is on-screen
-rules:
-  - align-right: [cart-subtotal, cart-discount?, cart-total]
-each:
-  cart-line-*:            # for every cart line
-    - min-size: [quantity-decrease, remove]
-      width: 44
-      height: 44
-      why: Apple's minimum touch target
+```bash
+bun run validate
 ```
 
-| Relation | Meaning |
-|---|---|
-| `stacked` | Each below the one before, no overlap. Optional `gap` in points |
-| `in-row` | Each right of the one before, no overlap. Optional `gap` |
-| `align-left`, `align-right` | Edges line up |
-| `inside` | The first is completely inside the second |
-| `same-size` | Same width and height |
-| `same-height` | Same height. For one-line texts: the same text size, with nothing cut |
-| `min-size` | At least `width` × `height` |
-| `aspect-ratio` | Width divided by height is `ratio` |
-| `text-color`, `background` | The text in the box, or what fills it, has the colour `is` |
-
-`is` names a colour in the app's `tokens.ts`. The screenshot shows whether the
-screen is in light or dark mode, so one rule covers both:
-
-```yaml
-- background: [cart-checkout]
-  is: primary
-```
-
-A control can have a colour for each state:
-
-```yaml
-- background: [$self]
-  is: { default: surface, selected: primary }
-```
-
-The states are `selected`, `checked` and `disabled`, as the phone tells them to
-screen readers. `default` is for every other state. A disabled control is only
-checked when `disabled` has a colour, as apps often fade it.
-
-- Elements are test ids. `name?` may be missing. Inside `each`, `price` means
-  `cart-line-…-price`, `$self` the line itself, and `/cart-total` an element
-  outside the line.
-- `$screen`, `$header`, `$tab-bar` and `$keyboard` are areas of the system.
-- Numbers are points on iOS and dp on Android, which mean the same here.
-  Reports say "pt" for both.
-- Write relations, not positions, so one file works on iOS and Android, at
-  every screen size, in every language and at every text size. Ask of each
-  rule: would a designer call it a bug if this broke?
-- Write them from the design, not from `docs/bugs.md`, or the score only shows
-  that we can find bugs we already know.
+The screenshot shows whether the screen is in light or dark mode, so a rule
+with a colour covers both. Reports say "pt" for points on iOS and dp on Android.
 
 ## How it captures
 
@@ -223,7 +176,7 @@ e2e 0.26 and `@e2e-dev/mobile` 0.13. Check it when upgrading either.
 | To | Change |
 |---|---|
 | Add a check for all screens | `src/rules/generic.ts` |
-| Add a relation for spec files | `src/rules/relations.ts` |
+| Add a check for spec files | `src/rules/relations.ts`, then `src/spec.ts` to read it and `src/spec-rules.ts` to run it |
 | Change text styles, fonts, colours or what may be shortened | `design.yaml` |
 | Plant another bug | `planted.yaml`, next to the steps in [`docs/bugs.md`](../../docs/bugs.md) |
 | Read more from a capture | `src/screen.ts`, or `src/android.ts` for what Android does differently |

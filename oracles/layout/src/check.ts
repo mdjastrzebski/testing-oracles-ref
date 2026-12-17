@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 
+import { isAndroid } from './android.ts';
 import { readRun, type Capture, type CaptureRecord } from './capture/format.ts';
 import { genericRules } from './rules/generic.ts';
 import { readable } from './rules/contrast.ts';
@@ -43,7 +44,7 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
   const { info, records } = readRun(dir);
   const everywhere = [...genericRules, textFit(design), readable];
   // Where an element usually is tells whether it may be scrolled away when it is missing, so all screens are read first.
-  const screensFor = new Map(records.flatMap((record) => ('snapshot' in record && !unusable(record) ? [[record, toScreen(record.snapshot, record.scrolled)] as const] : [])));
+  const screensFor = new Map(records.flatMap((record) => ('snapshot' in record && !unusable(record, design) ? [[record, toScreen(record.snapshot, record.scrolled)] as const] : [])));
   const specified = specs.map((spec) => ({ spec, rules: specRules(spec, design, scrolledIn(spec, [...screensFor.values()])) }));
   const appeared = new Set<Spec>();
   const findings = new Map<string, ReportedFinding>();
@@ -64,7 +65,7 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
 
   for (const record of records) {
     const test = info.tests[record.attemptId]!.title;
-    const problem = unusable(record);
+    const problem = unusable(record, design);
     if (problem) {
       gaps.push(`${test}, step ${record.step} (${record.before}): ${problem}`);
       continue;
@@ -126,9 +127,16 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
   };
 }
 
-function unusable(record: CaptureRecord): string | undefined {
+function unusable(record: CaptureRecord, { iosAppLabel }: Design): string | undefined {
   if ('error' in record) return record.error;
-  return record.settled ? transition(record.snapshot) : `the screen never came to rest`;
+  if (!record.settled) return 'the screen never came to rest';
+  // On iOS appBundleId still names the target when another app owns the entire capture.
+  const { snapshot } = record;
+  const root = snapshot.nodes[0];
+  if (iosAppLabel && !isAndroid(snapshot) && root?.kind === 'application' && root.label && root.label !== iosAppLabel) {
+    return `the screen belongs to ${root.label}, expected ${iosAppLabel}`;
+  }
+  return transition(snapshot);
 }
 
 /** What makes two findings the same: the rule and the elements, not where they were. */

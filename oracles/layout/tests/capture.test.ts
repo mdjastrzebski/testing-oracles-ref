@@ -91,6 +91,30 @@ async function run(steps: (actions: Actions) => Promise<void>) {
   }
 }
 
+test('a different iOS app at the root leaves a gap even with the target bundle id', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'layout-foreign-'));
+  try {
+    const lines = ['Other', 'Shop', undefined].map((label, step) => {
+      const snapshot = snapshotOf({ focus: 'expiry', card: CLEAR, expiry: COVERED });
+      snapshot.appBundleId = 'dev.testingoracles.shop';
+      snapshot.nodes[0]!.label = label;
+      return JSON.stringify({ version: 1, attemptId: 'a', step, before: 'tap', settled: true, snapshot });
+    });
+    writeFileSync(join(dir, 'a.jsonl'), lines.join('\n'));
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ bugs: [], tests: { a: { title: 'form', status: 'passed' } } }));
+    const report = checkRun(dir, [], design);
+    assert.deepEqual(report.gaps, ['form, step 0 (tap): the screen belongs to Other, expected Shop']);
+    assert.equal(report.screens, 2);
+    assert.deepEqual(report.findings.find(({ rule }) => rule === 'under-keyboard')?.seenOn, [
+      { attemptId: 'a', step: 1 },
+      { attemptId: 'a', step: 2 },
+    ]);
+    assert.equal(checkRun(dir, [], { ...design, iosAppLabel: undefined }).screens, 3);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 describe('the keyboard over a field, after', { concurrency: true }, () => {
   test('typing: found', async () => {
     const { covered } = await run(async ({ perform }) => {

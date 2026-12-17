@@ -82,6 +82,11 @@ that was never saved without such a scroll is listed as not checked:
 ? not checked: under-keyboard (checkout-cvc): the test scrolled after typing in checkout-cvc
 ```
 
+On iOS, `ios-app-label` in `design.yaml` names the app as it appears on the
+root Application node. If the root names another app, the report lists a gap
+for that step. Captures without a root label are still checked. Omit the
+setting to check all iOS captures. Android uses each node's bundle id.
+
 The keyboard is not part of the app. Besides its letter keys, iOS has a globe
 and a microphone key (listed twice) that slide over the tab bar. They are
 Buttons in a branch next to the one that holds the `Keyboard`, and they carry

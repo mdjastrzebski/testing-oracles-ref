@@ -8,6 +8,7 @@ import type { Platform, TextStyle } from './text.ts';
 
 /** `design.yaml`, loaded, with the design tokens it points to. */
 export interface Design {
+  iosAppLabel?: string;
   styles: Record<Platform, TextStyle[]>;
   /** The app's colours by scheme, such as `light`, and then by name, such as `primary`. */
   colors: Record<string, Record<string, Color>>;
@@ -21,6 +22,7 @@ type TextTokens = Record<string, { fontSize: number; lineHeight: number; fontWei
 type ColorTokens = Record<string, Record<string, string>>;
 
 interface DesignFile {
+  'ios-app-label'?: string;
   tokens: string;
   'text-styles': string;
   colors: string;
@@ -33,6 +35,8 @@ interface DesignFile {
 export async function loadDesign(file: string): Promise<Design> {
   const dir = dirname(file);
   const config = parse(readFileSync(file, 'utf8')) as DesignFile;
+  const iosAppLabel = config['ios-app-label'];
+  if (iosAppLabel !== undefined && (typeof iosAppLabel !== 'string' || !iosAppLabel.trim())) fail(`${file}: ios-app-label must be a nonempty string`);
   const tokens = (await import(pathToFileURL(resolve(dir, config.tokens)).href)) as Record<string, unknown>;
   const exported = (name: string) => tokens[name] ?? fail(`${config.tokens} does not export "${name}"`);
   const textTokens = exported(config['text-styles']) as TextTokens;
@@ -59,6 +63,7 @@ export async function loadDesign(file: string): Promise<Design> {
     lines,
   }));
   return {
+    iosAppLabel,
     styles: { android: styles('android'), ios: styles('ios') },
     colors: Object.fromEntries(
       Object.entries(colorTokens).map(([scheme, colors]) => [scheme, Object.fromEntries(Object.entries(colors).map(([name, value]) => [name, parseHex(value)]))]),

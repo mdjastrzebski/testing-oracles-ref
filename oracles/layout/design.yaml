@@ -1,5 +1,8 @@
 # What the app's design says, for the rules about texts, colours and sizes. See README.md.
 
+# Label on the root Application node. iOS can capture another app's sheet instead.
+ios-app-label: Shop
+
 # The design tokens, read from the app so there is no copy to go stale.
 tokens: ../../apps/shop/src/theme/tokens.ts
 text-styles: type

@@ -32,6 +32,7 @@ export interface Declared {
 export type Expectation =
   | { check: 'order'; arrangement: Arrangement }
   | { check: 'gap'; arrangement: Arrangement; gap: Gap }
+  | { check: 'presence'; mode: 'one' | 'together' }
   | { check: 'align'; edge: Edge }
   | { check: 'inside'; container: string }
   | { check: 'same'; what: keyof typeof same }
@@ -133,7 +134,7 @@ export function parseSpec(text: string, file: string, design: Design): Spec {
   return { name: spec.name, visible: marker.name, elements, rules };
 }
 
-const EXPECTS = ['align', 'inside', 'same', 'min-size', 'aspect-ratio', 'background', 'text-color'] as const;
+const EXPECTS = ['align', 'inside', 'same', 'min-size', 'aspect-ratio', 'background', 'text-color', 'presence'] as const;
 
 function parseRule(
   id: string,
@@ -222,6 +223,11 @@ function parseRule(
     for (const what of asked) {
       const asks = value[what];
       switch (what) {
+        case 'presence':
+          atLeast(2, what);
+          if (asks !== 'one' && asks !== 'together') return fail('presence must be one or together');
+          expectations.push({ check: what, mode: asks });
+          break;
         case 'align':
           atLeast(2, what);
           expectations.push({ check: what, edge: edge(Object.keys(edges)) });

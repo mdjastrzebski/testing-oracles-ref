@@ -46,6 +46,8 @@ for (const [what, rule, message] of [
   ['an unknown check', '{ expect: $a, insde: $b }', /the-rule: does not know "insde"/],
   ['no check', '{ expect: $a }', /needs at least one of align/],
   ['one invalid check among several', '{ expect: $a, inside: $b, min-size: -1 }', /must be a number of points/],
+  ['presence on one element', '{ expect: $a, presence: together }', /presence needs at least 2/],
+  ['an unknown presence constraint', '{ expect: [$a, $b], presence: either }', /presence must be one or together/],
   ['two lists', '{ row: [$a, $b], column: [$a, $b] }', /needs exactly one of expect, column, row/],
   ['an element that is not declared', '{ expect: $aa, inside: $b }', /\$aa is not declared/],
   ['a test id in place of an element', '{ expect: a, inside: $b }', /those start with \$/],
@@ -157,6 +159,47 @@ test('applies only when the element of its precondition is on the screen', () =>
 test('a required element that is missing fails, an optional one does not', () => {
   assert.deepEqual(check(undefined, screen(A)).presence.findings, []);
   assert.deepEqual(check(undefined, screen({ a: A.a, list: A.list })).presence.findings, ['b is missing']);
+});
+
+test('presence counts real absences, independently of required declarations', () => {
+  const together = '{ expect: [$b, $c], presence: together, why: one control }';
+  const one = '{ expect: [$b, $c], presence: one }';
+  const none = screen({ a: A.a, list: A.list });
+  const both = screen({ ...A, c: A.a });
+  const passed = { findings: [], notChecked: [] };
+  assert.deepEqual(check(together, none).rule, passed);
+  assert.deepEqual(check(together, none).presence.findings, ['b is missing']);
+  assert.deepEqual(check(together, both).rule, passed);
+  assert.deepEqual(check(together, screen(A)).rule.findings, ['expected all or none of b, c, found 1 (one control)']);
+  assert.deepEqual(check(one, screen(A)).rule, passed);
+  assert.deepEqual(check(one, screen({ a: A.a, c: A.b })).rule, passed);
+  assert.deepEqual(check(one, none).rule, { findings: ['expected exactly one of b, c, found 0'], notChecked: [] });
+  assert.deepEqual(check(one, both).rule, { findings: ['expected exactly one of b, c, found 2'], notChecked: [] });
+});
+
+test('presence cannot infer absence from a hidden, ambiguous or scrolled element', () => {
+  for (const mode of ['one', 'together']) {
+    const rule = `{ expect: [$b, $c], presence: ${mode} }`;
+    const unknown = (why: string) => ({ findings: [], notChecked: [why] });
+    assert.deepEqual(check(rule, screen({ ...A, c: [0, 0, 0, 0] })).rule, unknown('c is scrolled away'));
+    assert.deepEqual(check(rule, screen({ ...A, c: A.a, 'list>c': A.b })).rule, unknown('2 elements are called c'));
+    assert.deepEqual(check(rule, screen(A), [screen({ ...A, 'list>c': A.b })]).rule, unknown('c may be scrolled away'));
+  }
+  assert.deepEqual(check('{ expect: [$b, $system.keyboard], presence: one }', screen(A)).rule.notChecked, ['no $system.keyboard']);
+});
+
+test('a system region with no area leaves presence unchecked', () => {
+  const hidden = screen(A, { header: { x: 0, y: 0, width: 400, height: 0 } });
+  assert.deepEqual(check('{ expect: [$a, $system.header], presence: one }', hidden).rule, { findings: [], notChecked: ['no $system.header'] });
+});
+
+test('presence reports each repeated group with missing parts, except when the owner is cut', () => {
+  const shown = screen({ ...A, 'row-1': A.a, 'row-1-name': A.a, 'row-2': A.b, 'row-2-name': A.b });
+  shown.elements.find(({ id }) => id === 'row-2')!.cut = { height: true, width: false };
+  const rule = specRules(parse({ rule: '{ expect: [$row.name, $row.note], presence: together }' }), design).find(({ name }) => name === 's/the-rule (presence)')!;
+  const result = rule.check(shown);
+  assert.deepEqual(result.each, { 'row-1': undefined, 'row-2': 'row-2-note may be scrolled away' });
+  assert.deepEqual(result.findings.map(({ elements }) => Object.keys(elements)), [['row-1-name', 'row-1-note']]);
 });
 
 test('a missing element that other screens show in a container that scrolls is not checked', () => {

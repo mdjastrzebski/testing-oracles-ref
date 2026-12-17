@@ -30,6 +30,7 @@ rules:
   page-order: { column: [$image, $name, $price, $description] }
   # The heart stays level with the first line of a long name.
   title-row: { row: [$name, $wishlist], align: top }
+  stepper: { expect: [$decrease, $quantity, $increase], presence: together }
   stepper-row: { row: [$decrease, $quantity, $increase], align: center-y }
   name-and-price-stand-out: { expect: [$name, $price], text-color: color.text }
   sold-out-looks-like-error: { expect: $sold-out, text-color: color.danger }
@@ -37,7 +38,7 @@ rules:
 
   # The bar at the bottom
   bar-is-surface: { expect: $bar, background: color.surface }
-  bar-holds-buttons: { expect: [$add-to-cart, $notify-me], inside: $bar }
+  purchase-action: { expect: [$add-to-cart, $notify-me], presence: one, inside: $bar }
 
   # The chosen size stands out from the others.
   size-shows-selection:

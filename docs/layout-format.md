@@ -44,7 +44,7 @@ Pick an element that is always there, and on no other screen.
 | Written as | Means |
 |---|---|
 | `$total` | Required. It is a failure when it is missing |
-| `$discount?` | Optional. Rules leave it out when it is missing. Write the `?` only here, not in rules |
+| `$discount?` | Optional. Only `presence` counts its absence. Write the `?` only here, not in rules |
 | `{key}` in a test id | A repeated element. There can be any number of them, also none |
 | `$line.remove` | A part of the repeated element `$line`. Each line must have it, unless it has a `?` |
 | `scrolls: true` | What is inside can be scrolled out of view. Not for a repeated element (`{key}`) |
@@ -98,6 +98,21 @@ more of these assertions in the same rule.
 | `aspect-ratio: 1` | Width divided by height |
 | `background: color.primary` | What fills the element |
 | `text-color: color.text` | The text or icon in it |
+| `presence: together` | All listed elements are present, or all are missing |
+| `presence: one` | Exactly one listed element is present |
+
+Presence checks need at least two elements. For example, on a product page:
+
+```yaml
+stepper: { expect: [$decrease, $quantity, $increase], presence: together }
+purchase-action: { expect: [$add-to-cart, $notify-me], presence: one, inside: $bar }
+```
+
+Declare alternatives with `?`. A required element still fails its own declaration
+when absent. Presence counts that absence separately. A duplicate id, a box
+scrolled out of view, a missing part of a clipped item or an unavailable
+system region leaves the presence check unjudged. The same applies when
+another capture shows the missing element inside a scrolling container.
 
 Colours can differ by state: `background: { default: color.surface, selected: color.primary }`.
 The states are `selected`, `checked` and `disabled`. A disabled element is only

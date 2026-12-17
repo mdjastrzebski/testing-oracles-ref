@@ -36,6 +36,7 @@ export function specRules(spec: Spec, design: Design, scrolled = new Set<string>
       rule.expectations.map((expectation) => {
         // An assertion keeps its name when others are added, removed or reordered.
         const name = `${spec.name}/${rule.id} (${labelOf(expectation)})`;
+        if (expectation.check === 'presence') return toPresenceRule(spec, rule, name, expectation.mode, scrolled);
         return expectation.check === 'color' ? toColorRule(spec, rule, name, expectation, design) : toLayoutRule(spec, rule, name, expectation, scrolled);
       }),
     ),
@@ -67,6 +68,8 @@ function keysOf(spec: Spec, screen: Screen, declared: Declared): string[] {
   return [...new Set(screen.elements.flatMap(({ id }) => (id && !isOther(id) ? (keyIn(repeated, id) ?? []) : [])))];
 }
 
+const missingBox: Rect = { x: 0, y: 0, width: 0, height: 0 };
+
 type Found = { state: 'found'; target: Named & { element?: Element } } | { state: 'absent' | 'hidden' | 'unclear'; why: string };
 
 /** Finds an element by its name in the spec, or says why it can't. `key` is the repeated element the rule is checked for. */
@@ -79,7 +82,7 @@ function find(spec: Spec, screen: Screen, name: string, key: string): Found {
       '$system.keyboard': screen.keyboard,
     };
     const box = regions[name];
-    return box ? { state: 'found', target: { name, box } } : { state: 'unclear', why: `no ${name}` };
+    return box && !isEmpty(box) ? { state: 'found', target: { name, box } } : { state: 'unclear', why: `no ${name}` };
   }
   const id = fill(spec.elements.get(name)!, key);
   const [element, ...more] = screen.elements.filter((candidate) => candidate.id === id);
@@ -117,7 +120,7 @@ function presence(spec: Spec, declared: Declared, scrolled: Set<string>): Rule {
       const lost = missing.filter((key) => !away.includes(key));
       const each = keys.map((key) => [fill(spec.elements.get(declared.owner ?? declared.name)!, key), away.includes(key) ? `${fill(declared, key)} may be scrolled away` : undefined]);
       return {
-        findings: lost.map((key) => ({ rule: name, elements: { [fill(declared, key)]: { x: 0, y: 0, width: 0, height: 0 } }, message: `${fill(declared, key)} is missing` })),
+        findings: lost.map((key) => ({ rule: name, elements: { [fill(declared, key)]: missingBox }, message: `${fill(declared, key)} is missing` })),
         ...(away.length && away.length === keys.length ? { notChecked: `${declared.testId} may be scrolled away` } : {}),
         ...(declared.owner ? { each: Object.fromEntries(each) } : {}),
       };
@@ -154,6 +157,40 @@ function checkEach(spec: Spec, screen: Screen, names: string[], check: (key: str
   };
 }
 
+/** Presence counts missing elements, even optional ones. Unknowns prevent a verdict. */
+function toPresenceRule(spec: Spec, rule: SpecRule, name: string, mode: 'one' | 'together', scrolled: Set<string>): Rule {
+  return {
+    name,
+    check(screen) {
+      return checkEach(spec, screen, rule.elements, (key) => {
+        const reasons = new Set<string>();
+        const present: Named[] = [];
+        const missing: string[] = [];
+        for (const written of rule.elements) {
+          const result = find(spec, screen, written, key);
+          if (result.state === 'found') present.push(result.target);
+          else if (result.state === 'absent') {
+            const declared = spec.elements.get(written)!;
+            const id = fill(declared, key);
+            if (mayBeAway(spec, screen, declared, key, scrolled)) reasons.add(`${id} may be scrolled away`);
+            else missing.push(id);
+          } else reasons.add(result.why);
+        }
+        if (reasons.size) return { findings: [], complete: false, reasons };
+        const passes = mode === 'one' ? present.length === 1 : !present.length || !missing.length;
+        if (passes) return { findings: [], complete: true, reasons };
+
+        const elements = Object.fromEntries([...present, ...missing.map((name) => ({ name, box: missingBox }))].map(({ name, box }) => [name, box]));
+        const expected = mode === 'one' ? 'exactly one' : 'all or none';
+        const message = `expected ${expected} of ${Object.keys(elements).join(', ')}, found ${present.length}`;
+        return { findings: [{ rule: name, elements, message: rule.why ? `${message} (${rule.why})` : message }], complete: true, reasons };
+      });
+    },
+  };
+}
+
+type LayoutExpectation = Exclude<Expectation, { check: 'color' | 'presence' }>;
+
 interface LayoutCheck {
   check: Check;
   /** Looks at each element alone, so the others don't matter. */
@@ -164,7 +201,7 @@ interface LayoutCheck {
   sizes?: boolean;
 }
 
-function layoutCheck(expectation: Exclude<Expectation, { check: 'color' }>): LayoutCheck {
+function layoutCheck(expectation: LayoutExpectation): LayoutCheck {
   switch (expectation.check) {
     case 'order':
       return { check: inOrder(expectation.arrangement), least: 2 };
@@ -185,7 +222,7 @@ function layoutCheck(expectation: Exclude<Expectation, { check: 'color' }>): Lay
   }
 }
 
-function toLayoutRule(spec: Spec, rule: SpecRule, name: string, expectation: Exclude<Expectation, { check: 'color' }>, scrolled: Set<string>): Rule {
+function toLayoutRule(spec: Spec, rule: SpecRule, name: string, expectation: LayoutExpectation, scrolled: Set<string>): Rule {
   const { check, each, least, sizes } = layoutCheck(expectation);
   const container = expectation.check === 'inside' ? expectation.container : undefined;
   return {

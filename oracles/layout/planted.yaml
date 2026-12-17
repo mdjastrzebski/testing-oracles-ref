@@ -116,6 +116,11 @@ large-text-clipped:
   explains:
     # Rows of a fixed height leave uneven gaps, at any text size.
     - { rule: cart/summary-column (gap), on: cart-subtotal }
+remove-slipped:
+  what: Remove sits below the quantity controls
+  kind: Alignment
+  found-by:
+    - { rule: cart/line-controls (align), on: cart-line-*-remove }
 description-faint:
   what: The product description is too pale
   kind: Contrast

@@ -53,6 +53,14 @@ test('only a background failure proves the checkout colour bug', () => {
   assert.equal(detectCheckout('inside'), undefined);
 });
 
+test('Remove must fail alignment with the quantity controls', () => {
+  const proof = (rule: string, id: string) =>
+    detect(run([finding(rule, id)], ['remove-slipped']).report, run([]).report, loadPlanted(), 'ios').bugs[0]!.proof;
+  assert.ok(proof('cart/line-controls (align)', 'cart-line-p01-M-remove'));
+  assert.equal(proof('cart/line-controls (row)', 'cart-line-p01-M-remove'), undefined);
+  assert.equal(proof('cart/line-controls (align)', 'cart-line-p01-M-quantity-value'), undefined);
+});
+
 test('green tests and every bug found', () => {
   const { page, ok } = renderDetection(run([overlap, tiny], all), run([]), planted);
   assert.ok(ok);

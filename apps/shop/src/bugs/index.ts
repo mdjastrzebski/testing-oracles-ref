@@ -22,6 +22,7 @@ export const BUG_IDS = [
   'bar-covers-review',
   'keyboard-covers-promo',
   'large-text-clipped',
+  'remove-slipped',
   'description-faint',
   'placeholder-faint',
   'button-label-faint',

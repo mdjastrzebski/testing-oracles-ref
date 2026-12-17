@@ -1,6 +1,6 @@
 # Seeded layout and colour bugs
 
-24 bugs, 16 in layout and 8 in colours, that the e2e tests do not catch. They are off by default, and
+25 bugs, 17 in layout and 8 in colours, that the e2e tests do not catch. They are off by default, and
 each turns on with a launch argument. The code is behind `bug('<id>')` calls;
 the ids are in `apps/shop/src/bugs/index.ts`.
 
@@ -47,6 +47,7 @@ uses, from `e2e/bugs.json`; others may pass the same screen.
 | `bar-covers-review` | Occlusion | Product | The sticky bar covers "Write a review", even at the end of the page. | Sold-out product | sold-out product offers |
 | `keyboard-covers-promo` | Occlusion | Cart | The keyboard covers the promo field while typing. | Full cart | full cart |
 | `large-text-clipped` | Clipping | Cart | Summary rows are cut off. | Large system text | large system text |
+| `remove-slipped` | Alignment | Cart | Remove sits lower than the quantity controls. | Nonempty cart | change quantity |
 | `description-faint` | Contrast | Product | The description is light grey on white. | Light mode | guests are asked |
 | `placeholder-faint` | Contrast | Cart | The hint in the empty promo field is hard to read. | Light mode | promo codes |
 | `button-label-faint` | Contrast | Every screen | The labels of blue buttons are pale blue. | Always | change quantity |

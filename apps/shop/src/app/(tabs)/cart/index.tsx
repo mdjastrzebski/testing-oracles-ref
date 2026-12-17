@@ -214,7 +214,7 @@ function CartRow({ line }: { line: CartLine }) {
             accessibilityRole="button"
             accessibilityLabel={t('cart.remove', { name: product.name })}
             onPress={() => dispatch({ type: 'cart/remove', key: line.key })}
-            style={styles.remove}>
+            style={[styles.remove, bug('remove-slipped') && { marginTop: 12 }]}>
             <AppText variant="title" color={colors.danger}>
               ✕
             </AppText>

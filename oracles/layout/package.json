@@ -6,6 +6,7 @@
     "./capture": "./src/capture/with-layout-capture.ts"
   },
   "scripts": {
+    "validate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/cli.ts validate",
     "check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/cli.ts check",
     "report": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/cli.ts report",
     "detection": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/cli.ts detection",

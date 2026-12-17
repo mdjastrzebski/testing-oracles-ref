@@ -7,12 +7,13 @@ import { genericRules } from '../src/rules/generic.ts';
 import { textFit } from '../src/rules/text-fit.ts';
 import { loadSample } from '../src/sample.ts';
 import { overlap, toScreen, type Element, type Screen } from '../src/screen.ts';
-import { appliesTo, loadSpecs, specRules } from '../src/spec.ts';
+import { appliesTo, specRules } from '../src/spec-rules.ts';
+import { loadSpecs } from '../src/spec.ts';
 import { loadDesign } from '../src/design.ts';
 
 const root = new URL('..', import.meta.url).pathname;
-const specs = loadSpecs(`${root}specs`);
 const design = await loadDesign(`${root}design.yaml`);
+const specs = loadSpecs(`${root}specs`, design);
 const samples = readdirSync(`${root}samples`).map((file) => file.replace('.json', ''));
 
 /** Every finding on a screen, as `rule: elements`. */
@@ -81,21 +82,22 @@ test('generic: the keyboard over the field being typed in', () => {
 });
 
 test('spec: amounts that are not aligned', () => {
-  includes(broken('cart-full-discount', 'cart-shipping', (box) => ({ x: box.x - 40 })), 'cart: align-right');
+  includes(broken('cart-full-discount', 'cart-shipping', (box) => ({ x: box.x - 40 })), 'cart/summary-column (align)');
 });
 
 test('spec: uneven stepper buttons that are still big enough', () => {
-  includes(broken('cart-full-discount', 'cart-line-p01-M-quantity-decrease', () => ({ width: 48 })), 'same-size');
+  includes(broken('cart-full-discount', 'cart-line-p01-M-quantity-decrease', () => ({ width: 48 })), 'cart/stepper-buttons-match');
 });
 
 test('spec: the cart list running under the summary', () => {
-  includes(broken('cart-large-text', 'cart-list', (box) => ({ height: box.height + 60 })), 'cart: stacked [cart-list, cart-summary, $tab-bar]');
+  includes(broken('cart-large-text', 'cart-list', (box) => ({ height: box.height + 60 })), 'cart/summary-between-list-and-tabs: cart-list, cart-summary, $system.tab-bar');
 });
 
-test('a missing element is reported as not checked, not as fine', () => {
+test('spec: a missing amount is found, and the rule about it is not checked', () => {
   const screen = toScreen(loadSample('cart-full-discount').snapshot);
   screen.elements = screen.elements.filter((e) => e.id !== 'cart-shipping');
-  const rule = specs.flatMap((spec) => specRules(spec, design)).find((r) => r.name.includes('align-right'))!;
+  assert.deepEqual(findings(screen), ['cart: $shipping: cart-shipping']);
+  const rule = specs.flatMap((spec) => specRules(spec, design)).find((r) => r.name === 'cart/summary-column (align)')!;
   assert.deepEqual(rule.check(screen), { findings: [], notChecked: 'no cart-shipping' });
 });
 
@@ -191,7 +193,7 @@ test('a row with a missing element does not hide problems in the rows after it',
   screen.elements = screen.elements.filter((e) => e !== first);
   const last = others.at(-1)!;
   last.box = { ...last.box, x: 380 };
-  includes(findings(screen), `inside [remove, $self]: ${last.id}`);
+  includes(findings(screen), `cart/line-holds-content: ${last.id}`);
 });
 
 test('generic: content that is too short to scroll out from under the header', () => {
@@ -231,7 +233,7 @@ test('generic: a title and the title of the sheet over it are on two screens', (
 });
 
 test('spec: amounts cut off at a large text size', () => {
-  includes(findings(toScreen(loadSample('android-cart-large-text-clipped').snapshot)), 'same-height');
+  includes(findings(toScreen(loadSample('android-cart-large-text-clipped').snapshot)), 'cart/prices-match-amounts');
 });
 
 test('generic: a text that is wider than its box', () => {
@@ -243,12 +245,12 @@ test('generic: the same at a large text size', () => {
 });
 
 test('spec: a product name cut by the box around it', () => {
-  includes(findings(toScreen(loadSample('catalog-names-clipped').snapshot)), 'inside [name, name-box]');
+  includes(findings(toScreen(loadSample('catalog-names-clipped').snapshot)), 'catalog/name-fits-its-box');
 });
 
 test('spec: a stretched photo', () => {
-  includes(findings(toScreen(loadSample('android-product-all-bugs').snapshot)), 'aspect-ratio [product-image]: product-image');
-  includes(broken('product-sold-out-end', 'product-image', (box) => ({ height: box.height / 1.5 })), 'aspect-ratio');
+  includes(findings(toScreen(loadSample('android-product-all-bugs').snapshot)), 'product/photo-is-square: product-image');
+  includes(broken('product-sold-out-end', 'product-image', (box) => ({ height: box.height / 1.5 })), 'product/photo-is-square');
 });
 
 test('android: an element at the top of a page is only cut when the page is scrolled', () => {

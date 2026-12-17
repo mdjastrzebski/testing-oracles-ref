@@ -1,27 +1,37 @@
-# What a product's page must look like. See cart.layout.yaml and ../README.md.
-screen: product
-when: product-bar
+# What a product's page must look like. See cart.layout.yaml and docs/layout-format.md.
+version: 0
+name: product
+precondition: { visible: $bar }
+
+elements:
+  $page: { test-id: "product-scroll", scrolls: true }
+  $image: { test-id: "product-image" }
+  $name: { test-id: "product-name" }
+  $price: { test-id: "product-price" }
+  $description: { test-id: "product-description" }
+  $sold-out?: { test-id: "product-sold-out" }
+  $low-stock?: { test-id: "product-low-stock" }
+  $bar: { test-id: "product-bar" }
+  $add-to-cart?: { test-id: "add-to-cart" }
+  $notify-me?: { test-id: "notify-me" }
+
+  $size: { test-id: "size-{key}" }
+  # Not a size, though its test id looks like one.
+  $size-error?: { test-id: "size-error" }
 
 rules:
   # Photos are square, here and in the catalog.
-  - aspect-ratio: [product-image]
-    ratio: 1
-  - stacked: [product-image, product-name, product-price, product-description]
-  - text-color: [product-name, product-price]
-    is: text
-  - text-color: [product-sold-out?]
-    is: danger
-  - text-color: [product-low-stock?]
-    is: warning
-  - background: [product-bar]
-    is: surface
-  - inside: [add-to-cart?, product-bar]
-  - inside: [notify-me?, product-bar]
+  photo-is-square: { expect: $image, aspect-ratio: 1 }
 
-each:
+  page-order: { column: [$image, $name, $price, $description] }
+  name-and-price-stand-out: { expect: [$name, $price], text-color: color.text }
+  sold-out-looks-like-error: { expect: $sold-out, text-color: color.danger }
+  low-stock-looks-like-warning: { expect: $low-stock, text-color: color.warning }
+
+  # The bar at the bottom
+  bar-is-surface: { expect: $bar, background: color.surface }
+  bar-holds-buttons: { expect: [$add-to-cart, $notify-me], inside: $bar }
+
   # The chosen size stands out from the others.
-  size-*:
-    - background: [$self]
-      is: { default: surface, selected: primary }
-    - text-color: [$self]
-      is: { default: text, selected: onPrimary }
+  size-background-shows-selection: { expect: $size, background: { default: color.surface, selected: color.primary } }
+  size-text-shows-selection: { expect: $size, text-color: { default: color.text, selected: color.onPrimary } }

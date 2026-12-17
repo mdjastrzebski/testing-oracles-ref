@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -9,10 +9,11 @@ import { loadPlanted } from './planted.ts';
 import { renderReport } from './report.ts';
 import { saveSample } from './sample.ts';
 import { score } from './score.ts';
-import { loadSpecs } from './spec.ts';
+import { loadSpecs, parseSpec, specFiles } from './spec.ts';
 import { loadDesign } from './design.ts';
 
-const USAGE = `node src/cli.ts check <run>...   what is wrong on the screens of each run
+const USAGE = `node src/cli.ts validate             whether the spec files are right, without a run
+node src/cli.ts check <run>...   what is wrong on the screens of each run
 node src/cli.ts report <run>     the tests and the findings of a run as one Markdown page, for CI
 node src/cli.ts detection <run with bugs> <run without>
                                  the tests, the planted bugs that were found and the false alarms, for CI
@@ -34,7 +35,7 @@ if (command === 'sample') {
   console.log(`wrote ${saveSample(dir, title, Number(step), name)}`);
   process.exit(0);
 }
-if (!dirs.length || !['check', 'report', 'detection', 'score'].includes(command!) || (command === 'report' && dirs.length > 1) || (command === 'detection' && dirs.length !== 2)) {
+if (command !== 'validate' && (!dirs.length || !['check', 'report', 'detection', 'score'].includes(command!) || (command === 'report' && dirs.length > 1) || (command === 'detection' && dirs.length !== 2))) {
   console.error(USAGE);
   process.exit(2);
 }
@@ -44,8 +45,10 @@ if (command === 'report' && !existsSync(join(dirs[0]!, 'run.json'))) {
   process.exit(1);
 }
 
-const specs = loadSpecs(values.specs ?? new URL('../specs', import.meta.url).pathname);
+const specsDir = values.specs ?? new URL('../specs', import.meta.url).pathname;
 const design = await loadDesign(new URL('../design.yaml', import.meta.url).pathname);
+if (command === 'validate') process.exit(validate(specsDir) ? 0 : 1);
+const specs = loadSpecs(specsDir, design);
 const check = (dir: string) => {
   const report = checkRun(dir, specs, design);
   writeFileSync(join(dir, 'findings.json'), JSON.stringify(report, null, 2));
@@ -83,4 +86,26 @@ function print(name: string, { bugs, screens, findings, unchecked, gaps }: RunRe
   }
   for (const [rule, why] of Object.entries(unchecked)) console.log(`  ? not checked: ${rule}: ${why.join('; ')}`);
   for (const gap of gaps) console.log(`  ? gap: ${gap}`);
+}
+
+/** Checks every file, so one mistake does not hide those in the next. */
+function validate(dir: string): boolean {
+  let ok = true;
+  const attempt = (check: () => string) => {
+    try {
+      console.log(check());
+    } catch (error) {
+      ok = false;
+      console.error(`✗ ${(error as Error).message}`);
+    }
+  };
+  const files = specFiles(dir);
+  for (const file of files) {
+    attempt(() => {
+      const { elements, rules } = parseSpec(readFileSync(join(dir, file), 'utf8'), file, design);
+      return `✓ ${file}: ${elements.size} elements, ${rules.length} rules`;
+    });
+  }
+  if (ok) attempt(() => `${loadSpecs(dir, design).length} spec files are valid`);
+  return ok && files.length > 0;
 }

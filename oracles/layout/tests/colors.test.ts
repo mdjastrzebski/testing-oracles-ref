@@ -7,10 +7,17 @@ import { loadDesign } from '../src/design.ts';
 import { readable } from '../src/rules/contrast.ts';
 import { loadSample } from '../src/sample.ts';
 import { bottom, right, toScreen } from '../src/screen.ts';
-import { parseSpec, specRules } from '../src/spec.ts';
+import { specRules } from '../src/spec-rules.ts';
+import { parseSpec } from '../src/spec.ts';
 
 const design = await loadDesign(new URL('../design.yaml', import.meta.url).pathname);
 const { light, dark } = design.colors as { light: Record<string, Color>; dark: Record<string, Color> };
+
+/** The check of a spec with one rule about one element. */
+const colorRule = (testId: string, asks: string) =>
+  specRules(parseSpec(`version: 0\nname: s\nprecondition: { visible: $x }\nelements:\n  $x: { test-id: "${testId}" }\nrules:\n  r: { expect: $x, ${asks} }\n`, 's.layout.yaml', design), design).find(
+    ({ name }) => name === 's/r',
+  )!;
 
 /** A screenshot of plain text in one colour on another, with the edges of its letters blended. `at` paints one element its own way. */
 function painted(background: Color, text: Color, at?: { box: Rect; background: Color; text: Color }): Pixels {
@@ -80,39 +87,28 @@ test('contrast: text that sticks out of its card is not read, as the page behind
 });
 
 test('spec: a colour by its name in the design, in the scheme of the screen', () => {
-  const [rule] = specRules(parseSpec('screen: s\nwhen: w\nrules:\n  - text-color: [cart-total]\n    is: text\n', 's.layout.yaml'), design);
-  assert.deepEqual(rule!.check(darkCart(dark.text!)), { findings: [] });
-  assert.match(rule!.check(darkCart(dark.danger!)).findings[0]!.message, /the text of cart-total is #FF6B6B, expected text, #F2F2F5/);
+  const rule = colorRule('cart-total', 'text-color: color.text');
+  assert.deepEqual(rule.check(darkCart(dark.text!)), { findings: [] });
+  assert.match(rule.check(darkCart(dark.danger!)).findings[0]!.message, /the text of cart-total is #FF6B6B, expected text, #F2F2F5/);
 });
 
 test('colours without a screenshot are not checked', () => {
   assert.equal(readable.check(toScreen(loadSample('cart-full-discount').snapshot)).notChecked, 'the capture has no screenshot');
 });
 
-test('refuses a colour the design does not have', () => {
-  const spec = parseSpec('screen: s\nwhen: w\nrules:\n  - background: [a]\n    is: pink\n', 's.layout.yaml');
-  assert.throws(() => specRules(spec, design), /has no colour "pink"/);
-});
-
 test('spec: a colour for each state of a control', () => {
-  const [rule] = specRules(parseSpec('screen: s\nwhen: w\nrules:\n  - background: [cart-checkout]\n    is: { default: surface, selected: primary }\n', 's.layout.yaml'), design);
+  const rule = colorRule('cart-checkout', 'background: { default: color.surface, selected: color.primary }');
   const messages = (background: Color, state: { selected?: boolean; disabled?: boolean }) => {
     const screen = darkCart(dark.text!);
     const button = screen.elements.find((e) => e.id === 'cart-checkout')!;
     Object.assign(button, state);
     screen.pixels = painted(dark.background!, dark.text!, { box: withoutEdges(button.box), background, text: dark.text! });
-    return rule!.check(screen).findings.map(({ message }) => message);
+    return rule.check(screen).findings.map(({ message }) => message);
   };
   assert.deepEqual(messages(dark.surface!, {}), []);
   assert.deepEqual(messages(dark.primary!, { selected: true }), []);
   assert.deepEqual(messages(dark.surface!, { selected: true }), ['the background of cart-checkout (selected) is #1A1A1F, expected primary, #6E95FF']);
   assert.deepEqual(messages(dark.danger!, { selected: true, disabled: true }), [], 'faded colours are not checked');
-});
-
-test('refuses a state that does not exist', () => {
-  const spec = (is: string) => () => parseSpec(`screen: s\nwhen: w\nrules:\n  - background: [a]\n    is: ${is}\n`, 's.layout.yaml');
-  assert.throws(spec('{ default: text, hovered: text }'), /does not know the state "hovered"/);
-  assert.throws(spec('{ selected: text }'), /needs a "default" colour/);
 });
 
 /** A screen with one element painted in colours of its own, and the ids that `contrast` reports. */
@@ -136,7 +132,7 @@ test('contrast: the label of a button that iOS does not list, held to the limit 
 });
 
 test('spec: the background of a bar is not the colour of the button on it', () => {
-  const [rule] = specRules(parseSpec('screen: s\nwhen: w\nrules:\n  - background: [cart-summary]\n    is: surface\n', 's.layout.yaml'), design);
+  const rule = colorRule('cart-summary', 'background: color.surface');
   const messages = (bar: Color) => {
     const screen = darkCart(dark.text!);
     const button = screen.elements.find((e) => e.id === 'cart-checkout')!.box;
@@ -145,7 +141,7 @@ test('spec: the background of a bar is not the colour of the button on it', () =
       count: (box, except = []) =>
         box === screen.box ? [[dark.background!, 1000]] : [...(except.some(isButton) ? [] : [[dark.primary!, 900] as [Color, number]]), [bar, 500]],
     };
-    return rule!.check(screen).findings.map(({ message }) => message);
+    return rule.check(screen).findings.map(({ message }) => message);
   };
   assert.deepEqual(messages(dark.surface!), []);
   assert.deepEqual(messages(light.surface!), ['the background of cart-summary is #FFFFFF, expected surface, #1A1A1F']);

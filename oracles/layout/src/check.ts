@@ -1,13 +1,14 @@
 import { join } from 'node:path';
 
-import { readRun, type CaptureRecord } from './capture/format.ts';
+import { readRun, type Capture, type CaptureRecord } from './capture/format.ts';
 import { genericRules } from './rules/generic.ts';
 import { readable } from './rules/contrast.ts';
 import { textFit } from './rules/text-fit.ts';
 import type { Finding, Rule } from './rules/rule.ts';
 import { readPixels } from './colors.ts';
 import { toScreen, transition } from './screen.ts';
-import { appliesTo, specRules, type Spec } from './spec.ts';
+import { appliesTo, scrolledIn, specRules } from './spec-rules.ts';
+import type { Spec } from './spec.ts';
 import type { Design } from './design.ts';
 
 /** A finding, and where it was first seen. The same one on later screens only adds to `seenOn`. */
@@ -41,7 +42,10 @@ export interface RunReport {
 export function checkRun(dir: string, specs: Spec[], design: Design): RunReport {
   const { info, records } = readRun(dir);
   const everywhere = [...genericRules, textFit(design), readable];
-  const specified = specs.map((spec) => ({ spec, rules: specRules(spec, design) }));
+  // Where an element usually is tells whether it may be scrolled away when it is missing, so all screens are read first.
+  const screensFor = new Map(records.flatMap((record) => ('snapshot' in record && !unusable(record) ? [[record, toScreen(record.snapshot, record.scrolled)] as const] : [])));
+  const specified = specs.map((spec) => ({ spec, rules: specRules(spec, design, scrolledIn(spec, [...screensFor.values()])) }));
+  const appeared = new Set<Spec>();
   const findings = new Map<string, ReportedFinding>();
   const reasons = new Map<string, Set<string>>(
     [...everywhere, ...specified.flatMap(({ rules }) => rules)].map((rule) => [rule.name, new Set()]),
@@ -63,8 +67,8 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
       gaps.push(`${test}, step ${record.step} (${record.before}): ${problem}`);
       continue;
     }
-    if (!('snapshot' in record)) continue;
-    const screen = toScreen(record.snapshot, record.scrolled);
+    const screen = screensFor.get(record as Capture);
+    if (!screen || !('snapshot' in record)) continue;
     if (record.screenshot) screen.pixels = readPixels(join(dir, record.screenshot), screen.box.width);
     screens++;
     screensOf[record.attemptId] = (screensOf[record.attemptId] ?? 0) + 1;
@@ -84,7 +88,19 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
       }
     };
     for (const rule of everywhere) run(rule, 'generic');
-    for (const { spec, rules } of specified) if (appliesTo(spec, screen)) for (const rule of rules) run(rule, 'spec');
+    for (const { spec, rules } of specified) {
+      if (!appliesTo(spec, screen)) continue;
+      appeared.add(spec);
+      for (const rule of rules) run(rule, 'spec');
+    }
+    // Screenshots are large, and a run has hundreds.
+    delete screen.pixels;
+  }
+  // One line for a spec that never applied says more than one for each of its rules.
+  for (const { spec, rules } of specified) {
+    if (appeared.has(spec)) continue;
+    for (const { name } of rules) reasons.delete(name);
+    reasons.set(spec.name, new Set([`its screen never appeared: no ${spec.elements.get(spec.visible)!.testId} was visible`]));
   }
 
   return {
@@ -93,7 +109,7 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
     screensOf,
     findings: [...findings.values()],
     unchecked: Object.fromEntries(
-      [...reasons].filter(([name]) => !checked.has(name)).map(([name, why]) => [name, why.size ? [...why] : ['its screen never appeared']]),
+      [...reasons].filter(([name]) => !checked.has(name)).map(([name, why]) => [name, why.size ? [...why] : ['no screen was checked']]),
     ),
     gaps,
   };

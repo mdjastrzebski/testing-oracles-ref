@@ -3,137 +3,111 @@ import { bottom, right } from '../screen.ts';
 import { hex, sameColor, type Color } from '../colors.ts';
 import { points, TOLERANCE } from './rule.ts';
 
-/** A box with the name the spec gave it. */
+/** A box with the test id of its element. */
 export interface Named {
   name: string;
   box: Rect;
 }
 
-/**
- * What a spec file can say about elements. Each relation gets the elements in
- * the order the file lists them and returns what is wrong, if anything.
- * To add one, write it here: the loader and the schema check follow.
- */
-export interface Relation {
-  /** How many elements it takes. */
-  elements: 'two' | 'two or more' | 'one or more';
-  /** Extra settings it needs, as numbers. */
-  settings?: readonly string[];
-  optional?: readonly string[];
-  /** Whether it compares sizes, which an element that is partly scrolled away does not show on Android. */
-  sizes?: true;
-  check(elements: Named[], settings: Record<string, number>): string[];
-}
+/** What is wrong with the boxes of these elements, if anything. They come in the order the spec lists them. */
+export type Check = (elements: Named[]) => string[];
 
 /** Checks each element against the next one. */
 const pairs = (elements: Named[], check: (a: Named, b: Named) => string | undefined) =>
   elements.slice(1).flatMap((b, i) => check(elements[i]!, b) ?? []);
 
-const edges = (side: string, edge: (box: Rect) => number): Relation => ({
-  elements: 'two or more',
-  check: (elements) =>
-    pairs(elements, (a, b) => {
-      const off = Math.abs(edge(a.box) - edge(b.box));
-      return off > TOLERANCE ? `the ${side} edges of ${a.name} and ${b.name} are ${points(off)} apart` : undefined;
-    }),
-});
-
-/** What a spec says about the colours of elements. They are read from the screenshot. */
-export interface ColorRelation {
-  elements: 'one or more';
-  /** Which colour it is about. */
-  color: 'text' | 'background';
-}
-
-/** Each takes `is`, the name of a colour in the design tokens, so that one rule holds in light and dark mode. */
-export const colorRelations: Record<string, ColorRelation> = {
-  /** The text or icon inside the box. */
-  'text-color': { elements: 'one or more', color: 'text' },
-  /** What fills most of the box. */
-  background: { elements: 'one or more', color: 'background' },
+/** The space between two elements that follow each other. */
+const gaps = {
+  column: (a: Rect, b: Rect) => b.y - bottom(a),
+  row: (a: Rect, b: Rect) => b.x - right(a),
 };
+export type Arrangement = keyof typeof gaps;
+
+/** Each comes after the one before, without overlapping. It says nothing about the other direction. */
+export const inOrder = (arrangement: Arrangement, minGap = 0): Check => (elements) =>
+  pairs(elements, (a, b) => {
+    const space = gaps[arrangement](a.box, b.box);
+    const side = arrangement === 'column' ? 'below' : 'right of';
+    return space < minGap - TOLERANCE ? `${b.name} starts ${points(space)} ${side} ${a.name}, expected at least ${points(minGap)}` : undefined;
+  });
+
+export const equalSpacing = (arrangement: Arrangement): Check => (elements) => {
+  const spaces = elements.slice(1).map((b, i) => ({ between: `${elements[i]!.name} and ${b.name}`, space: gaps[arrangement](elements[i]!.box, b.box) }));
+  const [least, most] = extremes(spaces, ({ space }) => space);
+  return most.space - least.space > TOLERANCE
+    ? [`the gaps are not equal: ${points(least.space)} between ${least.between}, ${points(most.space)} between ${most.between}`]
+    : [];
+};
+
+/** The lines elements can share. `sizes` marks those that a partly hidden element does not show on Android. */
+export const edges = {
+  start: { of: (box: Rect) => box.x, called: 'start edges' },
+  end: { of: right, called: 'end edges' },
+  'center-x': { of: (box: Rect) => box.x + box.width / 2, called: 'horizontal centres', sizes: true },
+  top: { of: (box: Rect) => box.y, called: 'top edges', sizes: true },
+  bottom: { of: bottom, called: 'bottom edges', sizes: true },
+  'center-y': { of: (box: Rect) => box.y + box.height / 2, called: 'vertical centres', sizes: true },
+} as const;
+export type Edge = keyof typeof edges;
+export const EDGES_OF = { column: ['start', 'end', 'center-x'], row: ['top', 'bottom', 'center-y'] } as const;
+
+/** All share one line. The two that are furthest apart are reported, so small steps can't add up unseen. */
+export const aligned = (edge: Edge): Check => (elements) => {
+  const { of, called } = edges[edge];
+  const [least, most] = extremes(elements, ({ box }) => of(box));
+  const off = of(most.box) - of(least.box);
+  return off > TOLERANCE ? [`the ${called} of ${least.name} and ${most.name} are ${points(off)} apart`] : [];
+};
+
+const extremes = <T>(items: T[], value: (item: T) => number): [T, T] => {
+  const sorted = [...items].sort((a, b) => value(a) - value(b));
+  return [sorted[0]!, sorted.at(-1)!];
+};
+
+/** The first is completely inside the second. */
+export const inside: Check = ([inner, outer]) => {
+  const over = Math.max(
+    outer!.box.x - inner!.box.x,
+    outer!.box.y - inner!.box.y,
+    right(inner!.box) - right(outer!.box),
+    bottom(inner!.box) - bottom(outer!.box),
+  );
+  return over > TOLERANCE ? [`${inner!.name} sticks out of ${outer!.name} by ${points(over)}`] : [];
+};
+
+export const same = {
+  size: (elements) =>
+    pairs(elements, (a, b) =>
+      Math.abs(a.box.width - b.box.width) > TOLERANCE || Math.abs(a.box.height - b.box.height) > TOLERANCE
+        ? `${a.name} is ${size(a.box)}, but ${b.name} is ${size(b.box)}`
+        : undefined,
+    ),
+  /** For one-line texts this means: the same text size, with nothing cut. */
+  height: (elements) =>
+    pairs(elements, (a, b) =>
+      Math.abs(a.box.height - b.box.height) > TOLERANCE ? `${a.name} is ${points(a.box.height)} high, but ${b.name} is ${points(b.box.height)}` : undefined,
+    ),
+} satisfies Record<string, Check>;
+
+export const minSize = (width: number, height: number): Check => (elements) =>
+  elements
+    .filter(({ box }) => box.width < width - TOLERANCE || box.height < height - TOLERANCE)
+    .map(({ name, box }) => `${name} is ${size(box)}, expected at least ${width} × ${height}`);
+
+/** Width divided by height, such as 1 for a square. A picture whose box is another shape is stretched or cropped. */
+export const aspectRatio = (ratio: number): Check => (elements) =>
+  elements
+    // The height that goes with the width may be off by a rounding difference, however large the box is.
+    .filter(({ box }) => Math.abs(box.height - box.width / ratio) > TOLERANCE)
+    .map(({ name, box }) => `${name} is ${size(box)}, a ratio of ${(box.width / box.height).toFixed(2)}, expected ${ratio}`);
+
+const size = ({ width, height }: Rect) => `${points(width)} × ${points(height)}`;
+
+/** `text` is the text or icon inside the box, `background` what fills most of it. */
+export type ColorPart = 'text' | 'background';
 
 /** What is wrong with a colour, if anything. */
-export function checkColor(name: string, part: ColorRelation['color'], actual: Color, expected: Color, token: string): string | undefined {
+export function checkColor(name: string, part: ColorPart, actual: Color, expected: Color, token: string): string | undefined {
   if (sameColor(actual, expected)) return undefined;
-  return `the ${part === 'text' ? 'text' : 'background'} of ${name} is ${hex(actual)}, expected ${token}, ${hex(expected)}`;
+  return `the ${part} of ${name} is ${hex(actual)}, expected ${token}, ${hex(expected)}`;
 }
-
-export const relations: Record<string, Relation> = {
-  /** Each is below the one before, without overlapping. */
-  stacked: {
-    elements: 'two or more',
-    optional: ['gap'],
-    check: (elements, { gap = 0 }) =>
-      pairs(elements, (a, b) => {
-        const space = b.box.y - bottom(a.box);
-        return space < gap - TOLERANCE ? `${b.name} starts ${points(space)} below ${a.name}, expected at least ${points(gap)}` : undefined;
-      }),
-  },
-  /** Each is to the right of the one before, without overlapping. */
-  'in-row': {
-    elements: 'two or more',
-    optional: ['gap'],
-    check: (elements, { gap = 0 }) =>
-      pairs(elements, (a, b) => {
-        const space = b.box.x - right(a.box);
-        return space < gap - TOLERANCE ? `${b.name} starts ${points(space)} right of ${a.name}, expected at least ${points(gap)}` : undefined;
-      }),
-  },
-  'align-left': edges('left', (box) => box.x),
-  'align-right': edges('right', right),
-  /** The first is completely inside the second. */
-  inside: {
-    elements: 'two',
-    check([inner, outer]) {
-      const over = Math.max(
-        outer!.box.x - inner!.box.x,
-        outer!.box.y - inner!.box.y,
-        right(inner!.box) - right(outer!.box),
-        bottom(inner!.box) - bottom(outer!.box),
-      );
-      return over > TOLERANCE ? [`${inner!.name} sticks out of ${outer!.name} by ${points(over)}`] : [];
-    },
-  },
-  'same-size': {
-    elements: 'two or more',
-    sizes: true,
-    check: (elements) =>
-      pairs(elements, (a, b) =>
-        Math.abs(a.box.width - b.box.width) > TOLERANCE || Math.abs(a.box.height - b.box.height) > TOLERANCE
-          ? `${a.name} is ${points(a.box.width)} × ${points(a.box.height)}, but ${b.name} is ${points(b.box.width)} × ${points(b.box.height)}`
-          : undefined,
-      ),
-  },
-  /** The same height, whatever the width: for one-line texts, the same text size with nothing cut. */
-  'same-height': {
-    elements: 'two or more',
-    sizes: true,
-    check: (elements) =>
-      pairs(elements, (a, b) =>
-        Math.abs(a.box.height - b.box.height) > TOLERANCE
-          ? `${a.name} is ${points(a.box.height)} high, but ${b.name} is ${points(b.box.height)}`
-          : undefined,
-      ),
-  },
-  /** Width divided by height, such as 1 for a square. A picture whose box is another shape is stretched or cropped. */
-  'aspect-ratio': {
-    elements: 'one or more',
-    sizes: true,
-    settings: ['ratio'],
-    check: (elements, { ratio = 1 }) =>
-      elements
-        // The height that goes with the width may be off by a rounding difference, however large the box is.
-        .filter(({ box }) => Math.abs(box.height - box.width / ratio) > TOLERANCE)
-        .map(({ name, box }) => `${name} is ${points(box.width)} × ${points(box.height)}, a ratio of ${(box.width / box.height).toFixed(2)}, expected ${ratio}`),
-  },
-  'min-size': {
-    elements: 'one or more',
-    sizes: true,
-    settings: ['width', 'height'],
-    check: (elements, { width = 0, height = 0 }) =>
-      elements
-        .filter(({ box }) => box.width < width - TOLERANCE || box.height < height - TOLERANCE)
-        .map(({ name, box }) => `${name} is ${points(box.width)} × ${points(box.height)}, expected at least ${width} × ${height}`),
-  },
-};

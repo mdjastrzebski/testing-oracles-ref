@@ -1,0 +1,242 @@
+import type { Rect } from './capture/format.ts';
+import { colorsIn, schemeOf, withoutEdges } from './colors.ts';
+import type { Design } from './design.ts';
+import { aligned, aspectRatio, checkColor, edges, equalSpacing, inOrder, inside, minSize, same, type Check, type Named } from './rules/relations.ts';
+import type { Rule } from './rules/rule.ts';
+import { drawnOn, isAncestor, isControl, isDisabled, isEmpty, overlap, whyNotSeen, type Element, type Screen } from './screen.ts';
+import { isRepeated, repeatedOf, type ColorByState, type Declared, type Expectation, type Spec, type SpecRule } from './spec.ts';
+
+/** Whether a screen is one the spec is about: the element of its precondition is there, and on-screen. */
+export function appliesTo(spec: Spec, screen: Screen): boolean {
+  const { testId } = spec.elements.get(spec.visible)!;
+  return screen.elements.some(({ id, box }) => id === testId && !isEmpty(box) && overlap(box, screen.box) > 0);
+}
+
+/** The elements of a spec that these screens show inside a container with `scrolls`. One that is missing elsewhere may be scrolled away. */
+export function scrolledIn(spec: Spec, screens: Screen[]): Set<string> {
+  const containers = new Set([...spec.elements.values()].filter(({ scrolls }) => scrolls).map(({ testId }) => testId));
+  const found = new Set<string>();
+  if (!containers.size) return found;
+  for (const screen of screens.filter((candidate) => appliesTo(spec, candidate))) {
+    const around = screen.elements.filter(({ id }) => id && containers.has(id));
+    for (const declared of spec.elements.values()) {
+      if (found.has(declared.name)) continue;
+      const ids = isRepeated(declared) ? keysOf(spec, screen, declared).map((key) => fill(declared, key)) : [declared.testId];
+      if (screen.elements.some((element) => element.id && ids.includes(element.id) && around.some((container) => isAncestor(container, element)))) found.add(declared.name);
+    }
+  }
+  return found;
+}
+
+/** The rules of a spec, ready to check like the generic ones. `scrolled` are the elements that can be scrolled out of view. */
+export function specRules(spec: Spec, design: Design, scrolled = new Set<string>()): Rule[] {
+  return [
+    ...[...spec.elements.values()].map((element) => presence(spec, element, scrolled)),
+    ...spec.rules.flatMap((rule) =>
+      rule.expectations.map((expectation) => {
+        // A rule that asks for more than one thing has a result for each.
+        const name = `${spec.name}/${rule.id}${rule.expectations.length > 1 ? ` (${labelOf(expectation)})` : ''}`;
+        return expectation.check === 'color' ? toColorRule(spec, rule, name, expectation, design) : toLayoutRule(spec, rule, name, expectation);
+      }),
+    ),
+  ];
+}
+
+const labelOf = (expectation: Expectation) => (expectation.check === 'order' ? expectation.arrangement : expectation.check);
+
+const fill = ({ testId }: Declared, key: string) => testId.replace('{key}', key);
+
+const keyIn = ({ testId }: Declared, id: string): string | undefined => {
+  const [before, after] = testId.split('{key}') as [string, string];
+  return id.length > before.length + after.length && id.startsWith(before) && id.endsWith(after) ? id.slice(before.length, id.length - after.length) : undefined;
+};
+
+/**
+ * The keys of the repeated elements on a screen, such as `p13` for `cart-line-p13`.
+ * `cart-line-p13-name` fits `cart-line-{key}` too, so an id that is declared as
+ * a part, or as an element of its own, does not count.
+ */
+function keysOf(spec: Spec, screen: Screen, declared: Declared): string[] {
+  const repeated = spec.elements.get(repeatedOf(declared)!)!;
+  const others = [...spec.elements.values()].filter((other) => other !== repeated && (other.owner === repeated.name || !isRepeated(other)));
+  const isOther = (id: string) => others.some((other) => (isRepeated(other) ? keyIn(other, id) !== undefined : other.testId === id));
+  return [...new Set(screen.elements.flatMap(({ id }) => (id && !isOther(id) ? (keyIn(repeated, id) ?? []) : [])))];
+}
+
+type Found = { state: 'found'; target: Named & { element?: Element } } | { state: 'absent' | 'hidden' | 'unclear'; why: string };
+
+/** Finds an element by its name in the spec, or says why it can't. `key` is the repeated element the rule is checked for. */
+function find(spec: Spec, screen: Screen, name: string, key: string): Found {
+  if (name.startsWith('$system.')) {
+    const regions: Record<string, Rect | undefined> = {
+      '$system.screen': screen.box,
+      '$system.header': screen.header,
+      '$system.tab-bar': screen.tabBar,
+      '$system.keyboard': screen.keyboard,
+    };
+    const box = regions[name];
+    return box ? { state: 'found', target: { name, box } } : { state: 'unclear', why: `no ${name}` };
+  }
+  const id = fill(spec.elements.get(name)!, key);
+  const [element, ...more] = screen.elements.filter((candidate) => candidate.id === id);
+  if (!element) return { state: 'absent', why: `no ${id}` };
+  if (more.length) return { state: 'unclear', why: `${more.length + 1} elements are called ${id}` };
+  if (isEmpty(element.box)) return { state: 'hidden', why: `${id} is scrolled away` };
+  return { state: 'found', target: { name: id, box: element.box, element } };
+}
+
+/** An element without `?` must be on the screen, unless it may be scrolled out of view. */
+function presence(spec: Spec, declared: Declared, scrolled: Set<string>): Rule {
+  const name = `${spec.name}: ${declared.name}`;
+  return {
+    name,
+    check(screen) {
+      const exists = (id: string) => screen.elements.some((element) => element.id === id);
+      // Of repeated elements there can be none. The parts of each one that is there must be there too.
+      if (isRepeated(declared) && !declared.owner) {
+        return { findings: [], ...(keysOf(spec, screen, declared).length ? {} : { notChecked: `no ${declared.testId} was on the screen` }) };
+      }
+      const keys = declared.owner ? keysOf(spec, screen, declared) : [''];
+      const missing = keys.filter((key) => !exists(fill(declared, key)));
+      if (declared.optional) return { findings: [], ...(missing.length < keys.length ? {} : { notChecked: `no ${declared.testId} was on the screen` }) };
+      if (!keys.length) return { findings: [], notChecked: `no ${spec.elements.get(declared.owner!)!.testId} was on the screen` };
+
+      const mayBeAway = (key: string) => {
+        if (!declared.owner) return scrolled.has(declared.name);
+        const owner = screen.elements.find(({ id }) => id === fill(spec.elements.get(declared.owner!)!, key))!;
+        return isEmpty(owner.box) || Boolean(owner.cut?.height || owner.cut?.width);
+      };
+      const lost = missing.filter((key) => !mayBeAway(key));
+      return {
+        findings: lost.map((key) => ({ rule: name, elements: { [fill(declared, key)]: { x: 0, y: 0, width: 0, height: 0 } }, message: `${fill(declared, key)} is missing` })),
+        ...(missing.length && missing.length === keys.length && !lost.length ? { notChecked: `${declared.testId} may be scrolled away` } : {}),
+      };
+    },
+  };
+}
+
+/** The keys a rule is checked for: one for each repeated element, or a single empty one. */
+function keysFor(spec: Spec, screen: Screen, names: string[]): string[] {
+  const repeated = names.map((name) => spec.elements.get(name)).find(repeatedOf);
+  return repeated ? keysOf(spec, screen, repeated) : [''];
+}
+
+interface LayoutCheck {
+  check: Check;
+  /** Looks at each element alone, so the others don't matter. */
+  each?: true;
+  /** How many elements it takes to compare. */
+  least: number;
+  /** Compares sizes, which an element that is partly scrolled away does not show on Android. */
+  sizes?: boolean;
+}
+
+function layoutCheck(expectation: Exclude<Expectation, { check: 'color' }>): LayoutCheck {
+  switch (expectation.check) {
+    case 'order':
+      return { check: inOrder(expectation.arrangement, expectation.minGap), least: 2 };
+    case 'spacing':
+      return { check: equalSpacing(expectation.arrangement), least: 3 };
+    case 'align':
+      return { check: aligned(expectation.edge), least: 2, sizes: 'sizes' in edges[expectation.edge] };
+    case 'inside':
+      return { check: inside, each: true, least: 1 };
+    case 'same':
+      return { check: same[expectation.what], least: 2, sizes: true };
+    case 'min-size':
+      return { check: minSize(expectation.width, expectation.height), each: true, least: 1, sizes: true };
+    case 'aspect-ratio':
+      return { check: aspectRatio(expectation.ratio), each: true, least: 1, sizes: true };
+  }
+}
+
+function toLayoutRule(spec: Spec, rule: SpecRule, name: string, expectation: Exclude<Expectation, { check: 'color' }>): Rule {
+  const { check, each, least, sizes } = layoutCheck(expectation);
+  const container = expectation.check === 'inside' ? expectation.container : undefined;
+  return {
+    name,
+    check(screen) {
+      const reasons = new Set<string>();
+      let complete = false;
+      const findings = keysFor(spec, screen, [...rule.elements, ...(container ? [container] : [])]).flatMap((key) => {
+        let all = true;
+        const usable = (element: string): Named | undefined => {
+          const found = find(spec, screen, element, key);
+          if (found.state === 'found') {
+            const { name: id, box, element: shown } = found.target;
+            if (!sizes || !(shown?.cut?.width || shown?.cut?.height)) return { name: id, box };
+            reasons.add(`${id} is partly scrolled away`);
+          } else if (found.state === 'absent' && spec.elements.get(element)?.optional) return undefined;
+          else reasons.add(found.why);
+          all = false;
+          return undefined;
+        };
+        const outer = container && usable(container);
+        const targets = rule.elements.flatMap((element) => usable(element) ?? []);
+        if (container ? !outer || !targets.length : targets.length < least) return [];
+        // Equal gaps can only be judged with nothing left out in between.
+        if (expectation.check === 'spacing' && !all) return [];
+        if (all) complete = true;
+        const groups = each ? targets.map((target) => [target, ...(outer ? [outer] : [])]) : [targets];
+        return groups.flatMap((group) =>
+          check(group).map((message) => ({
+            rule: name,
+            elements: Object.fromEntries(group.map((element) => [element.name, element.box])),
+            message: rule.why ? `${message} (${rule.why})` : message,
+          })),
+        );
+      });
+      return complete ? { findings } : { findings, notChecked: [...reasons].join(', ') || 'none of its elements were on the screen' };
+    },
+  };
+}
+
+/** The colour a spec wants in the state an element is in, if any. What is disabled is often faded, so it needs a colour of its own. */
+function colorFor(is: ColorByState, element: Element): { token: string; state?: string } | undefined {
+  if (isDisabled(element)) return is.disabled ? { token: is.disabled, state: 'disabled' } : undefined;
+  for (const state of ['checked', 'selected'] as const) if (element[state] && is[state]) return { token: is[state], state };
+  return { token: is.default };
+}
+
+function toColorRule(spec: Spec, rule: SpecRule, name: string, { part, is }: Extract<Expectation, { check: 'color' }>, { colors }: Design): Rule {
+  return {
+    name,
+    check(screen) {
+      const { pixels } = screen;
+      if (!pixels) return { findings: [], notChecked: 'the capture has no screenshot' };
+      const palette = colors[schemeOf(pixels, screen.box, colors)]!;
+      const reasons = new Set<string>();
+      let complete = false;
+      const findings = keysFor(spec, screen, rule.elements).flatMap((key) => {
+        let checked = 0;
+        let all = true;
+        const skip = (why: string) => {
+          reasons.add(why);
+          all = false;
+          return [];
+        };
+        const found = rule.elements.flatMap((written) => {
+          const result = find(spec, screen, written, key);
+          if (result.state === 'absent' && spec.elements.get(written)!.optional) return [];
+          if (result.state !== 'found') return skip(result.why);
+          const { name: id, box } = result.target;
+          const element = result.target.element!;
+          const wanted = colorFor(is, element);
+          if (!wanted) return skip(`${id} is disabled`);
+          const hidden = whyNotSeen(screen, element);
+          if (hidden) return skip(`${id}: ${hidden}`);
+          // A button can fill more of a bar than the bar itself does.
+          const onTop = part === 'background' ? drawnOn(screen, element).map((other) => other.box) : [];
+          const actual = colorsIn(pixels, isControl(element) ? withoutEdges(box) : box, onTop)?.[part];
+          if (actual === undefined) return skip(`${id}: it has no plain background`);
+          checked++;
+          const message = checkColor(wanted.state ? `${id} (${wanted.state})` : id, part, actual, palette[wanted.token]!, wanted.token);
+          return message ? [{ rule: name, elements: { [id]: box }, message: rule.why ? `${message} (${rule.why})` : message }] : [];
+        });
+        if (all && checked) complete = true;
+        return found;
+      });
+      return complete ? { findings } : { findings, notChecked: [...reasons].join(', ') || 'none of its elements were on the screen' };
+    },
+  };
+}

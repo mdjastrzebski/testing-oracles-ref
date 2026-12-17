@@ -6,7 +6,7 @@ export const TOLERANCE = 1;
 
 /** One broken rule on one screen. */
 export interface Finding {
-  /** The rule's name, such as `overlap` or `cart: align-right`. */
+  /** The rule's name, such as `overlap` or `cart/summary-column`. */
   rule: string;
   /** The elements involved, by name, with their boxes as evidence. */
   elements: Record<string, Rect>;

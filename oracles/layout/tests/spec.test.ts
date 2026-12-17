@@ -1,23 +1,167 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import type { Rect } from '../src/capture/format.ts';
+import { loadDesign } from '../src/design.ts';
+import type { Element, Screen } from '../src/screen.ts';
+import { appliesTo, scrolledIn, specRules } from '../src/spec-rules.ts';
 import { parseSpec } from '../src/spec.ts';
 
-const spec = (rules: string) => () => parseSpec(`screen: s\nwhen: w\nrules:\n  - ${rules}\n`, 's.layout.yaml');
+const design = await loadDesign(new URL('../design.yaml', import.meta.url).pathname);
 
-test('reads relations, settings and reasons', () => {
-  assert.deepEqual(spec('min-size: [a]\n    width: 44\n    height: 44\n    why: touch')().rules, [
-    { relation: 'min-size', elements: ['a'], settings: { width: 44, height: 44 }, why: 'touch' },
+const ELEMENTS = `
+  $a: { test-id: "a" }
+  $b: { test-id: "b" }
+  $c?: { test-id: "c" }
+  $list: { test-id: "list", scrolls: true }
+  $row: { test-id: "row-{key}" }
+  $row.name: { test-id: "row-{key}-name" }
+  $row.note?: { test-id: "row-{key}-note" }
+  $row-error?: { test-id: "row-error" }`;
+
+const parse = ({ rule = '{ expect: $a, inside: $b }', elements = ELEMENTS, precondition = '{ visible: $a }', head = 'version: 0\nname: s' } = {}) =>
+  parseSpec(`${head}\nprecondition: ${precondition}\nelements:${elements}\nrules:\n  the-rule: ${rule}\n`, 's.layout.yaml', design);
+
+test('reads elements, settings and reasons', () => {
+  const { elements, rules } = parse({ rule: '{ expect: $row.name, min-size: size.touch, why: touch }' });
+  assert.deepEqual(elements.get('$c'), { name: '$c', testId: 'c', optional: true, scrolls: false });
+  assert.deepEqual(elements.get('$row.name'), { name: '$row.name', testId: 'row-{key}-name', optional: false, scrolls: false, owner: '$row' });
+  assert.deepEqual(rules, [{ id: 'the-rule', elements: ['$row.name'], expectations: [{ check: 'min-size', width: 44, height: 44 }], why: 'touch' }]);
+});
+
+test('a column can also ask for an alignment, a gap and equal spacing', () => {
+  assert.deepEqual(parse({ rule: '{ column: [$a, $b, $c], align: end, min-gap: space.sm, spacing: equal }' }).rules[0]!.expectations, [
+    { check: 'order', arrangement: 'column', minGap: 8 },
+    { check: 'align', edge: 'end' },
+    { check: 'spacing', arrangement: 'column' },
   ]);
 });
 
-for (const [what, rules, message] of [
-  ['an unknown relation', 'alignright: [a, b]', /needs exactly one of/],
-  ['an unknown setting', 'stacked: [a, b]\n    gapp: 8', /does not know "gapp"/],
-  ['a missing setting', 'min-size: [a]\n    width: 44', /needs "height"/],
-  ['too few elements', 'stacked: [a]', /takes two or more/],
-  ['too many elements', 'inside: [a, b, c]', /takes two elements/],
-  ['a setting that is not a number', 'stacked: [a, b]\n    gap: ">= 8"', /must be a number/],
+for (const [what, rule, message] of [
+  ['an unknown check', '{ expect: $a, insde: $b }', /the-rule: does not know "insde"/],
+  ['no check', '{ expect: $a }', /needs exactly one of align/],
+  ['two checks in one rule', '{ expect: $a, inside: $b, min-size: 44 }', /needs exactly one of align/],
+  ['two lists', '{ row: [$a, $b], column: [$a, $b] }', /needs exactly one of expect, column, row/],
+  ['an element that is not declared', '{ expect: $aa, inside: $b }', /\$aa is not declared/],
+  ['a test id in place of an element', '{ expect: a, inside: $b }', /those start with \$/],
+  ['a part of the phone that does not exist', '{ column: [$a, $system.tabbar] }', /there is no \$system\.tabbar/],
+  ['too few elements', '{ column: [$a] }', /column needs at least 2/],
+  ['spacing between two elements', '{ column: [$a, $b], spacing: equal }', /spacing needs at least 3/],
+  ['an element listed twice', '{ column: [$a, $a] }', /twice/],
+  ['an alignment of the other direction', '{ row: [$a, $b], align: end }', /align must be top, bottom, center-y/],
+  ['a baseline, for now', '{ row: [$a, $b], align: baseline }', /not supported yet/],
+  ['a gap without a direction', '{ expect: [$a, $b], align: end, min-gap: 8 }', /does not know "min-gap"/],
+  ['a size the design does not have', '{ expect: $a, min-size: size.tuch }', /no size "size.tuch"/],
+  ['a colour the design does not have', '{ expect: $a, background: color.pink }', /has no colour "pink"/],
+  ['a colour without its prefix', '{ expect: $a, background: primary }', /such as color\.primary/],
+  ['a state that does not exist', '{ expect: $a, background: { default: color.text, hovered: color.text } }', /does not know the state "hovered"/],
+  ['states without a default', '{ expect: $a, background: { selected: color.text } }', /needs a "default" colour/],
 ] as const) {
-  test(`refuses ${what}`, () => assert.throws(spec(rules), message));
+  test(`refuses ${what}`, () => assert.throws(() => parse({ rule }), message));
 }
+
+for (const [what, change, message] of [
+  ['another version', { head: 'version: 1\nname: s' }, /needs "version: 0"/],
+  ['an unknown part', { head: 'version: 0\nname: s\nscreen: s' }, /does not know "screen"/],
+  ['a precondition that is not declared', { precondition: '{ visible: $x }' }, /precondition: \$x is not declared/],
+  ['a repeated element as the precondition', { precondition: '{ visible: $row }' }, /\$row is a repeated element/],
+  ['a part without its repeated element', { elements: `${ELEMENTS}\n  $line.name: { test-id: "line-{key}-name" }` }, /\$line\.name: needs \$line to be declared/],
+  ['a way to find elements that is not supported', { elements: `${ELEMENTS}\n  $x: { label: "Close" }` }, /does not know "label"/],
+  ['the same test id twice', { elements: `${ELEMENTS}\n  $x: { test-id: "a" }` }, /same test-id as \$a/],
+  ['an element declared twice', { elements: `${ELEMENTS}\n  $c: { test-id: "d" }` }, /\$c: is declared twice/],
+  ['a rule that mixes two repeated elements', { elements: `${ELEMENTS}\n  $x: { test-id: "x-{key}" }`, rule: '{ expect: [$x, $row], align: end }' }, /can't mix the repeated elements/],
+] as const) {
+  test(`refuses ${what}`, () => assert.throws(() => parse(change), message));
+}
+
+/** A screen with these elements. A name such as `list>row-1` puts one inside another. */
+function screen(boxes: Record<string, [x: number, y: number, width: number, height: number]>, more: Partial<Screen> = {}): Screen {
+  const elements: Element[] = [];
+  for (const [path, [x, y, width, height]] of Object.entries(boxes)) {
+    const [id, parentId] = path.split('>').reverse() as [string, string?];
+    const parent = elements.find((element) => element.id === parentId);
+    elements.push({ id, kind: 'text', label: id, box: { x, y, width, height }, focused: false, disabled: false, selected: false, checked: false, ...(parent ? { parent } : {}) });
+  }
+  return { box: { x: 0, y: 0, width: 400, height: 800 } as Rect, elements, trimmed: false, interrupted: false, scrolled: false, ...more };
+}
+
+const A = { a: [0, 0, 100, 20], b: [0, 30, 100, 20], list: [0, 100, 400, 400] } satisfies Parameters<typeof screen>[0];
+
+/** What the rules find on one screen. The others tell where elements usually are. */
+function check(rule: string | undefined, shown: Screen, others: Screen[] = []) {
+  const spec = parse(rule ? { rule } : {});
+  const results = specRules(spec, design, scrolledIn(spec, [shown, ...others])).map((r) => ({ name: r.name, ...r.check(shown) }));
+  const about = (test: (name: string) => boolean) => {
+    const some = results.filter(({ name }) => test(name));
+    return { findings: some.flatMap(({ findings }) => findings.map(({ message }) => message)), notChecked: some.flatMap(({ notChecked }) => notChecked ?? []) };
+  };
+  return { rule: about((name) => name.startsWith('s/')), presence: about((name) => name.startsWith('s: ')) };
+}
+
+test('applies only when the element of its precondition is on the screen', () => {
+  const spec = parse();
+  assert.ok(appliesTo(spec, screen(A)));
+  assert.ok(!appliesTo(spec, screen({ ...A, a: [0, 900, 100, 20] })));
+  assert.ok(!appliesTo(spec, screen({ b: A.b })));
+});
+
+test('a required element that is missing fails, an optional one does not', () => {
+  assert.deepEqual(check(undefined, screen(A)).presence.findings, []);
+  assert.deepEqual(check(undefined, screen({ a: A.a, list: A.list })).presence.findings, ['b is missing']);
+});
+
+test('a missing element that other screens show in a container that scrolls is not checked', () => {
+  const without = screen({ a: A.a, list: A.list });
+  const inList = screen({ a: A.a, list: A.list, 'list>b': A.b });
+  const { findings, notChecked } = check(undefined, without, [inList]).presence;
+  assert.deepEqual(findings, []);
+  assert.ok(notChecked.includes('b may be scrolled away'));
+  assert.deepEqual(check(undefined, without, [screen(A)]).presence.findings, ['b is missing'], 'elsewhere it is outside of the list');
+});
+
+test('there can be no repeated elements, but each one needs its parts', () => {
+  const rows = { ...A, 'row-1': [0, 100, 400, 50], 'row-1-name': [0, 100, 50, 20], 'row-2': [0, 160, 400, 50] } satisfies Parameters<typeof screen>[0];
+  assert.deepEqual(check(undefined, screen(rows)).presence.findings, ['row-2-name is missing']);
+  const cut = screen(rows);
+  cut.elements.find(({ id }) => id === 'row-2')!.cut = { width: false, height: true };
+  assert.deepEqual(check(undefined, cut).presence.findings, [], 'it may be in the part that is scrolled away');
+});
+
+test('an element of its own and a declared part are no repeated elements', () => {
+  const rows = screen({ ...A, 'row-1': [0, 100, 50, 50], 'row-1-name': [0, 100, 10, 10], 'row-error': [0, 200, 10, 10] });
+  assert.deepEqual(check('{ expect: $row, min-size: 44 }', rows).rule, { findings: [], notChecked: [] });
+});
+
+test('an optional element that is not there is left out', () => {
+  const rule = '{ column: [$a, $c, $b] }';
+  assert.deepEqual(check(rule, screen(A)).rule, { findings: [], notChecked: [] });
+  assert.equal(check(rule, screen({ ...A, c: [0, 40, 100, 20] })).rule.findings.length, 1);
+});
+
+test('what is left is still checked when an element is missing, and the rule does not count as checked', () => {
+  const { findings, notChecked } = check('{ expect: [$a, $b], min-size: 44 }', screen({ a: A.a, list: A.list })).rule;
+  assert.deepEqual(findings, ['a is 100 pt × 20 pt, expected at least 44 × 44']);
+  assert.deepEqual(notChecked, ['no b']);
+});
+
+test('a row only asks for the order', () => {
+  assert.deepEqual(check('{ row: [$a, $b] }', screen({ ...A, b: [100, 300, 100, 20] })).rule.findings, []);
+  assert.deepEqual(check('{ row: [$a, $b] }', screen({ ...A, b: [90, 0, 100, 20] })).rule.findings, ['b starts -10 pt right of a, expected at least 0 pt']);
+});
+
+test('alignment: small steps between neighbours do not hide a large one', () => {
+  const shown = screen({ ...A, b: [0.9, 30, 100, 20], c: [1.8, 60, 100, 20] });
+  assert.deepEqual(check('{ expect: [$a, $b, $c], align: start }', shown).rule.findings, ['the start edges of a and c are 1.8 pt apart']);
+});
+
+test('alignment: centres', () => {
+  const shown = screen({ ...A, b: [120, 5, 10, 10] });
+  assert.deepEqual(check('{ row: [$a, $b], align: center-y }', shown).rule.findings, []);
+  assert.deepEqual(check('{ row: [$a, $b], align: top }', shown).rule.findings, ['the top edges of a and b are 5 pt apart']);
+});
+
+test('equal spacing', () => {
+  const rule = '{ column: [$a, $b, $c], spacing: equal }';
+  assert.deepEqual(check(rule, screen({ ...A, c: [0, 60, 100, 20] })).rule.findings, []);
+  assert.deepEqual(check(rule, screen({ ...A, c: [0, 70, 100, 20] })).rule.findings, ['the gaps are not equal: 10 pt between a and b, 20 pt between b and c']);
+});

@@ -11,6 +11,8 @@ export interface Design {
   styles: Record<Platform, TextStyle[]>;
   /** The app's colours by scheme, such as `light`, and then by name, such as `primary`. */
   colors: Record<string, Record<string, Color>>;
+  /** Lengths in points, by the name specs use, such as `space.sm`. */
+  sizes: Record<string, number>;
   /** The lines a text keeps when the design shortens it, or nothing when it must fit. */
   mayShorten(id: string | undefined): number | undefined;
 }
@@ -22,6 +24,8 @@ interface DesignFile {
   tokens: string;
   'text-styles': string;
   colors: string;
+  space: string;
+  size: Record<string, string>;
   fonts: Record<string, string | Record<Platform, string>>;
   'may-shorten'?: Record<string, number>;
 }
@@ -44,6 +48,12 @@ export async function loadDesign(file: string): Promise<Design> {
       return { name, fontSize, lineHeight, widths, spacing: letterSpacing };
     });
 
+  const length = (name: string, value: unknown) => (typeof value === 'number' ? value : fail(`${config.tokens}: "${name}" is not a number`));
+  const sizes = Object.fromEntries([
+    ...Object.entries(exported(config.space) as Record<string, unknown>).map(([name, value]) => [`space.${name}`, length(name, value)]),
+    ...Object.entries(config.size).map(([name, token]) => [`size.${name}`, length(token, exported(token))]),
+  ]) as Record<string, number>;
+
   const shortened = Object.entries(config['may-shorten'] ?? {}).map(([pattern, lines]) => ({
     regex: new RegExp(`^${pattern.split('*').map((part) => part.replace(/[^\w-]/g, '\\$&')).join('.+')}$`),
     lines,
@@ -53,6 +63,7 @@ export async function loadDesign(file: string): Promise<Design> {
     colors: Object.fromEntries(
       Object.entries(colorTokens).map(([scheme, colors]) => [scheme, Object.fromEntries(Object.entries(colors).map(([name, value]) => [name, parseHex(value)]))]),
     ),
+    sizes,
     mayShorten: (id) => (id ? shortened.find(({ regex }) => regex.test(id))?.lines : undefined),
   };
 }

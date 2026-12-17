@@ -115,7 +115,7 @@ large-text-clipped:
     - { rule: cart/prices-match-amounts (same), on: cart-subtotal }
   explains:
     # Rows of a fixed height leave uneven gaps, at any text size.
-    - { rule: cart/summary-column (spacing), on: cart-subtotal }
+    - { rule: cart/summary-column (gap), on: cart-subtotal }
 description-faint:
   what: The product description is too pale
   kind: Contrast

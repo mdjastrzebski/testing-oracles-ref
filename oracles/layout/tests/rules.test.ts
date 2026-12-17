@@ -87,7 +87,7 @@ test('spec: amounts that are not aligned', () => {
 
 const moved = (dx: number, dy: number) => (box: Rect) => ({ x: box.x + dx, y: box.y + dy });
 for (const [what, sample, id, change, rule] of [
-  ['uneven gaps in the summary', 'cart-full-discount', 'cart-shipping', moved(0, 4), 'cart/summary-column (spacing)'],
+  ['uneven gaps in the summary', 'cart-full-discount', 'cart-shipping', moved(0, 4), 'cart/summary-column (gap)'],
   ['a checkout button that is off centre', 'cart-full-discount', 'cart-checkout', moved(6, 0), 'cart/checkout-is-centred (align)'],
   ['a promo button that is lower than its field', 'cart-full-keyboard', 'promo-apply', moved(0, 5), 'cart/promo-row (align)'],
   ['a Remove button that has slipped down', 'cart-full-discount', 'cart-line-p13-remove', moved(0, 5), 'cart/line-controls (align)'],

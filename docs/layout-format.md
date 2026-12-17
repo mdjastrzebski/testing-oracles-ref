@@ -76,8 +76,15 @@ require matching edges or centres too. Both arrangements accept these settings.
 | Setting | Means |
 |---|---|
 | `align` | In a column `start`, `end` or `center-x`. In a row `top`, `bottom` or `center-y` |
-| `min-gap: space.sm` | At least this much space between neighbours |
-| `spacing: equal` | The same space between all. Needs three elements |
+| `gap: space.sm` or `gap: 8` | Exactly this much space between neighbours |
+| `gap: { min: space.sm, max: space.lg }` | Each gap is within these bounds. Either bound may be omitted |
+| `gap: equal` | All gaps are equal. Requires at least three elements |
+| `gap: { equal: true, min: space.sm }` | Equal gaps with a minimum. A maximum also works |
+
+Gaps are measured edge to edge along the row or column. An absent optional
+element leaves its neighbours next to each other. The oracle checks bounds
+even when only one gap remains. Each bound and the difference between the
+largest and smallest gaps allow one point of rounding.
 
 **Other checks** start with `expect` for one element or a list. Include one or
 more of these assertions in the same rule.

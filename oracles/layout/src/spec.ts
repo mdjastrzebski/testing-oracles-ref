@@ -6,7 +6,7 @@ import type { Design } from './design.ts';
 import { genericRules } from './rules/generic.ts';
 import { readable } from './rules/contrast.ts';
 import { textFit } from './rules/text-fit.ts';
-import { EDGES_OF, edges, same, type Arrangement, type Edge } from './rules/relations.ts';
+import { EDGES_OF, edges, same, type Arrangement, type Edge, type Gap } from './rules/relations.ts';
 
 /** The states of a control that can have a colour of their own. `default` is for all the others. */
 const STATES = ['default', 'selected', 'checked', 'disabled'] as const;
@@ -30,8 +30,8 @@ export interface Declared {
 
 /** One thing that a rule asks for. */
 export type Expectation =
-  | { check: 'order'; arrangement: Arrangement; minGap: number }
-  | { check: 'spacing'; arrangement: Arrangement }
+  | { check: 'order'; arrangement: Arrangement }
+  | { check: 'gap'; arrangement: Arrangement; gap: Gap }
   | { check: 'align'; edge: Edge }
   | { check: 'inside'; container: string }
   | { check: 'same'; what: keyof typeof same }
@@ -169,6 +169,25 @@ function parseRule(
     if (typeof length === 'string') return (Object.hasOwn(design.sizes, length) ? design.sizes[length] : undefined) ?? fail(`the design has no size "${length}", only ${Object.keys(design.sizes).join(', ')}`);
     return fail(`${what} must be a number of points or a size such as space.sm`);
   };
+  const gap = (asked: unknown): Gap => {
+    if (asked === 'equal') asked = { equal: true };
+    if (!isRecord(asked)) {
+      const exact = size(asked, 'gap');
+      return { min: exact, max: exact };
+    }
+    only(asked, ['min', 'max', 'equal'], fail);
+    if (!Object.keys(asked).length) fail('gap needs min, max or equal');
+    const result: Gap = {};
+    if ('min' in asked) result.min = size(asked.min, 'gap.min');
+    if ('max' in asked) result.max = size(asked.max, 'gap.max');
+    if (result.min !== undefined && result.max !== undefined && result.min > result.max) fail('gap.min cannot exceed gap.max');
+    if ('equal' in asked) {
+      if (asked.equal !== true) fail('gap.equal must be true');
+      atLeast(3, 'equal gap');
+      result.equal = true;
+    }
+    return result;
+  };
   const edge = (allowed: readonly string[]): Edge => {
     const { align } = value;
     if (align === 'baseline') fail('"align: baseline" is not supported yet');
@@ -191,15 +210,11 @@ function parseRule(
 
   const expectations: Expectation[] = [];
   if (subject !== 'expect') {
-    only(value, [subject, 'align', 'min-gap', 'spacing', 'why'], fail);
+    only(value, [subject, 'align', 'gap', 'why'], fail);
     atLeast(2, subject);
-    expectations.push({ check: 'order', arrangement: subject, minGap: 'min-gap' in value ? size(value['min-gap'], 'min-gap') : 0 });
+    expectations.push({ check: 'order', arrangement: subject });
     if ('align' in value) expectations.push({ check: 'align', edge: edge(EDGES_OF[subject]) });
-    if ('spacing' in value) {
-      if (value.spacing !== 'equal') fail('spacing can only be equal');
-      atLeast(3, 'spacing');
-      expectations.push({ check: 'spacing', arrangement: subject });
-    }
+    if ('gap' in value) expectations.push({ check: 'gap', arrangement: subject, gap: gap(value.gap) });
   } else {
     only(value, ['expect', ...EXPECTS, 'why'], fail);
     const asked = EXPECTS.filter((key) => key in value);

@@ -27,12 +27,12 @@ export type Arrangement = keyof typeof gaps;
 const EPSILON = 1e-9;
 
 /** A row shares a vertical span, a column a horizontal one. A staircase of overlapping neighbours can still wrap. */
-export const inOrder = (arrangement: Arrangement, minGap = 0): Check => (elements) => {
+export const inOrder = (arrangement: Arrangement): Check => (elements) => {
   const column = arrangement === 'column';
   const findings = pairs(elements, (a, b) => {
     const space = gaps[arrangement](a.box, b.box);
     const side = column ? 'below' : 'right of';
-    return space < minGap - TOLERANCE ? `${b.name} starts ${points(space)} ${side} ${a.name}, expected at least ${points(minGap)}` : undefined;
+    return space < -TOLERANCE - EPSILON ? `${b.name} starts ${points(space)} ${side} ${a.name}, expected at least 0 pt` : undefined;
   });
   const start = ({ box }: Named) => column ? box.x : box.y;
   const end = ({ box }: Named) => column ? right(box) : bottom(box);
@@ -43,12 +43,27 @@ export const inOrder = (arrangement: Arrangement, minGap = 0): Check => (element
   return findings.length ? [findings.join('; ')] : [];
 };
 
-export const equalSpacing = (arrangement: Arrangement): Check => (elements) => {
+export interface Gap {
+  min?: number;
+  max?: number;
+  equal?: true;
+}
+
+export const checkGap = (arrangement: Arrangement, { min, max, equal }: Gap): Check => (elements) => {
   const spaces = elements.slice(1).map((b, i) => ({ between: `${elements[i]!.name} and ${b.name}`, space: gaps[arrangement](elements[i]!.box, b.box) }));
   const [least, most] = extremes(spaces, ({ space }) => space);
-  return most.space - least.space > TOLERANCE
-    ? [`the gaps are not equal: ${points(least.space)} between ${least.between}, ${points(most.space)} between ${most.between}`]
-    : [];
+  const problems: string[] = [];
+  if (min !== undefined && least.space < min - TOLERANCE - EPSILON) {
+    problems.push(`gap of ${points(least.space)} between ${least.between}, expected ${min === max ? '' : 'at least '}${points(min)}`);
+  }
+  if (max !== undefined && most.space > max + TOLERANCE + EPSILON) {
+    problems.push(`gap of ${points(most.space)} between ${most.between}, expected ${min === max ? '' : 'at most '}${points(max)}`);
+  }
+  if (equal && most.space - least.space > TOLERANCE + EPSILON) {
+    problems.push(`the gaps are not equal: ${points(least.space)} between ${least.between}, ${points(most.space)} between ${most.between}`);
+  }
+  // The run groups findings by assertion and elements. Keep every broken bound in that finding.
+  return problems.length ? [problems.join('; ')] : [];
 };
 
 /** The lines elements can share. `sizes` marks those that a partly hidden element does not show on Android. */

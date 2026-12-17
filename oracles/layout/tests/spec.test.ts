@@ -35,10 +35,10 @@ test('reads elements, settings and reasons', () => {
 });
 
 test('a column can also ask for an alignment, a gap and equal spacing', () => {
-  assert.deepEqual(parse({ rule: '{ column: [$a, $b, $c], align: end, min-gap: space.sm, spacing: equal }' }).rules[0]!.expectations, [
-    { check: 'order', arrangement: 'column', minGap: 8 },
+  assert.deepEqual(parse({ rule: '{ column: [$a, $b, $c], align: end, gap: { min: space.sm, equal: true } }' }).rules[0]!.expectations, [
+    { check: 'order', arrangement: 'column' },
     { check: 'align', edge: 'end' },
-    { check: 'spacing', arrangement: 'column' },
+    { check: 'gap', arrangement: 'column', gap: { min: 8, equal: true } },
   ]);
 });
 
@@ -51,11 +51,20 @@ for (const [what, rule, message] of [
   ['a test id in place of an element', '{ expect: a, inside: $b }', /those start with \$/],
   ['a part of the phone that does not exist', '{ column: [$a, $system.tabbar] }', /there is no \$system\.tabbar/],
   ['too few elements', '{ column: [$a] }', /column needs at least 2/],
-  ['spacing between two elements', '{ column: [$a, $b], spacing: equal }', /spacing needs at least 3/],
+  ['the old spacing setting', '{ column: [$a, $b, $c], spacing: equal }', /does not know "spacing"/],
+  ['the old min-gap setting', '{ row: [$a, $b], min-gap: 8 }', /does not know "min-gap"/],
+  ['equal gaps between two elements', '{ column: [$a, $b], gap: equal }', /equal gap needs at least 3/],
+  ['an empty gap', '{ row: [$a, $b], gap: {} }', /gap needs min, max or equal/],
+  ['an unknown gap field', '{ row: [$a, $b], gap: { exact: 8 } }', /does not know "exact"/],
+  ['an inverted gap', '{ row: [$a, $b], gap: { min: space.lg, max: 8 } }', /gap.min cannot exceed gap.max/],
+  ['a negative gap', '{ row: [$a, $b], gap: -1 }', /must be a number of points/],
+  ['a null bound', '{ row: [$a, $b], gap: { max: null } }', /gap.max must be a number/],
+  ['an unknown gap token', '{ row: [$a, $b], gap: { min: space.huge } }', /no size "space.huge"/],
+  ['a false equal setting', '{ row: [$a, $b, $c], gap: { equal: false } }', /gap.equal must be true/],
   ['an element listed twice', '{ column: [$a, $a] }', /twice/],
   ['an alignment of the other direction', '{ row: [$a, $b], align: end }', /align must be top, bottom, center-y/],
   ['a baseline, for now', '{ row: [$a, $b], align: baseline }', /not supported yet/],
-  ['a gap without a direction', '{ expect: [$a, $b], align: end, min-gap: 8 }', /does not know "min-gap"/],
+  ['a gap without a direction', '{ expect: [$a, $b], align: end, gap: 8 }', /does not know "gap"/],
   ['a size the design does not have', '{ expect: $a, min-size: size.tuch }', /no size "size.tuch"/],
   ['a size that is a property of every object', '{ expect: $a, min-size: constructor }', /no size "constructor"/],
   ['a null size', '{ expect: $a, min-size: null }', /must be a number of points/],
@@ -221,8 +230,55 @@ test('alignment: centres', () => {
   assert.deepEqual(check('{ row: [$a, $b], align: top }', shown).rule.findings, ['the top edges of a and b are 5 pt apart']);
 });
 
-test('equal spacing', () => {
-  const rule = '{ column: [$a, $b, $c], spacing: equal }';
+test('Android pixel conversion preserves the tolerance for order, bounds and equal gaps', () => {
+  const row = (x: number) => screen({ a: [11 / 3, 0, 50 / 3, 20], b: [x / 3, 0, 50 / 3, 20], c: [156 / 3, 0, 20, 20] });
+  assert.deepEqual(check('{ row: [$a, $b] }', row(58)).rule.findings, []);
+  assert.deepEqual(check('{ row: [$a, $b, $c], gap: { min: 8, equal: true } }', row(82)).rule.findings, []);
+  const wide = screen({ a: [24 / 3, 0, 2 / 3, 20], b: [53 / 3, 0, 20, 20] });
+  assert.deepEqual(check('{ row: [$a, $b], gap: 8 }', wide).rule.findings, []);
+});
+
+test('gaps skip truly absent optional elements but never bridge an unobservable one', () => {
+  const row = '{ row: [$a, $c, $b], gap: 8 }';
+  const shown = screen({ ...A, a: [0, 0, 20, 20], b: [56, 0, 20, 20] });
+  assert.match(check(row, shown).rule.findings[0]!, /gap of 36 pt/);
+  const elsewhere = screen({ ...A, 'list>c': [28, 0, 20, 20] });
+  assert.deepEqual(check(row, shown, [elsewhere]).rule, { findings: [], notChecked: ['c may be scrolled away'] });
+
+  const part = '{ row: [$a, $row.note, $b], gap: 8 }';
+  const cut = screen({ 'row-1': A.a, a: [0, 0, 20, 20], b: [56, 0, 20, 20] });
+  cut.elements[0]!.cut = { height: false, width: true };
+  assert.deepEqual(check(part, cut).rule, { findings: [], notChecked: ['row-1-note may be scrolled away'] });
+});
+
+test('scalar gaps are exact, and both bounds allow one point of rounding', () => {
+  const gaps = (gap: string, space: number) => check(`{ row: [$a, $b], gap: ${gap} }`, screen({ ...A, b: [100 + space, 0, 100, 20] })).rule.findings;
+  for (const exact of ['space.sm', '8']) {
+    assert.deepEqual(gaps(exact, 7), []);
+    assert.deepEqual(gaps(exact, 9), []);
+    assert.equal(gaps(exact, 6).length, 1);
+    assert.equal(gaps(exact, 10).length, 1);
+  }
+  assert.deepEqual(gaps('0', 0), []);
+  const range = '{ min: space.sm, max: space.lg }';
+  assert.deepEqual(gaps(range, 7), []);
+  assert.deepEqual(gaps(range, 17), []);
+  assert.match(gaps(range, 6)[0]!, /expected at least 8 pt/);
+  assert.match(gaps(range, 18)[0]!, /expected at most 16 pt/);
+  assert.deepEqual(gaps('{ max: 12 }', 0), []);
+});
+
+test('equal gaps and bounds both apply, including across absent optional elements', () => {
+  const rule = '{ column: [$a, $c, $b], gap: { equal: true, min: 12 } }';
+  assert.match(check(rule, screen(A)).rule.findings[0]!, /expected at least 12 pt/);
+  const shown = (y: number) => screen({ ...A, c: [0, 30, 100, 20], b: [0, y, 100, 20] });
+  assert.match(check(rule, shown(64)).rule.findings[0]!, /expected at least 12 pt.*gaps are not equal/);
+  assert.equal(check(rule, shown(60)).rule.findings.length, 1);
+});
+
+test('equal gaps', () => {
+  const rule = '{ column: [$a, $b, $c], gap: equal }';
+  assert.deepEqual(check(rule, screen({ ...A, c: [0, 61, 100, 20] })).rule.findings, []);
   assert.deepEqual(check(rule, screen({ ...A, c: [0, 60, 100, 20] })).rule.findings, []);
   assert.deepEqual(check(rule, screen({ ...A, c: [0, 70, 100, 20] })).rule.findings, ['the gaps are not equal: 10 pt between a and b, 20 pt between b and c']);
 });

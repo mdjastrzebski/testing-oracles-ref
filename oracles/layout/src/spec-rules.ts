@@ -1,7 +1,7 @@
 import type { Rect } from './capture/format.ts';
 import { colorsIn, schemeOf, withoutEdges } from './colors.ts';
 import type { Design } from './design.ts';
-import { aligned, aspectRatio, checkColor, edges, equalSpacing, inOrder, inside, minSize, same, type Check, type Named } from './rules/relations.ts';
+import { aligned, aspectRatio, checkColor, checkGap, edges, inOrder, inside, minSize, same, type Check, type Named } from './rules/relations.ts';
 import type { Finding, Result, Rule } from './rules/rule.ts';
 import { drawnOn, isAncestor, isControl, isDisabled, isEmpty, overlap, whyNotSeen, type Element, type Screen } from './screen.ts';
 import { isRepeated, repeatedOf, type ColorByState, type Declared, type Expectation, type Spec, type SpecRule } from './spec.ts';
@@ -36,7 +36,7 @@ export function specRules(spec: Spec, design: Design, scrolled = new Set<string>
       rule.expectations.map((expectation) => {
         // An assertion keeps its name when others are added, removed or reordered.
         const name = `${spec.name}/${rule.id} (${labelOf(expectation)})`;
-        return expectation.check === 'color' ? toColorRule(spec, rule, name, expectation, design) : toLayoutRule(spec, rule, name, expectation);
+        return expectation.check === 'color' ? toColorRule(spec, rule, name, expectation, design) : toLayoutRule(spec, rule, name, expectation, scrolled);
       }),
     ),
   ];
@@ -89,6 +89,14 @@ function find(spec: Spec, screen: Screen, name: string, key: string): Found {
   return { state: 'found', target: { name: id, box: element.box, element } };
 }
 
+function mayBeAway(spec: Spec, screen: Screen, declared: Declared, key: string, scrolled: Set<string>): boolean {
+  if (!declared.owner) return scrolled.has(declared.name);
+  const owner = find(spec, screen, declared.owner, key);
+  if (owner.state !== 'found') return true;
+  const cut = owner.target.element?.cut;
+  return Boolean(cut?.height || cut?.width);
+}
+
 /** An element without `?` must be on the screen, unless it may be scrolled out of view. */
 function presence(spec: Spec, declared: Declared, scrolled: Set<string>): Rule {
   const name = `${spec.name}: ${declared.name}`;
@@ -105,13 +113,8 @@ function presence(spec: Spec, declared: Declared, scrolled: Set<string>): Rule {
       if (declared.optional) return { findings: [], ...(missing.length < keys.length ? {} : { notChecked: `no ${declared.testId} was on the screen` }) };
       if (!keys.length) return { findings: [], notChecked: `no ${spec.elements.get(declared.owner!)!.testId} was on the screen` };
 
-      const mayBeAway = (key: string) => {
-        if (!declared.owner) return scrolled.has(declared.name);
-        const owner = screen.elements.find(({ id }) => id === fill(spec.elements.get(declared.owner!)!, key))!;
-        return isEmpty(owner.box) || Boolean(owner.cut?.height || owner.cut?.width);
-      };
-      const lost = missing.filter((key) => !mayBeAway(key));
-      const away = missing.filter(mayBeAway);
+      const away = missing.filter((key) => mayBeAway(spec, screen, declared, key, scrolled));
+      const lost = missing.filter((key) => !away.includes(key));
       const each = keys.map((key) => [fill(spec.elements.get(declared.owner ?? declared.name)!, key), away.includes(key) ? `${fill(declared, key)} may be scrolled away` : undefined]);
       return {
         findings: lost.map((key) => ({ rule: name, elements: { [fill(declared, key)]: { x: 0, y: 0, width: 0, height: 0 } }, message: `${fill(declared, key)} is missing` })),
@@ -164,9 +167,11 @@ interface LayoutCheck {
 function layoutCheck(expectation: Exclude<Expectation, { check: 'color' }>): LayoutCheck {
   switch (expectation.check) {
     case 'order':
-      return { check: inOrder(expectation.arrangement, expectation.minGap), least: 2 };
-    case 'spacing':
-      return { check: equalSpacing(expectation.arrangement), least: 3 };
+      return { check: inOrder(expectation.arrangement), least: 2 };
+    case 'gap': {
+      const { gap, arrangement } = expectation;
+      return { check: checkGap(arrangement, gap), least: gap.equal && gap.min === undefined && gap.max === undefined ? 3 : 2 };
+    }
     case 'align':
       return { check: aligned(expectation.edge), least: 2, sizes: 'sizes' in edges[expectation.edge] };
     case 'inside':
@@ -180,7 +185,7 @@ function layoutCheck(expectation: Exclude<Expectation, { check: 'color' }>): Lay
   }
 }
 
-function toLayoutRule(spec: Spec, rule: SpecRule, name: string, expectation: Exclude<Expectation, { check: 'color' }>): Rule {
+function toLayoutRule(spec: Spec, rule: SpecRule, name: string, expectation: Exclude<Expectation, { check: 'color' }>, scrolled: Set<string>): Rule {
   const { check, each, least, sizes } = layoutCheck(expectation);
   const container = expectation.check === 'inside' ? expectation.container : undefined;
   return {
@@ -194,15 +199,18 @@ function toLayoutRule(spec: Spec, rule: SpecRule, name: string, expectation: Exc
             const { name: id, box, element: shown } = found.target;
             if (!sizes || !(shown?.cut?.width || shown?.cut?.height)) return { name: id, box };
             reasons.add(`${id} is partly scrolled away`);
-          } else if (found.state === 'absent' && spec.elements.get(element)?.optional) return undefined;
-          else reasons.add(found.why);
+          } else if (found.state === 'absent') {
+            const declared = spec.elements.get(element)!;
+            if (!declared.optional) reasons.add(found.why);
+            else if (expectation.check === 'gap' && mayBeAway(spec, screen, declared, key, scrolled)) reasons.add(`${fill(declared, key)} may be scrolled away`);
+          } else reasons.add(found.why);
           return undefined;
         };
         const outer = container && usable(container);
         const targets = rule.elements.flatMap((element) => usable(element) ?? []);
         if (container ? !outer || !targets.length : targets.length < least) return { findings: [], complete: false, reasons };
-        // Equal gaps can only be judged with nothing left out in between.
-        if (expectation.check === 'spacing' && reasons.size) return { findings: [], complete: false, reasons };
+        // Gaps can only be judged with nothing left out in between.
+        if (expectation.check === 'gap' && reasons.size) return { findings: [], complete: false, reasons };
         const groups = each ? targets.map((target) => [target, ...(outer ? [outer] : [])]) : [targets];
         const findings = groups.flatMap((group) =>
           check(group).map((message) => ({

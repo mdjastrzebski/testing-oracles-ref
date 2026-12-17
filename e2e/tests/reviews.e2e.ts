@@ -4,15 +4,15 @@ import { expect } from 'e2e';
 import { openProduct, products, start, within } from './helpers.ts';
 import { P2 } from './priority.ts';
 
-test('[P2] guests are asked to sign in before writing a review', P2, async ({ app, device, screen }) => {
-  await start({ app, device, screen });
+test('[P2] guests are asked to sign in before writing a review', P2, async ({ context, screen }) => {
+  await start(context);
   await openProduct(screen, products.runner.id);
   await within(screen, 'product').scrollTo('write-review');
   await expect(screen.getByTestId('write-review')).toHaveText('Sign in to write a review');
 });
 
-test('[P2] write a review and see it on the product', P2, async ({ app, device, screen }) => {
-  await start({ app, device, screen }, { user: 'alex' });
+test('[P2] write a review and see it on the product', P2, async ({ context, screen }) => {
+  await start(context, { user: 'alex' });
   await openProduct(screen, products.runner.id);
   const product = within(screen, 'product');
   await product.scrollTo('write-review');
@@ -32,11 +32,6 @@ test('[P2] write a review and see it on the product', P2, async ({ app, device, 
   await review.fill('review-body', 'Light, comfy and they look great with jeans.');
   await review.tap('review-submit');
 
-  // WORKAROUND (scroll-during-transition): e2e does not wait for a closing
-  // screen. A scroll that starts too early misses the summary, swipes away
-  // from it, and never turns back.
-  await expect(screen.getByTestId('review-form')).toBeHidden();
-  await expect(screen.getByTestId('product-scroll')).toBeVisible();
   await product.scrollTo('reviews-summary', 'up');
   await expect(screen.getByTestId('reviews-summary')).toHaveText('4.5 out of 5 · 4 reviews');
   // New reviews get ids from r100 plus the number of reviews (6 seeded).

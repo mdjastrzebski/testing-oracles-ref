@@ -4,8 +4,8 @@ import { expect } from 'e2e';
 import { addProductToCart, fillPayment, goToCheckout, placeOrder, products, start, within } from './helpers.ts';
 import { P0 } from './priority.ts';
 
-test('[P0] guest checkout with a new address', P0, async ({ app, device, screen }) => {
-  await start({ app, device, screen });
+test('[P0] guest checkout with a new address', P0, async ({ context, screen }) => {
+  await start(context);
   await addProductToCart(screen, products.mug.id);
   await goToCheckout(screen);
 

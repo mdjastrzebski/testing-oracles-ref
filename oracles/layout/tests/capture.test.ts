@@ -41,6 +41,7 @@ interface Actions {
   /** `screen.swipe({ from, to })`, which e2e sends another way. */
   drag(change?: Change): Promise<unknown>;
   type(): Promise<unknown>;
+  openApp(): Promise<unknown>;
 }
 
 /** Runs a test on the form with the capture around a fake engine. Gives what each capture says, and the report. */
@@ -56,21 +57,25 @@ async function run(steps: (actions: Actions) => Promise<void>) {
     settings: { update: async () => ({}) },
   };
   const nothing = async (..._args: unknown[]) => {};
-  const engine = withLayoutCapture(
+  const mobile = withLayoutCapture(
     {
-      startAttempt: nothing,
-      endAttempt: nothing,
-      perform: apply,
-      performAt: apply,
-      keyboard: { type: nothing, press: nothing },
-      session: { back: nothing, restart: nothing },
-      fixtures: { device: (_context: unknown) => ({ unstable_raw: { client, selection: {} } }) },
+      start: async () => ({
+        launch: async (_options: { id: string }) => ({
+          dispose: nothing,
+          perform: apply,
+          performAt: apply,
+          keyboard: { type: nothing, press: nothing },
+          back: nothing,
+          openApp: nothing,
+          extend: () => ({ context: { unstable_raw: { client, selection: {} } } }),
+        }),
+      }),
     },
     dir,
   );
   try {
-    engine.fixtures.device({});
-    await engine.startAttempt({ attemptId: 'a' });
+    const engine = await (await mobile.start()).launch({ id: 'a' });
+    engine.extend();
     await steps({
       async perform(kind, change) {
         const send = () => engine.perform({ id: 'n1' }, { kind }, change);
@@ -79,8 +84,9 @@ async function run(steps: (actions: Actions) => Promise<void>) {
       },
       drag: (change) => engine.performAt({ x: 0, y: 0 }, { kind: 'swipeTo' }, change),
       type: () => engine.keyboard.type('1'),
+      openApp: () => engine.openApp(),
     });
-    await engine.endAttempt({});
+    await engine.dispose({});
     const info = { bugs: [], tests: { a: { title: 'form', file: 'form.e2e.ts', status: 'passed', durationMs: 1 } } };
     writeFileSync(join(dir, 'run.json'), JSON.stringify(info));
     const scrolled = readRun(dir).records.map((record) => `${record.before}: ${'snapshot' in record ? record.scrolled : record.error}`);
@@ -90,6 +96,15 @@ async function run(steps: (actions: Actions) => Promise<void>) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+test('only a relaunch captures the screen the app is leaving', async () => {
+  const { scrolled } = await run(async ({ openApp, perform }) => {
+    await openApp();
+    await perform('fill', { focus: 'card', card: 210 });
+    await openApp();
+  });
+  assert.deepEqual(scrolled, ['fill: false', 'restart: false']);
+});
 
 describe('the keyboard over a field, after', { concurrency: true }, () => {
   test('typing: found', async () => {

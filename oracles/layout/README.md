@@ -215,8 +215,8 @@ past the screen. What gives it away instead:
 | Cut by its card | A sliver, which `touch-target` finds when under 24 |
 | Partly scrolled away | It ends where the scroll view does, which says it has more to scroll to. Its size is then not checked |
 
-This depends on `device.unstable_raw` and on how engines are put together in
-e2e 0.26 and `@e2e-dev/mobile` 0.13. Check it when upgrading either.
+This depends on `context.unstable_raw` and on how engines are put together in
+e2e 0.27 and `@e2e-dev/mobile` 0.14. Check it when upgrading either.
 
 ## Changing it
 

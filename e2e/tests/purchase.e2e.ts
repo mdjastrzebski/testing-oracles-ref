@@ -4,8 +4,8 @@ import { expect } from 'e2e';
 import { addToCart, fillPayment, goToCheckout, placeOrder, products, start } from './helpers.ts';
 import { P0 } from './priority.ts';
 
-test('[P0] signed-in purchase: browse, add to cart, pay and find the order', P0, async ({ app, device, screen }) => {
-  await start({ app, device, screen }, { user: 'alex' });
+test('[P0] signed-in purchase: browse, add to cart, pay and find the order', P0, async ({ context, screen }) => {
+  await start(context, { user: 'alex' });
 
   await screen.getByTestId('category-shoes').tap();
   await expect(screen.getByTestId(`product-card-${products.tee.id}`)).toBeHidden();

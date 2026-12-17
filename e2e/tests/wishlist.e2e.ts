@@ -4,8 +4,8 @@ import { expect } from 'e2e';
 import { openProduct, products, start, within } from './helpers.ts';
 import { P2 } from './priority.ts';
 
-test('[P2] save a product to the wishlist and remove it', P2, async ({ app, device, screen }) => {
-  await start({ app, device, screen });
+test('[P2] save a product to the wishlist and remove it', P2, async ({ context, screen }) => {
+  await start(context);
   await openProduct(screen, products.runner.id);
   await screen.getByTestId('wishlist-toggle').tap();
   await expect(screen.getByTestId('wishlist-toggle')).toHaveAccessibleName('Remove from wishlist');

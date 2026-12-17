@@ -152,14 +152,15 @@ function parseRule(
     return elements.has(name) ? name : fail(`${name} is not declared under elements`);
   };
   const list = [value[subject]].flat().map(reference);
+  if (!list.length) fail(`${subject} needs at least one element`);
   if (new Set(list).size < list.length) fail('lists an element twice');
   const atLeast = (count: number, what: string) => {
     if (list.length < count) fail(`${what} needs at least ${count} elements`);
   };
 
   const size = (length: unknown, what: string): number => {
-    if (typeof length === 'number' && length >= 0) return length;
-    if (typeof length === 'string') return design.sizes[length] ?? fail(`the design has no size "${length}", only ${Object.keys(design.sizes).join(', ')}`);
+    if (typeof length === 'number' && Number.isFinite(length) && length >= 0) return length;
+    if (typeof length === 'string') return (Object.hasOwn(design.sizes, length) ? design.sizes[length] : undefined) ?? fail(`the design has no size "${length}", only ${Object.keys(design.sizes).join(', ')}`);
     return fail(`${what} must be a number of points or a size such as space.sm`);
   };
   const edge = (allowed: readonly string[]): Edge => {
@@ -176,7 +177,7 @@ function parseRule(
       Object.entries(states).map(([state, token]) => {
         if (typeof token !== 'string' || !token.startsWith('color.')) return fail(`${what} must be a colour such as color.primary, got ${JSON.stringify(token)}`);
         const name = token.slice('color.'.length);
-        for (const [scheme, colors] of Object.entries(design.colors)) if (colors[name] === undefined) fail(`${scheme} has no colour "${name}"`);
+        for (const [scheme, colors] of Object.entries(design.colors)) if (!Object.hasOwn(colors, name)) fail(`${scheme} has no colour "${name}"`);
         return [state, name];
       }),
     ) as ColorByState;
@@ -218,11 +219,14 @@ function parseRule(
       case 'min-size': {
         const sides = isRecord(asks) ? asks : { width: asks, height: asks };
         only(sides, ['width', 'height'], fail);
-        expectations.push({ check: what, width: size(sides.width ?? 0, 'width'), height: size(sides.height ?? 0, 'height') });
+        if (!('width' in sides || 'height' in sides)) fail('min-size needs a width or a height, or one size for both');
+        // A side that is left out has no minimum; one that is written must be a real length, so `null` is an error.
+        const side = (key: 'width' | 'height') => (key in sides ? size(sides[key], key) : 0);
+        expectations.push({ check: what, width: side('width'), height: side('height') });
         break;
       }
       case 'aspect-ratio':
-        if (typeof asks !== 'number' || asks <= 0) return fail('aspect-ratio must be width divided by height, such as 1');
+        if (typeof asks !== 'number' || !Number.isFinite(asks) || asks <= 0) return fail('aspect-ratio must be width divided by height, such as 1');
         expectations.push({ check: what, ratio: asks });
         break;
       default:

@@ -4,8 +4,8 @@ import { expect } from 'e2e';
 import { addProductToCart, closeStrongPasswordSheet, goToCheckout, products, signIn, start, submitCredentials, users, within } from './helpers.ts';
 import { P0 } from './priority.ts';
 
-test('[P0] sign in with a wrong, then the right password, and sign out', P0, async ({ app, device, screen }) => {
-  await start({ app, device, screen });
+test('[P0] sign in with a wrong, then the right password, and sign out', P0, async ({ context, screen }) => {
+  await start(context);
   await screen.getByTestId('tab-profile').tap();
   await expect(screen.getByTestId('profile-signed-out')).toBeVisible();
 
@@ -20,8 +20,8 @@ test('[P0] sign in with a wrong, then the right password, and sign out', P0, asy
   await expect(screen.getByTestId('profile-signed-out')).toBeVisible();
 });
 
-test('[P0] create an account', P0, async ({ app, device, screen }) => {
-  await start({ app, device, screen });
+test('[P0] create an account', P0, async ({ context, screen }) => {
+  await start(context);
   await screen.getByTestId('tab-profile').tap();
   await screen.getByTestId('profile-sign-up').tap();
 
@@ -46,8 +46,8 @@ test('[P0] create an account', P0, async ({ app, device, screen }) => {
   await expect(screen.getByTestId('orders-empty')).toBeVisible();
 });
 
-test('[P0] sign in from checkout to use saved addresses', P0, async ({ app, device, screen }) => {
-  await start({ app, device, screen });
+test('[P0] sign in from checkout to use saved addresses', P0, async ({ context, screen }) => {
+  await start(context);
   await addProductToCart(screen, products.mug.id);
   await goToCheckout(screen);
   await expect(screen.getByTestId('checkout-guest')).toBeVisible();

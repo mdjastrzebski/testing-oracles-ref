@@ -4,8 +4,8 @@ import { expect } from 'e2e';
 import { addProductToCart, goToCheckout, products, start } from './helpers.ts';
 import { P2 } from './priority.ts';
 
-test('[P2] large system text: add to cart and open checkout', P2, async ({ app, device, screen }) => {
-  await start({ app, device, screen }, { user: 'alex', largeText: true });
+test('[P2] large system text: add to cart and open checkout', P2, async ({ context, screen }) => {
+  await start(context, { user: 'alex', largeText: true });
   await addProductToCart(screen, products.mug.id);
 
   await screen.getByTestId('tab-cart').tap();

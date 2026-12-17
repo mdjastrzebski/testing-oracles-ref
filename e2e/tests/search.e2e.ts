@@ -4,8 +4,8 @@ import { expect } from 'e2e';
 import { products, start } from './helpers.ts';
 import { P1 } from './priority.ts';
 
-test('[P1] search narrows the catalog and shows an empty state with no match', P1, async ({ app, device, screen }) => {
-  await start({ app, device, screen });
+test('[P1] search narrows the catalog and shows an empty state with no match', P1, async ({ context, screen }) => {
+  await start(context);
 
   await screen.getByTestId('catalog-search').fill('mug');
   await expect(screen.getByTestId(`product-card-${products.mug.id}`)).toBeVisible();
@@ -20,8 +20,8 @@ test('[P1] search narrows the catalog and shows an empty state with no match', P
   await expect(screen.getByTestId(`product-card-${products.tee.id}`)).toBeVisible();
 });
 
-test('[P1] category filter shows only that category', P1, async ({ app, device, screen }) => {
-  await start({ app, device, screen });
+test('[P1] category filter shows only that category', P1, async ({ context, screen }) => {
+  await start(context);
   await screen.getByTestId('category-home').tap();
   await expect(screen.getByTestId(`product-card-${products.mug.id}`)).toBeVisible();
   await expect(screen.getByTestId(`product-card-${products.tee.id}`)).toBeHidden();

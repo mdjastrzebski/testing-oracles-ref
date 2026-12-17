@@ -4,8 +4,8 @@ import { expect } from 'e2e';
 import { addProductToCart, cards, fillPayment, goToCheckout, placeOrder, products, start, within } from './helpers.ts';
 import { P1 } from './priority.ts';
 
-test('[P1] a declined card shows an error and another card succeeds', P1, async ({ app, device, screen }) => {
-  await start({ app, device, screen }, { user: 'alex' });
+test('[P1] a declined card shows an error and another card succeeds', P1, async ({ context, screen }) => {
+  await start(context, { user: 'alex' });
   await addProductToCart(screen, products.mug.id);
   await goToCheckout(screen);
 

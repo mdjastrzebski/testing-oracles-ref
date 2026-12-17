@@ -4,8 +4,8 @@ import { expect } from 'e2e';
 import { openProduct, pickSize, products, start, within } from './helpers.ts';
 import { P2 } from './priority.ts';
 
-test('[P2] a sold-out product offers a back-in-stock alert instead of add to cart', P2, async ({ app, device, screen }) => {
-  await start({ app, device, screen });
+test('[P2] a sold-out product offers a back-in-stock alert instead of add to cart', P2, async ({ context, screen }) => {
+  await start(context);
   await screen.getByTestId('category-accessories').tap();
   // WORKAROUND (clipped-bounds): on Android a card that only peeks in reports
   // just its visible part as its size, so it counts as fully in view. Scroll
@@ -24,8 +24,8 @@ test('[P2] a sold-out product offers a back-in-stock alert instead of add to car
   await expect(screen.getByTestId('reviews-summary')).toHaveText('No reviews yet');
 });
 
-test('[P2] sold-out sizes are disabled and quantity is capped by stock', P2, async ({ app, device, screen }) => {
-  await start({ app, device, screen });
+test('[P2] sold-out sizes are disabled and quantity is capped by stock', P2, async ({ context, screen }) => {
+  await start(context);
   await screen.getByTestId('category-shoes').tap();
   await openProduct(screen, products.trail.id);
 

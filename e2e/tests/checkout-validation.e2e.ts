@@ -4,8 +4,8 @@ import { expect } from 'e2e';
 import { addProductToCart, goToCheckout, placeOrder, products, start, within } from './helpers.ts';
 import { P0 } from './priority.ts';
 
-test('[P0] checkout shows validation errors for missing and invalid fields', P0, async ({ app, device, screen }) => {
-  await start({ app, device, screen }, { user: 'alex' });
+test('[P0] checkout shows validation errors for missing and invalid fields', P0, async ({ context, screen }) => {
+  await start(context, { user: 'alex' });
   await addProductToCart(screen, products.mug.id);
   await goToCheckout(screen);
 

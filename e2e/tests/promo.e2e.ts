@@ -1,16 +1,16 @@
 import { test } from '@e2e-dev/mobile';
 import { expect, type Screen } from 'e2e';
 
-import { addProductToCart, fillPayment, goToCheckout, placeOrder, products, start, tapAfterFill } from './helpers.ts';
+import { addProductToCart, fillPayment, goToCheckout, placeOrder, products, start } from './helpers.ts';
 import { P2 } from './priority.ts';
 
 async function applyCode(screen: Screen, code: string) {
   await screen.getByTestId('promo-input').fill(code);
-  await tapAfterFill(screen.getByTestId('promo-apply'));
+  await screen.getByTestId('promo-apply').tap();
 }
 
-test('[P2] promo codes: invalid, expired, minimum spend, then a valid code', P2, async ({ app, device, screen }) => {
-  await start({ app, device, screen }, { user: 'alex' });
+test('[P2] promo codes: invalid, expired, minimum spend, then a valid code', P2, async ({ context, screen }) => {
+  await start(context, { user: 'alex' });
   await addProductToCart(screen, products.mug.id);
   await screen.getByTestId('tab-cart').tap();
 
@@ -34,8 +34,8 @@ test('[P2] promo codes: invalid, expired, minimum spend, then a valid code', P2,
   await expect(screen.getByTestId('order-details-total')).toHaveText('$20.39');
 });
 
-test('[P2] promo code in a full cart, submitted from the keyboard', P2, async ({ app, device, screen }) => {
-  await start({ app, device, screen });
+test('[P2] promo code in a full cart, submitted from the keyboard', P2, async ({ context, screen }) => {
+  await start(context);
   await addProductToCart(screen, products.tee.id, 'M');
   await addProductToCart(screen, products.mug.id);
   await addProductToCart(screen, products.runner.id, '42');

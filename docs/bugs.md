@@ -70,12 +70,16 @@ To plant another bug, add its id to `apps/shop/src/bugs/index.ts`, its test to
 
 ## Verified
 
-On 2026-12-15, on iPhone 17e and iPhone 17 (iOS 27.2), each of the original 16 layout bugs was visible in
-a recording of its test, and that test passed. The whole suite has not been run
-per bug yet.
+On 2026-12-17, we enabled `remove-slipped`, `summary-uneven` and
+`heart-slipped` one at a time on an iPhone 17 (iOS 27.2) and an Android 16
+emulator. In all six runs the selected test passed and the oracle found the bug.
 
-On 2026-12-16, the test of each of the 8 colour bugs passed with the bug on,
-on iPhone 17e and an Android emulator. The whole suite was not run with them.
+With all bugs enabled, the [full suite](layout-oracle.md#results) passed
+on both platforms and the oracle found all 27 bugs on iOS and all 24
+applicable bugs on Android.
+
+Earlier runs verified each of the original 16 layout bugs individually on
+iOS (2026-12-15) and each of the 8 colour bugs on both platforms (2026-12-16).
 
 ## Screenshots
 

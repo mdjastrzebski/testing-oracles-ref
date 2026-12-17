@@ -160,21 +160,22 @@ on purpose, such as a long product name, can be listed as an exception.
 
 ## Results
 
-The [current set](bugs.md) has 19 layout bugs and 8 colour bugs. All 27 apply on
-iOS and 24 apply on Android.
-
-These measurements from 2026-12-16 predate the three alignment and spacing
-bugs. They use saved runs from an iPhone 17 and an iPhone 17e (iOS 27.2)
-and from an Android 16 emulator.
+On 2026-12-17, all 30 e2e tests passed with all [planted bugs](bugs.md)
+enabled and again with none enabled. We ran both suites on an iPhone 17e
+(iOS 27.2) and the `shop_e2e_api36` emulator (Android 16).
 
 | | iOS | Android |
 |---|---|---|
-| Planted layout bugs found | 16 of 16 | 13 of 13 |
+| Planted layout bugs found | 19 of 19 | 16 of 16 |
 | Planted colour bugs found | 8 of 8 | 8 of 8 |
-| Findings with no bugs planted, whole suite | 0 on 241 screens | 0 on 238 screens |
+| Findings with no bugs planted, whole suite | 0 on 238 screens | 0 on 240 screens |
 
-Three layout bugs don't show on Android, so they are not counted
-there. A bug counts as found only when a finding is about that bug.
+Three layout bugs don't show on Android and are excluded from its score.
+Each counted bug had a matching finding. Neither run with planted bugs had
+unexplained findings.
+
+In each iOS run, three captures showed Safari's password prompt. The oracle
+listed them as gaps and counted only Shop screens.
 
 iOS had six false alarms before we fixed the rules behind them. Four were about
 parts that belong to iOS, such as the keys of its keyboard. The other two were

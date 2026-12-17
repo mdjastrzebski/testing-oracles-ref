@@ -49,7 +49,7 @@ function labelOf(expectation: Expectation) {
   return expectation.check;
 }
 
-const fill = ({ testId }: Declared, key: string) => testId.replace('{key}', key);
+const fill = ({ testId }: Declared, key: string) => testId.replace('{key}', () => key);
 
 const keyIn = ({ testId }: Declared, id: string): string | undefined => {
   const [before, after] = testId.split('{key}') as [string, string];

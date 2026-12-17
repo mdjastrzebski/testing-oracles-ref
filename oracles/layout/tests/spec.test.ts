@@ -435,6 +435,13 @@ test('an optional part that a repeated element does not have is nothing to check
   });
 });
 
+test('a key with $ signs builds the same test id', () => {
+  assert.deepEqual(uncheckedIn(NAMES, { 'x$$y': { height: 20 }, 'a$&b': { height: 20 } }).findings, [
+    'row-x$$y-name is 100 pt × 20 pt, expected at least 44 × 44',
+    'row-a$&b-name is 100 pt × 20 pt, expected at least 44 × 44',
+  ]);
+});
+
 test('a colour is told for each repeated element', () => {
   const rule = specRules(parse({ rule: '{ expect: $row.name, text-color: color.text }' }), design).find(({ name }) => name === 's/the-rule (text-color)')!;
   const shown = screen({ ...A, 'row-1': [0, 100, 400, 50], 'row-1-name': [0, 100, 100, 20], 'row-2': [0, 200, 400, 0], 'row-2-name': [0, 200, 100, 0] });

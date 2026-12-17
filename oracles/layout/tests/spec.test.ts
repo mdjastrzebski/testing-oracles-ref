@@ -369,6 +369,10 @@ test('equal gaps', () => {
   assert.deepEqual(check(rule, screen({ ...A, c: [0, 70, 100, 20] })).rule.findings, ['the gaps are not equal: 10 pt between a and b, 20 pt between b and c']);
 });
 
+test('equal gaps with only two of the three elements on the screen say how many were', () => {
+  assert.deepEqual(check('{ column: [$a, $b, $c], gap: equal }', screen(A)).rule.notChecked, ['only 2 of its elements were on the screen, it needs 3']);
+});
+
 /** What a run could not check of a spec, when its test saw these rows: how high each is, and whether it has a name. */
 function uncheckedIn(rule: string, ...screens: Record<string, { height: number; name?: false }>[]) {
   const dir = mkdtempSync(join(tmpdir(), 'layout-spec-'));
@@ -427,7 +431,7 @@ test('one repeated element that is wrong fails, with another that was not checke
 
 test('an optional part that a repeated element does not have is nothing to check', () => {
   assert.deepEqual(uncheckedIn('{ expect: [$row.name, $row.note], align: start }', { 1: SHOWN, 2: SHOWN }).unchecked, {
-    's/the-rule (align)': ['none of its elements were on the screen'],
+    's/the-rule (align)': ['only 1 of its elements was on the screen, it needs 2'],
   });
 });
 

@@ -142,7 +142,14 @@ interface Outcome {
   complete: boolean;
   /** Why some of it could not be checked. */
   reasons: Set<string>;
+  /** For a rule that needs `needs` elements but found only `seen`, when that is why nothing was checked. */
+  short?: { seen: number; needs: number };
 }
+
+const shortOf = (outcomes: Outcome[]) => {
+  const [most] = outcomes.flatMap(({ short }) => short ?? []).sort((a, b) => b.seen - a.seen);
+  return most ? `only ${most.seen} of its elements ${most.seen === 1 ? 'was' : 'were'} on the screen, it needs ${most.needs}` : 'none of its elements were on the screen';
+};
 
 /** Checks a rule for each repeated element it is about, or once when there is none, and tells which of them could not be checked. */
 function checkEach(spec: Spec, screen: Screen, names: string[], check: (key: string) => Outcome): Result {
@@ -154,7 +161,7 @@ function checkEach(spec: Spec, screen: Screen, names: string[], check: (key: str
     findings: outcomes.flatMap(({ findings }) => findings),
     ...(outcomes.some(({ complete }) => complete)
       ? {}
-      : { notChecked: why(new Set(outcomes.flatMap(({ reasons }) => [...reasons]))) || 'none of its elements were on the screen' }),
+      : { notChecked: why(new Set(outcomes.flatMap(({ reasons }) => [...reasons]))) || shortOf(outcomes) }),
     ...(repeated
       ? {
           each: Object.fromEntries(
@@ -263,7 +270,9 @@ function toLayoutRule(spec: Spec, rule: SpecRule, name: string, expectation: Lay
         };
         const outer = container && usable(container);
         const targets = rule.elements.flatMap((element) => usable(element) ?? []);
-        if (container ? !outer || !targets.length : targets.length < least) return { findings: [], complete: false, reasons };
+        if (container ? !outer || !targets.length : targets.length < least) {
+          return { findings: [], complete: false, reasons, ...(!container && targets.length ? { short: { seen: targets.length, needs: least } } : {}) };
+        }
         // Gaps can only be judged with nothing left out in between.
         if (expectation.check === 'gap' && reasons.size) return { findings: [], complete: false, reasons };
         const groups = each ? targets.map((target) => [target, ...(outer ? [outer] : [])]) : [targets];

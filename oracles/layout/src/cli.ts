@@ -100,6 +100,10 @@ function validate(dir: string): boolean {
     }
   };
   const files = specFiles(dir);
+  if (!files.length) {
+    console.error(`✗ no *.layout.yaml files in ${dir}`);
+    return false;
+  }
   for (const file of files) {
     attempt(() => {
       const { elements, rules } = parseSpec(readFileSync(join(dir, file), 'utf8'), file, design);
@@ -107,5 +111,5 @@ function validate(dir: string): boolean {
     });
   }
   if (ok) attempt(() => `${loadSpecs(dir, design).length} spec files are valid`);
-  return ok && files.length > 0;
+  return ok;
 }

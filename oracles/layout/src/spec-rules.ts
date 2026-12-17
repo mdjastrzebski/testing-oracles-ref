@@ -2,7 +2,7 @@ import type { Rect } from './capture/format.ts';
 import { colorsIn, schemeOf, withoutEdges } from './colors.ts';
 import type { Design } from './design.ts';
 import { aligned, aspectRatio, checkColor, edges, equalSpacing, inOrder, inside, minSize, same, type Check, type Named } from './rules/relations.ts';
-import type { Rule } from './rules/rule.ts';
+import type { Finding, Result, Rule } from './rules/rule.ts';
 import { drawnOn, isAncestor, isControl, isDisabled, isEmpty, overlap, whyNotSeen, type Element, type Screen } from './screen.ts';
 import { isRepeated, repeatedOf, type ColorByState, type Declared, type Expectation, type Spec, type SpecRule } from './spec.ts';
 
@@ -107,18 +107,44 @@ function presence(spec: Spec, declared: Declared, scrolled: Set<string>): Rule {
         return isEmpty(owner.box) || Boolean(owner.cut?.height || owner.cut?.width);
       };
       const lost = missing.filter((key) => !mayBeAway(key));
+      const away = missing.filter(mayBeAway);
+      const each = keys.map((key) => [fill(spec.elements.get(declared.owner ?? declared.name)!, key), away.includes(key) ? `${fill(declared, key)} may be scrolled away` : undefined]);
       return {
         findings: lost.map((key) => ({ rule: name, elements: { [fill(declared, key)]: { x: 0, y: 0, width: 0, height: 0 } }, message: `${fill(declared, key)} is missing` })),
-        ...(missing.length && missing.length === keys.length && !lost.length ? { notChecked: `${declared.testId} may be scrolled away` } : {}),
+        ...(away.length && away.length === keys.length ? { notChecked: `${declared.testId} may be scrolled away` } : {}),
+        ...(declared.owner ? { each: Object.fromEntries(each) } : {}),
       };
     },
   };
 }
 
-/** The keys a rule is checked for: one for each repeated element, or a single empty one. */
-function keysFor(spec: Spec, screen: Screen, names: string[]): string[] {
-  const repeated = names.map((name) => spec.elements.get(name)).find(repeatedOf);
-  return repeated ? keysOf(spec, screen, repeated) : [''];
+/** What checking a rule for one key gave. Without reasons and not complete, the rule has nothing to say about it. */
+interface Outcome {
+  findings: Finding[];
+  complete: boolean;
+  /** Why some of it could not be checked. */
+  reasons: Set<string>;
+}
+
+/** Checks a rule for each repeated element it is about, or once when there is none, and tells which of them could not be checked. */
+function checkEach(spec: Spec, screen: Screen, names: string[], check: (key: string) => Outcome): Result {
+  const declared = names.map((name) => spec.elements.get(name)).find(repeatedOf);
+  const repeated = declared && spec.elements.get(repeatedOf(declared)!)!;
+  const outcomes = (repeated ? keysOf(spec, screen, repeated) : ['']).map((key) => ({ key, ...check(key) }));
+  const why = (reasons: Iterable<string>) => [...reasons].join(', ');
+  return {
+    findings: outcomes.flatMap(({ findings }) => findings),
+    ...(outcomes.some(({ complete }) => complete)
+      ? {}
+      : { notChecked: why(new Set(outcomes.flatMap(({ reasons }) => [...reasons]))) || 'none of its elements were on the screen' }),
+    ...(repeated
+      ? {
+          each: Object.fromEntries(
+            outcomes.filter(({ complete, reasons }) => complete || reasons.size).map(({ key, complete, reasons }) => [fill(repeated, key), complete ? undefined : why(reasons)]),
+          ),
+        }
+      : {}),
+  };
 }
 
 interface LayoutCheck {
@@ -156,10 +182,8 @@ function toLayoutRule(spec: Spec, rule: SpecRule, name: string, expectation: Exc
   return {
     name,
     check(screen) {
-      const reasons = new Set<string>();
-      let complete = false;
-      const findings = keysFor(spec, screen, [...rule.elements, ...(container ? [container] : [])]).flatMap((key) => {
-        let all = true;
+      return checkEach(spec, screen, [...rule.elements, ...(container ? [container] : [])], (key) => {
+        const reasons = new Set<string>();
         const usable = (element: string): Named | undefined => {
           const found = find(spec, screen, element, key);
           if (found.state === 'found') {
@@ -168,25 +192,23 @@ function toLayoutRule(spec: Spec, rule: SpecRule, name: string, expectation: Exc
             reasons.add(`${id} is partly scrolled away`);
           } else if (found.state === 'absent' && spec.elements.get(element)?.optional) return undefined;
           else reasons.add(found.why);
-          all = false;
           return undefined;
         };
         const outer = container && usable(container);
         const targets = rule.elements.flatMap((element) => usable(element) ?? []);
-        if (container ? !outer || !targets.length : targets.length < least) return [];
+        if (container ? !outer || !targets.length : targets.length < least) return { findings: [], complete: false, reasons };
         // Equal gaps can only be judged with nothing left out in between.
-        if (expectation.check === 'spacing' && !all) return [];
-        if (all) complete = true;
+        if (expectation.check === 'spacing' && reasons.size) return { findings: [], complete: false, reasons };
         const groups = each ? targets.map((target) => [target, ...(outer ? [outer] : [])]) : [targets];
-        return groups.flatMap((group) =>
+        const findings = groups.flatMap((group) =>
           check(group).map((message) => ({
             rule: name,
             elements: Object.fromEntries(group.map((element) => [element.name, element.box])),
             message: rule.why ? `${message} (${rule.why})` : message,
           })),
         );
+        return { findings, complete: !reasons.size, reasons };
       });
-      return complete ? { findings } : { findings, notChecked: [...reasons].join(', ') || 'none of its elements were on the screen' };
     },
   };
 }
@@ -203,21 +225,18 @@ function toColorRule(spec: Spec, rule: SpecRule, name: string, { part, is }: Ext
     name,
     check(screen) {
       const { pixels } = screen;
-      if (!pixels) return { findings: [], notChecked: 'the capture has no screenshot' };
-      const palette = colors[schemeOf(pixels, screen.box, colors)]!;
-      const reasons = new Set<string>();
-      let complete = false;
-      const findings = keysFor(spec, screen, rule.elements).flatMap((key) => {
+      const palette = pixels && colors[schemeOf(pixels, screen.box, colors)]!;
+      return checkEach(spec, screen, rule.elements, (key) => {
+        const reasons = new Set<string>();
         let checked = 0;
-        let all = true;
         const skip = (why: string) => {
           reasons.add(why);
-          all = false;
           return [];
         };
-        const found = rule.elements.flatMap((written) => {
+        const findings = rule.elements.flatMap((written) => {
           const result = find(spec, screen, written, key);
           if (result.state === 'absent' && spec.elements.get(written)!.optional) return [];
+          if (!pixels || !palette) return skip('the capture has no screenshot');
           if (result.state !== 'found') return skip(result.why);
           const { name: id, box } = result.target;
           const element = result.target.element!;
@@ -233,10 +252,8 @@ function toColorRule(spec: Spec, rule: SpecRule, name: string, { part, is }: Ext
           const message = checkColor(wanted.state ? `${id} (${wanted.state})` : id, part, actual, palette[wanted.token]!, wanted.token);
           return message ? [{ rule: name, elements: { [id]: box }, message: rule.why ? `${message} (${rule.why})` : message }] : [];
         });
-        if (all && checked) complete = true;
-        return found;
+        return { findings, complete: checked > 0 && !reasons.size, reasons };
       });
-      return complete ? { findings } : { findings, notChecked: [...reasons].join(', ') || 'none of its elements were on the screen' };
     },
   };
 }

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
-import type { Rect } from '../src/capture/format.ts';
+import type { RawSnapshot, Rect } from '../src/capture/format.ts';
+import { checkRun } from '../src/check.ts';
 import { loadDesign } from '../src/design.ts';
 import type { Element, Screen } from '../src/screen.ts';
 import { appliesTo, scrolledIn, specRules } from '../src/spec-rules.ts';
@@ -164,4 +168,69 @@ test('equal spacing', () => {
   const rule = '{ column: [$a, $b, $c], spacing: equal }';
   assert.deepEqual(check(rule, screen({ ...A, c: [0, 60, 100, 20] })).rule.findings, []);
   assert.deepEqual(check(rule, screen({ ...A, c: [0, 70, 100, 20] })).rule.findings, ['the gaps are not equal: 10 pt between a and b, 20 pt between b and c']);
+});
+
+/** What a run could not check of a spec, when its test saw these rows: how high each is, and whether it has a name. */
+function uncheckedIn(rule: string, ...screens: Record<string, { height: number; name?: false }>[]) {
+  const dir = mkdtempSync(join(tmpdir(), 'layout-spec-'));
+  try {
+    const lines = screens.map((rows, step) => {
+      const nodes: RawSnapshot['nodes'] = [{ index: 0, kind: 'application', label: 'Shop', rect: { x: 0, y: 0, width: 400, height: 800 } }];
+      const add = (identifier: string, rect: Rect) => nodes.push({ index: nodes.length, parentIndex: 0, kind: 'other', identifier, rect });
+      add('a', { x: 0, y: 0, width: 100, height: 20 });
+      Object.entries(rows).forEach(([key, { height, name }], i) => {
+        add(`row-${key}`, { x: 0, y: 100 * (i + 1), width: 400, height });
+        if (name !== false) add(`row-${key}-name`, { x: 0, y: 100 * (i + 1), width: 100, height });
+      });
+      return JSON.stringify({ version: 1, attemptId: 't', step, before: 'tap', settled: true, snapshot: { nodes } });
+    });
+    writeFileSync(join(dir, 't.jsonl'), lines.join('\n'));
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ bugs: [], tests: { t: { title: 'rows', file: 'rows.e2e.ts', status: 'passed', durationMs: 1 } } }));
+    const { findings, unchecked } = checkRun(dir, [parse({ rule })], design);
+    const ofRows = (name: string) => name.startsWith('s/') || name.startsWith('s: $row.name');
+    return { findings: findings.filter((finding) => finding.rule.startsWith('s/')).map(({ message }) => message), unchecked: Object.fromEntries(Object.entries(unchecked).filter(([name]) => ofRows(name))) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const NAMES = '{ expect: $row.name, min-size: 44 }';
+const SHOWN = { height: 50 };
+const AWAY = { height: 0 };
+
+test('a repeated element that was never checked is listed, although the rule was checked for others', () => {
+  assert.deepEqual(uncheckedIn(NAMES, { 1: SHOWN, 2: AWAY }).unchecked, { 's/the-rule (row-2)': ['row-2-name is scrolled away'] });
+  assert.deepEqual(uncheckedIn(NAMES, { 1: SHOWN, 2: { height: 0, name: false } }).unchecked, {
+    's: $row.name (row-2)': ['row-2-name may be scrolled away'],
+    's/the-rule (row-2)': ['no row-2-name'],
+  });
+});
+
+test('repeated elements can be checked on different screens', () => {
+  assert.deepEqual(uncheckedIn(NAMES, { 1: SHOWN, 2: AWAY }, { 1: AWAY, 2: SHOWN }).unchecked, {});
+});
+
+test('a rule that was checked for no repeated element is listed once', () => {
+  assert.deepEqual(uncheckedIn(NAMES, { 1: AWAY, 2: AWAY }).unchecked, { 's/the-rule': ['row-1-name is scrolled away, row-2-name is scrolled away'] });
+});
+
+test('one repeated element that is wrong fails, with another that was not checked', () => {
+  const { findings, unchecked } = uncheckedIn(NAMES, { 1: { height: 20 }, 2: AWAY });
+  assert.deepEqual(findings, ['row-1-name is 100 pt × 20 pt, expected at least 44 × 44']);
+  assert.deepEqual(Object.keys(unchecked), ['s/the-rule (row-2)']);
+});
+
+test('an optional part that a repeated element does not have is nothing to check', () => {
+  assert.deepEqual(uncheckedIn('{ expect: [$row.name, $row.note], align: start }', { 1: SHOWN, 2: SHOWN }).unchecked, {
+    's/the-rule': ['none of its elements were on the screen'],
+  });
+});
+
+test('a colour is told for each repeated element', () => {
+  const rule = specRules(parse({ rule: '{ expect: $row.name, text-color: color.text }' }), design).find(({ name }) => name === 's/the-rule')!;
+  const shown = screen({ ...A, 'row-1': [0, 100, 400, 50], 'row-1-name': [0, 100, 100, 20], 'row-2': [0, 200, 400, 0], 'row-2-name': [0, 200, 100, 0] });
+  assert.deepEqual(rule.check(shown).each, { 'row-1': 'the capture has no screenshot', 'row-2': 'the capture has no screenshot' });
+  const { background, text } = design.colors.light!;
+  shown.pixels = { count: () => [[background!, 800], [text!, 100]] };
+  assert.deepEqual(rule.check(shown), { findings: [], each: { 'row-1': undefined, 'row-2': 'row-2-name is scrolled away' } });
 });

@@ -32,7 +32,7 @@ export interface RunReport {
   /** Screens checked in each test, by attempt id. A test that is missing had none. */
   screensOf: Record<string, number>;
   findings: ReportedFinding[];
-  /** Rules that no screen of this run could check, with the reasons. Also `rule (element)`, for one element a rule could never check. */
+  /** Rules that no screen of this run could check, with the reasons. Also `rule (element)`, for one element a rule could never check, such as one line of a list. */
   unchecked: Record<string, string[]>;
   /** Screens and tests this run says nothing about. */
   gaps: string[];
@@ -51,6 +51,8 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
     [...everywhere, ...specified.flatMap(({ rules }) => rules)].map((rule) => [rule.name, new Set()]),
   );
   const checked = new Set<string>();
+  /** The rule that each `rule (repeated element)` belongs to. */
+  const ruleOf = new Map<string, string>();
   const gaps: string[] = [];
   let screens = 0;
   const screensOf: Record<string, number> = {};
@@ -75,9 +77,15 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
 
     const run = (rule: Rule, layer: ReportedFinding['layer']) => {
       const result = rule.check(screen);
-      for (const name of [rule.name, ...(result.subject ? [`${rule.name} (${result.subject})`] : [])]) {
-        if (result.notChecked) reasons.set(name, (reasons.get(name) ?? new Set()).add(result.notChecked));
+      const note = (name: string, notChecked: string | undefined) => {
+        if (notChecked) reasons.set(name, (reasons.get(name) ?? new Set()).add(notChecked));
         else checked.add(name);
+      };
+      note(rule.name, result.notChecked);
+      if (result.subject) note(`${rule.name} (${result.subject})`, result.notChecked);
+      for (const [id, notChecked] of Object.entries(result.each ?? {})) {
+        ruleOf.set(`${rule.name} (${id})`, rule.name);
+        note(`${rule.name} (${id})`, notChecked);
       }
       for (const finding of result.findings) {
         const key = fingerprint(finding);
@@ -103,13 +111,16 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
     reasons.set(spec.name, new Set([`its screen never appeared: no ${spec.elements.get(spec.visible)!.testId} was visible`]));
   }
 
+  // A rule that was never checked already gives the reasons of each repeated element.
+  const listed = (name: string) => !checked.has(name) && (!ruleOf.has(name) || checked.has(ruleOf.get(name)!));
+
   return {
     bugs: info.bugs,
     screens,
     screensOf,
     findings: [...findings.values()],
     unchecked: Object.fromEntries(
-      [...reasons].filter(([name]) => !checked.has(name)).map(([name, why]) => [name, why.size ? [...why] : ['no screen was checked']]),
+      [...reasons].filter(([name]) => listed(name)).map(([name, why]) => [name, why.size ? [...why] : ['no screen was checked']]),
     ),
     gaps,
   };

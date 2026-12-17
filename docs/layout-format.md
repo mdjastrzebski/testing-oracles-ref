@@ -105,7 +105,10 @@ up to 1 are ignored.
 | Not checked | It could not be judged, such as an element that is scrolled away |
 
 One failure on any screen fails the rule. A rule is listed as not checked when
-no screen could judge all of it.
+no screen could judge all of it. A rule about a repeated element is judged for
+each one, on any screen. The ones that no screen could judge are listed by
+name, such as `cart/remove-is-tappable (cart-line-p13)`. If that is all of them,
+only the rule is listed.
 
 A missing element is "not checked" when other screens of the same run show it
 inside a container with `scrolls: true`. If it was never there in the whole run,

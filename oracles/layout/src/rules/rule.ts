@@ -19,6 +19,8 @@ export interface Result {
   notChecked?: string;
   /** The element this was about, when a run should tell for each one whether it was ever checked. */
   subject?: string;
+  /** For a rule about repeated elements: each one it was about, with why it could not be checked, or undefined when it was. */
+  each?: Record<string, string | undefined>;
 }
 
 /** A rule looks at one screen and nothing else, so saved screens give the same answer every time. */

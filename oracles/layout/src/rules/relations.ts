@@ -23,13 +23,25 @@ const gaps = {
 };
 export type Arrangement = keyof typeof gaps;
 
-/** Each comes after the one before, without overlapping. It says nothing about the other direction. */
-export const inOrder = (arrangement: Arrangement, minGap = 0): Check => (elements) =>
-  pairs(elements, (a, b) => {
+// Dividing Android pixels by density can move coincident edges a few trillionths of a point apart.
+const EPSILON = 1e-9;
+
+/** A row shares a vertical span, a column a horizontal one. A staircase of overlapping neighbours can still wrap. */
+export const inOrder = (arrangement: Arrangement, minGap = 0): Check => (elements) => {
+  const column = arrangement === 'column';
+  const findings = pairs(elements, (a, b) => {
     const space = gaps[arrangement](a.box, b.box);
-    const side = arrangement === 'column' ? 'below' : 'right of';
+    const side = column ? 'below' : 'right of';
     return space < minGap - TOLERANCE ? `${b.name} starts ${points(space)} ${side} ${a.name}, expected at least ${points(minGap)}` : undefined;
   });
+  const start = ({ box }: Named) => column ? box.x : box.y;
+  const end = ({ box }: Named) => column ? right(box) : bottom(box);
+  const [, lastStart] = extremes(elements, start);
+  const [firstEnd] = extremes(elements, end);
+  if (end(firstEnd) - start(lastStart) <= EPSILON) findings.push(`${firstEnd.name} and ${lastStart.name} do not overlap ${column ? 'horizontally' : 'vertically'}`);
+  // One assertion on one group gets a single entry in the run report.
+  return findings.length ? [findings.join('; ')] : [];
+};
 
 export const equalSpacing = (arrangement: Arrangement): Check => (elements) => {
   const spaces = elements.slice(1).map((b, i) => ({ between: `${elements[i]!.name} and ${b.name}`, space: gaps[arrangement](elements[i]!.box, b.box) }));

@@ -184,9 +184,30 @@ test('what is left is still checked when an element is missing, and the rule doe
   assert.deepEqual(notChecked, ['no b']);
 });
 
-test('a row only asks for the order', () => {
-  assert.deepEqual(check('{ row: [$a, $b] }', screen({ ...A, b: [100, 300, 100, 20] })).rule.findings, []);
+test('a row needs horizontal order and vertical overlap, but no particular alignment', () => {
+  const row = '{ row: [$a, $b] }';
+  assert.deepEqual(check(row, screen({ ...A, b: [99, 19, 100, 20] })).rule.findings, []);
+  assert.deepEqual(check(row, screen({ ...A, b: [100, 20, 100, 20] })).rule.findings, ['a and b do not overlap vertically']);
   assert.deepEqual(check('{ row: [$a, $b] }', screen({ ...A, b: [90, 0, 100, 20] })).rule.findings, ['b starts -10 pt right of a, expected at least 0 pt']);
+});
+
+test('a wrapped row reports both the order and overlap failures in one finding', () => {
+  const { findings } = check('{ row: [$a, $b] }', screen(A)).rule;
+  assert.equal(findings.length, 1);
+  assert.match(findings[0]!, /starts -100 pt right of a.*do not overlap vertically/);
+});
+
+test('rounding to Android points does not turn touching edges into overlap', () => {
+  const shown = screen({ a: [0, 22 / 2.625, 20, 50 / 2.625], b: [20, 72 / 2.625, 20, 20] });
+  assert.deepEqual(check('{ row: [$a, $b] }', shown).rule.findings, ['a and b do not overlap vertically']);
+});
+
+test('a column needs vertical order and horizontal overlap across the whole list', () => {
+  const column = '{ column: [$a, $b, $c] }';
+  const staggered = { ...A, b: [60, 30, 100, 20] } satisfies Parameters<typeof screen>[0];
+  assert.deepEqual(check(column, screen(staggered)).rule.findings, []);
+  assert.deepEqual(check(column, screen({ ...staggered, c: [120, 60, 100, 20] })).rule.findings, ['a and c do not overlap horizontally']);
+  assert.deepEqual(check(column, screen({ ...A, b: [0, 18, 100, 20] })).rule.findings, ['b starts -2 pt below a, expected at least 0 pt']);
 });
 
 test('alignment: small steps between neighbours do not hide a large one', () => {

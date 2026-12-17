@@ -66,11 +66,12 @@ is checked for each one, and can also name elements outside it.
 
 | Rule | Means |
 |---|---|
-| `column: [$a, $b]` | Each is below the one before, without overlap |
-| `row: [$a, $b]` | Each is right of the one before, without overlap |
+| `column: [$a, $b]` | Each is below the previous one. All share a horizontal span |
+| `row: [$a, $b]` | Each is to the right of the previous one. All share a vertical span |
 
-They don't look at the other direction: a `row` accepts an element that has
-slipped to the next line. Add `align` to rule that out. A `column` or `row` can have:
+The shared span must have positive length. For example, a row fails if one
+button wraps to the next line, even with no `align` setting. Add `align` to
+require matching edges or centres too. Both arrangements accept these settings.
 
 | Setting | Means |
 |---|---|

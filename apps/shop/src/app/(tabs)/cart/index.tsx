@@ -159,6 +159,7 @@ function SummaryRow({
       style={[
         styles.summaryRow,
         bug('summary-label-truncated') && { justifyContent: 'space-between' },
+        testID === 'cart-shipping' && bug('summary-uneven') && { marginTop: -6 },
         bug('large-text-clipped') && { height: 22, overflow: 'hidden' },
       ]}>
       <AppText

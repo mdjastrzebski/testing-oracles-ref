@@ -6,6 +6,7 @@ import type { RunInfo } from '../src/capture/format.ts';
 import type { ReportedFinding, RunReport } from '../src/check.ts';
 import { renderDetection, type CheckedRun } from '../src/detection.ts';
 import { detect, loadPlanted, type PlantedBugs } from '../src/planted.ts';
+import { checkGap } from '../src/rules/relations.ts';
 
 const planted: PlantedBugs = {
   'price-overlap': { what: 'Prices over names', kind: 'Overlap', 'found-by': [{ rule: 'overlap', on: 'card-*-price' }] },
@@ -59,6 +60,23 @@ test('Remove must fail alignment with the quantity controls', () => {
   assert.ok(proof('cart/line-controls (align)', 'cart-line-p01-M-remove'));
   assert.equal(proof('cart/line-controls (row)', 'cart-line-p01-M-remove'), undefined);
   assert.equal(proof('cart/line-controls (align)', 'cart-line-p01-M-quantity-value'), undefined);
+});
+
+test('only the smallest gap above shipping proves uneven spacing, even when fixed rows also affect gaps', () => {
+  const summary = (firstGap: number) => {
+    const ids = ['cart-subtotal', 'cart-shipping', 'cart-total'];
+    const rows = [0, 20 + firstGap, 48 + firstGap].map((y, i) => ({ name: ids[i]!, box: { x: 0, y, width: 80, height: 20 } }));
+    const [message] = checkGap('column', { equal: true })(rows);
+    assert.ok(message);
+    const gap = { ...finding('cart/summary-column (gap)', ...ids), message };
+    return detect(run([gap], ['summary-uneven', 'large-text-clipped']).report, run([]).report, loadPlanted(), 'android');
+  };
+  const compressed = summary(2);
+  assert.deepEqual(compressed.bugs.filter(({ proof }) => proof).map(({ id }) => id), ['summary-uneven']);
+  assert.deepEqual(compressed.unexpected, []);
+  const fixed = summary(10);
+  assert.ok(fixed.bugs.every(({ proof }) => !proof));
+  assert.deepEqual(fixed.unexpected, [], 'fixed heights explain the gap but a gap alone does not prove clipping');
 });
 
 test('green tests and every bug found', () => {

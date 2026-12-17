@@ -121,6 +121,12 @@ remove-slipped:
   kind: Alignment
   found-by:
     - { rule: cart/line-controls (align), on: cart-line-*-remove }
+summary-uneven:
+  what: Shipping sits too close to the subtotal
+  kind: Spacing
+  found-by:
+    # The comma picks out the smallest gap. Fixed-height rows alone can make this the largest.
+    - { rule: cart/summary-column (gap), on: cart-shipping, saying: "between cart-subtotal and cart-shipping," }
 description-faint:
   what: The product description is too pale
   kind: Contrast

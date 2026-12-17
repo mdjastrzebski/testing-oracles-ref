@@ -9,6 +9,7 @@ import { checkRun } from '../src/check.ts';
 import { loadDesign } from '../src/design.ts';
 import type { Element, Screen } from '../src/screen.ts';
 import { appliesTo, scrolledIn, specRules } from '../src/spec-rules.ts';
+import { same } from '../src/rules/relations.ts';
 import { parseSpec } from '../src/spec.ts';
 
 const design = await loadDesign(new URL('../design.yaml', import.meta.url).pathname);
@@ -87,6 +88,14 @@ for (const [what, change, message] of [
 ] as const) {
   test(`refuses ${what}`, () => assert.throws(() => parse(change), message));
 }
+
+test('same height compares the extremes, whatever the order', () => {
+  const heights = (list: number[]) =>
+    same.height(list.map((height, i) => ({ name: `e${i}`, box: { x: 0, y: 0, width: 10, height } })));
+  assert.equal(heights([20, 21, 22]).length, 1);
+  assert.equal(heights([20, 22, 21]).length, 1);
+  assert.equal(heights([20, 21, 20.5]).length, 0);
+});
 
 /** A screen with these elements. A name such as `list>row-1` puts one inside another. */
 function screen(boxes: Record<string, [x: number, y: number, width: number, height: number]>, more: Partial<Screen> = {}): Screen {

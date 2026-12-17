@@ -75,18 +75,22 @@ export const inside: Check = ([inner, outer]) => {
   return over > TOLERANCE ? [`${inner!.name} sticks out of ${outer!.name} by ${points(over)}`] : [];
 };
 
+/** All are the same in this dimension. The two that are furthest apart are reported, so small steps can't add up unseen. */
+const sameIn = (dimension: 'width' | 'height', called: string): Check => (elements) => {
+  const [least, most] = extremes(elements, ({ box }) => box[dimension]);
+  return most.box[dimension] - least.box[dimension] > TOLERANCE ? [`${least.name} is ${points(least.box[dimension])} ${called}, but ${most.name} is ${points(most.box[dimension])} ${called}`] : [];
+};
+
 export const same = {
-  size: (elements) =>
-    pairs(elements, (a, b) =>
-      Math.abs(a.box.width - b.box.width) > TOLERANCE || Math.abs(a.box.height - b.box.height) > TOLERANCE
-        ? `${a.name} is ${size(a.box)}, but ${b.name} is ${size(b.box)}`
-        : undefined,
-    ),
+  size: (elements) => {
+    const [narrowest, widest] = extremes(elements, ({ box }) => box.width);
+    const [shortest, tallest] = extremes(elements, ({ box }) => box.height);
+    if (widest.box.width - narrowest.box.width <= TOLERANCE && tallest.box.height - shortest.box.height <= TOLERANCE) return [];
+    const [a, b] = widest.box.width - narrowest.box.width > TOLERANCE ? [narrowest, widest] : [shortest, tallest];
+    return [`${a.name} is ${size(a.box)}, but ${b.name} is ${size(b.box)}`];
+  },
   /** For one-line texts this means: the same text size, with nothing cut. */
-  height: (elements) =>
-    pairs(elements, (a, b) =>
-      Math.abs(a.box.height - b.box.height) > TOLERANCE ? `${a.name} is ${points(a.box.height)} high, but ${b.name} is ${points(b.box.height)}` : undefined,
-    ),
+  height: sameIn('height', 'high'),
 } satisfies Record<string, Check>;
 
 export const minSize = (width: number, height: number): Check => (elements) =>

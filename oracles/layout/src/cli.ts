@@ -35,7 +35,7 @@ if (command === 'sample') {
   console.log(`wrote ${saveSample(dir, title, Number(step), name)}`);
   process.exit(0);
 }
-if (command !== 'validate' && (!dirs.length || !['check', 'report', 'detection', 'score'].includes(command!) || (command === 'report' && dirs.length > 1) || (command === 'detection' && dirs.length !== 2))) {
+if (command === 'validate' ? dirs.length > 0 : (!dirs.length || !['check', 'report', 'detection', 'score'].includes(command!) || (command === 'report' && dirs.length > 1) || (command === 'detection' && dirs.length !== 2))) {
   console.error(USAGE);
   process.exit(2);
 }

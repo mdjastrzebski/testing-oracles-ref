@@ -59,11 +59,13 @@ const keyIn = ({ testId }: Declared, id: string): string | undefined => {
 /**
  * The keys of the repeated elements on a screen, such as `p13` for `cart-line-p13`.
  * `cart-line-p13-name` fits `cart-line-{key}` too, so an id that is declared as
- * a part, or as an element of its own, does not count.
+ * a part, or as an element of its own, does not count. Of two repeated elements
+ * that fit, such as `card-{key}` and `card-promo-{key}`, the narrower one counts.
  */
 function keysOf(spec: Spec, screen: Screen, declared: Declared): string[] {
   const repeated = spec.elements.get(repeatedOf(declared)!)!;
-  const others = [...spec.elements.values()].filter((other) => other !== repeated && (other.owner === repeated.name || !isRepeated(other)));
+  const isNarrower = (other: Declared) => keyIn(repeated, other.testId) !== undefined;
+  const others = [...spec.elements.values()].filter((other) => other !== repeated && (other.owner === repeated.name || !isRepeated(other) || isNarrower(other)));
   const isOther = (id: string) => others.some((other) => (isRepeated(other) ? keyIn(other, id) !== undefined : other.testId === id));
   return [...new Set(screen.elements.flatMap(({ id }) => (id && !isOther(id) ? (keyIn(repeated, id) ?? []) : [])))];
 }

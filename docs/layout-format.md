@@ -51,7 +51,8 @@ Pick an element that is always there, and on no other screen.
 
 `cart-line-{key}` also fits `cart-line-p13-remove`. An id that is declared as a
 part, or as an element of its own, does not count as a repeated element. Declare
-such ids, even if no rule uses them.
+such ids, even if no rule uses them. When an id fits two repeated elements, such
+as `card-{key}` and `card-promo-{key}`, it counts only as the narrower one.
 
 Parts of the phone need no declaration: `$system.screen`, `$system.header`,
 `$system.tab-bar` and `$system.keyboard`.

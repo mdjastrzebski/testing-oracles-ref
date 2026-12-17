@@ -224,6 +224,22 @@ test('an element of its own and a declared part are no repeated elements', () =>
   assert.deepEqual(check('{ expect: $row, min-size: 44 }', rows).rule, { findings: [], notChecked: [] });
 });
 
+test('a repeated element whose test id also fits a broader one counts only as itself', () => {
+  const elements = `
+  $a: { test-id: "a" }
+  $card: { test-id: "card-{key}" }
+  $card.name: { test-id: "card-{key}-name" }
+  $promo: { test-id: "card-promo-{key}" }
+  $promo.title: { test-id: "card-promo-{key}-title" }`;
+  const shown = screen({ a: A.a, 'card-1': [0, 100, 50, 50], 'card-1-name': [0, 100, 10, 10], 'card-promo-1': [0, 200, 20, 20], 'card-promo-1-title': [0, 200, 10, 10] });
+  const results = (subject: string) => {
+    const all = specRules(parse({ elements, rule: `{ expect: ${subject}, min-size: 44 }` }), design).map((rule) => ({ name: rule.name, ...rule.check(shown) }));
+    return { messages: all.flatMap(({ findings }) => findings.map(({ message }) => message)), each: all.find(({ name }) => name === 's/the-rule (min-size)')!.each };
+  };
+  assert.deepEqual(results('$card'), { messages: [], each: { 'card-1': undefined } });
+  assert.deepEqual(results('$promo'), { messages: ['card-promo-1 is 20 pt × 20 pt, expected at least 44 × 44'], each: { 'card-promo-1': undefined } });
+});
+
 test('an optional element that is not there is left out', () => {
   const rule = '{ column: [$a, $c, $b] }';
   assert.deepEqual(check(rule, screen(A)).rule, { findings: [], notChecked: [] });

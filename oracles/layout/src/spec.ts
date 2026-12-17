@@ -104,6 +104,7 @@ export function parseSpec(text: string, file: string, design: Design): Spec {
     if (typeof testId !== 'string' || !testId) return complain('needs a "test-id"');
     if (typeof scrolls !== 'boolean') return complain('"scrolls" must be true or false');
     if (testId.split('{key}').length > 2) complain('a test-id can have {key} only once');
+    if (scrolls && testId.includes('{key}')) complain('"scrolls" is not supported for a repeated element, its test-id has {key}');
     const other = [...elements.values()].find((element) => element.testId === testId);
     if (other) complain(`has the same test-id as ${other.name}`);
     const owner = name.includes('.') ? name.split('.')[0]! : undefined;

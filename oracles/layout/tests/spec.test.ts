@@ -83,6 +83,7 @@ for (const [what, change, message] of [
   ['a part without its repeated element', { elements: `${ELEMENTS}\n  $line.name: { test-id: "line-{key}-name" }` }, /\$line\.name: needs \$line to be declared/],
   ['a way to find elements that is not supported', { elements: `${ELEMENTS}\n  $x: { label: "Close" }` }, /does not know "label"/],
   ['the same test id twice', { elements: `${ELEMENTS}\n  $x: { test-id: "a" }` }, /same test-id as \$a/],
+  ['a repeated container that scrolls', { elements: `${ELEMENTS}\n  $x: { test-id: "x-{key}", scrolls: true }` }, /"scrolls" is not supported for a repeated element/],
   ['an element declared twice', { elements: `${ELEMENTS}\n  $c: { test-id: "d" }` }, /\$c: is declared twice/],
   ['a rule that mixes two repeated elements', { elements: `${ELEMENTS}\n  $x: { test-id: "x-{key}" }`, rule: '{ expect: [$x, $row], align: end }' }, /can't mix the repeated elements/],
 ] as const) {

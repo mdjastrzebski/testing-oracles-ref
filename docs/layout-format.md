@@ -46,7 +46,7 @@ Pick an element that is always there, and on no other screen.
 | `$discount?` | Optional. Rules leave it out when it is missing. Write the `?` only here, not in rules |
 | `{key}` in a test id | A repeated element. There can be any number of them, also none |
 | `$line.remove` | A part of the repeated element `$line`. Each line must have it, unless it has a `?` |
-| `scrolls: true` | What is inside can be scrolled out of view |
+| `scrolls: true` | What is inside can be scrolled out of view. Not for a repeated element (`{key}`) |
 
 `cart-line-{key}` also fits `cart-line-p13-remove`. An id that is declared as a
 part, or as an element of its own, does not count as a repeated element. Declare

@@ -2,7 +2,8 @@ import type { Rect } from './capture/format.ts';
 import { colorsIn, schemeOf, withoutEdges } from './colors.ts';
 import type { Design } from './design.ts';
 import { aligned, aspectRatio, checkColor, checkGap, edges, inOrder, inside, minSize, same, type Check, type Named } from './rules/relations.ts';
-import type { Finding, Result, Rule } from './rules/rule.ts';
+import { points, tenth, TOLERANCE, type Finding, type Result, type Rule, type RunResult } from './rules/rule.ts';
+import { factorOf } from './text-size.ts';
 import { bottom, drawnOn, isAncestor, isControl, isDisabled, isEmpty, overlap, right, scrollsSideways, whyNotSeen, type Element, type Screen } from './screen.ts';
 import { isRepeated, repeatedOf, type ColorByState, type Declared, type Expectation, type Spec, type SpecRule } from './spec.ts';
 
@@ -65,6 +66,7 @@ export function specRules(spec: Spec, design: Design, scrolled: Scrolled = new M
         // An assertion keeps its name when others are added, removed or reordered.
         const name = `${spec.name}/${rule.id} (${labelOf(expectation)})`;
         if (expectation.check === 'presence') return toPresenceRule(spec, rule, name, expectation.mode, scrolled);
+        if (expectation.check === 'scales-with-text') return toScaleRule(spec, rule, name);
         return expectation.check === 'color' ? toColorRule(spec, rule, name, expectation, design) : toLayoutRule(spec, rule, name, expectation, scrolled);
       }),
     ),
@@ -173,7 +175,7 @@ function presence(spec: Spec, declared: Declared, scrolled: Scrolled): Rule {
       };
       const each = keys.map((key) => [fill(spec.elements.get(declared.owner ?? declared.name)!, key), away.includes(key) ? `${fill(declared, key)} may be scrolled away` : undefined]);
       return {
-        findings: lost.map((key) => ({ rule: name, elements: { [fill(declared, key)]: missingBox }, message: `${fill(declared, key)} is missing${declared.owner ? hint(key) : ''}` })),
+        findings: lost.map((key) => ({ rule: name, elements: { [fill(declared, key)]: missingBox }, message: `${fill(declared, key)} is missing${declared.owner ? hint(key) : ''}`, data: { missing: fill(declared, key) } })),
         ...(away.length && away.length === keys.length ? { notChecked: `${declared.testId} may be scrolled away` } : {}),
         ...(declared.owner ? { each: Object.fromEntries(each) } : {}),
       };
@@ -243,13 +245,74 @@ function toPresenceRule(spec: Spec, rule: SpecRule, name: string, mode: 'one' | 
         const elements = Object.fromEntries([...present, ...missing.map((name) => ({ name, box: missingBox }))].map(({ name, box }) => [name, box]));
         const expected = mode === 'one' ? 'exactly one' : 'all or none';
         const message = `expected ${expected} of ${Object.keys(elements).join(', ')}, found ${present.length}`;
-        return { findings: [{ rule: name, elements, message: rule.why ? `${message} (${rule.why})` : message }], complete: true, reasons };
+        const data = { expected: mode, present: present.map(({ name }) => name), missing };
+        return { findings: [{ rule: name, elements, message: rule.why ? `${message} (${rule.why})` : message, data }], complete: true, reasons };
       });
     },
   };
 }
 
-type LayoutExpectation = Exclude<Expectation, { check: 'color' | 'presence' }>;
+/**
+ * Each element grows with the phone's text size: its height differs between the smallest and the largest
+ * text size the run saw it at. One that keeps its height cuts its text off at the larger size. It is judged
+ * once every screen was checked, and not at all when the run had one text size.
+ */
+function toScaleRule(spec: Spec, rule: SpecRule, name: string): Rule {
+  /** By test id: the height at each text size, in the first screen that showed the element whole at it. */
+  const seen = new Map<string, Map<string, { factor: number; height: number; screen: Screen; box: Rect }>>();
+  return {
+    name,
+    check(screen) {
+      const factor = factorOf(screen.textSize, screen.trimmed ? 'android' : 'ios');
+      return checkEach(spec, screen, rule.elements, (key) => {
+        for (const written of rule.elements) {
+          const found = find(spec, screen, written, key);
+          if (factor === undefined || found.state !== 'found') continue;
+          const { name: id, box, element } = found.target;
+          if (element?.cut?.height || !within(box, screen.box)) continue;
+          const sizes = seen.get(id) ?? new Map();
+          seen.set(id, sizes);
+          if (!sizes.has(screen.textSize!)) sizes.set(screen.textSize!, { factor, height: box.height, screen, box });
+        }
+        // Only `conclude` can tell.
+        return { findings: [], complete: true, reasons: new Set() };
+      });
+    },
+    conclude(): RunResult {
+      const findings: RunResult['findings'] = [];
+      const each: Record<string, string | undefined> = {};
+      for (const [id, sizes] of seen) {
+        const [small, ...rest] = [...sizes].sort(([, a], [, b]) => a.factor - b.factor);
+        const large = rest.at(-1);
+        if (!large) {
+          each[id] = `${id} was only seen at the text size ${small![0]}`;
+          continue;
+        }
+        each[id] = undefined;
+        const [[smallSize, low], [largeSize, high]] = [small!, large];
+        if (Math.abs(high.height - low.height) > TOLERANCE) continue;
+        const message = `${id} is ${points(high.height)} high at the text size ${largeSize}, and ${points(low.height)} at ${smallSize}`;
+        findings.push({
+          rule: name,
+          elements: { [id]: high.box },
+          message: rule.why ? `${message} (${rule.why})` : message,
+          data: { sizes: [smallSize, largeSize], heights: [tenth(low.height), tenth(high.height)] },
+          on: high.screen,
+        });
+      }
+      const compared = Object.values(each).some((why) => why === undefined);
+      return {
+        findings,
+        ...(compared ? {} : { notChecked: seen.size ? 'the run saw its elements at one text size only' : 'no screen showed its elements whole, with a known text size' }),
+        each,
+      };
+    },
+  };
+}
+
+const within = (box: Rect, outer: Rect) => box.x >= outer.x - 1 && box.y >= outer.y - 1 && right(box) <= right(outer) + 1 && bottom(box) <= bottom(outer) + 1;
+
+type LayoutExpectation = Exclude<Expectation, { check: 'color' | 'presence' | 'scales-with-text' }>;
 
 interface LayoutCheck {
   check: Check;
@@ -322,10 +385,11 @@ function toLayoutRule(spec: Spec, rule: SpecRule, name: string, expectation: Lay
         if (expectation.check === 'gap' && reasons.size) return { findings: [], complete: false, reasons };
         const groups = each ? targets.map((target) => [target, ...(outer ? [outer] : [])]) : [targets];
         const findings = groups.flatMap((group) =>
-          check(group).map((message) => ({
+          check(group).map(({ message, data }) => ({
             rule: name,
             elements: Object.fromEntries(group.map((element) => [element.name, element.box])),
             message: rule.why ? `${message} (${rule.why})` : message,
+            data,
           })),
         );
         return { findings, complete: !reasons.size, reasons };
@@ -370,8 +434,8 @@ function toColorRule(spec: Spec, rule: SpecRule, name: string, { part, is }: Ext
           const actual = colorsIn(pixels, isControl(element) ? withoutEdges(box) : box, onTop)?.[part];
           if (actual === undefined) return skip(`${id}: it has no plain background`);
           checked++;
-          const message = checkColor(wanted.state ? `${id} (${wanted.state})` : id, part, actual, palette[wanted.token]!, wanted.token);
-          return message ? [{ rule: name, elements: { [id]: box }, message: rule.why ? `${message} (${rule.why})` : message }] : [];
+          const problem = checkColor(id, part, actual, palette[wanted.token]!, wanted.token, wanted.state);
+          return problem ? [{ rule: name, elements: { [id]: box }, message: rule.why ? `${problem.message} (${rule.why})` : problem.message, data: problem.data }] : [];
         });
         return { findings, complete: checked > 0 && !reasons.size, reasons };
       });

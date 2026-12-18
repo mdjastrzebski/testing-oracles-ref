@@ -33,6 +33,7 @@ export const readable: Rule = {
         rule: 'contrast',
         elements: { [nameOf(element)]: element.box },
         message: `${what}${nameOf(element)} is ${hex(text)} on ${hex(background)}, a contrast of ${ratio.toFixed(2)}:1, under ${least}:1`,
+        data: { text: hex(text), background: hex(background), ratio: Math.round(ratio * 100) / 100, min: least },
       });
     }
     return checked ? { findings } : { findings, notChecked: 'no text was in full view on a plain background' };

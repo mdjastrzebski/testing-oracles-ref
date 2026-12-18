@@ -247,8 +247,22 @@ test('generic: a title and the title of the sheet over it are on two screens', (
   assert.notDeepEqual(overlaps(), []);
 });
 
-test('spec: amounts cut off at a large text size', () => {
-  includes(findings(toScreen(loadSample('android-cart-large-text-clipped').snapshot)), 'cart/prices-match-amounts');
+test('generic: summary rows cut off at a large text size, on Android', () => {
+  // The rows are 22 dp. Captions need 23 at this size, which the other rows pass within the tolerance.
+  includes(findings(toScreen(loadSample('android-cart-large-text-clipped').snapshot)), 'text-fit: cart-total');
+});
+
+test('generic: summary rows cut off at a large text size, on iOS, with the saved text size', () => {
+  // The bug's rows are 22 pt high, and iOS reports the texts cut to that.
+  const clipped = (textSize?: string) => {
+    const { snapshot } = loadSample('cart-large-text');
+    const screen = toScreen(textSize ? { ...snapshot, textSize } : snapshot);
+    for (const element of screen.elements) if (element.kind === 'text' && element.box.y > 580 && element.box.y < 720) element.box = { ...element.box, height: 22 };
+    return findings(screen).filter((finding) => finding.startsWith('text-fit'));
+  };
+  includes(clipped('accessibility-medium'), 'text-fit: cart-subtotal');
+  // Without it, the six cut rows outvote the rest, and their height passes for another text size.
+  assert.deepEqual(clipped(), []);
 });
 
 test('generic: a text that is wider than its box', () => {

@@ -5,21 +5,21 @@ import { readRun, type Capture, type CaptureRecord } from './capture/format.ts';
 import { genericRules } from './rules/generic.ts';
 import { readable } from './rules/contrast.ts';
 import { textFit } from './rules/text-fit.ts';
-import type { Finding, Rule } from './rules/rule.ts';
+import type { Finding, FindingData, Result, Rule } from './rules/rule.ts';
 import { readPixels } from './colors.ts';
 import { toScreen, transition } from './screen.ts';
 import { appliesTo, scrolledIn, specRules } from './spec-rules.ts';
 import type { Spec } from './spec.ts';
 import type { Design } from './design.ts';
 
-/** A finding, and where it was first seen. The same one on later screens only adds to `seenOn` and `messages`. */
+/** A finding, and where it was first seen. The same one on later screens only adds to `seenOn` and `variants`. */
 export interface ReportedFinding extends Finding {
   layer: 'generic' | 'spec';
   test: string;
   step: number;
   before: string;
-  /** The message of every screen that has it, each once. The first is `message`. A later screen can say it with other numbers. */
-  messages: string[];
+  /** What every screen that has it said and measured, each once. The first is `message` and `data`. A later screen can have other numbers. */
+  variants: { message: string; data: FindingData }[];
   /** Every screen that has it, the first one included. */
   seenOn: ScreenId[];
 }
@@ -27,6 +27,12 @@ export interface ReportedFinding extends Finding {
 export interface ScreenId {
   attemptId: string;
   step: number;
+}
+
+/** A screen, and the test and action it was saved in. */
+interface Where extends ScreenId {
+  test: string;
+  before: string;
 }
 
 export interface RunReport {
@@ -65,6 +71,30 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
     if (test.status !== 'passed') gaps.push(`${test.title}: the test ${test.status}, so its later screens were not reached`);
   }
 
+  /** Adds what a rule said about one screen, or about the whole run when it compares screens. */
+  const noteResult = (name: string, result: Omit<Result, 'findings'> & { findings: Finding[] }, at: Where | undefined, layer: ReportedFinding['layer']) => {
+    const note = (label: string, notChecked: string | undefined) => {
+      if (notChecked) reasons.set(label, (reasons.get(label) ?? new Set()).add(notChecked));
+      else checked.add(label);
+    };
+    note(name, result.notChecked);
+    if (result.subject) note(`${name} (${result.subject})`, result.notChecked);
+    for (const [id, notChecked] of Object.entries(result.each ?? {})) {
+      ruleOf.set(`${name} (${id})`, name);
+      note(`${name} (${id})`, notChecked);
+    }
+    for (const finding of result.findings) {
+      const key = fingerprint(finding);
+      const known = findings.get(key);
+      const here = { attemptId: at!.attemptId, step: at!.step };
+      const variant = { message: finding.message, data: finding.data };
+      if (known) {
+        known.seenOn.push(here);
+        if (!known.variants.some((other) => other.message === variant.message && JSON.stringify(other.data) === JSON.stringify(variant.data))) known.variants.push(variant);
+      } else findings.set(key, { ...finding, layer, test: at!.test, step: at!.step, before: at!.before, variants: [variant], seenOn: [here] });
+    }
+  };
+
   for (const record of records) {
     const test = info.tests[record.attemptId]!.title;
     const problem = unusable(record, design);
@@ -78,37 +108,35 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
     screens++;
     screensOf[record.attemptId] = (screensOf[record.attemptId] ?? 0) + 1;
 
-    const run = (rule: Rule, layer: ReportedFinding['layer']) => {
-      const result = rule.check(screen);
-      const note = (name: string, notChecked: string | undefined) => {
-        if (notChecked) reasons.set(name, (reasons.get(name) ?? new Set()).add(notChecked));
-        else checked.add(name);
-      };
-      note(rule.name, result.notChecked);
-      if (result.subject) note(`${rule.name} (${result.subject})`, result.notChecked);
-      for (const [id, notChecked] of Object.entries(result.each ?? {})) {
-        ruleOf.set(`${rule.name} (${id})`, rule.name);
-        note(`${rule.name} (${id})`, notChecked);
-      }
-      for (const finding of result.findings) {
-        const key = fingerprint(finding);
-        const known = findings.get(key);
-        const here = { attemptId: record.attemptId, step: record.step };
-        if (known) {
-          known.seenOn.push(here);
-          if (!known.messages.includes(finding.message)) known.messages.push(finding.message);
-        } else findings.set(key, { ...finding, layer, test, step: record.step, before: record.before, messages: [finding.message], seenOn: [here] });
-      }
-    };
+    const where = { attemptId: record.attemptId, step: record.step, test, before: record.before };
+    const run = (rule: Rule, layer: ReportedFinding['layer']) => noteResult(rule.name, rule.check(screen), where, layer);
     for (const rule of everywhere) run(rule, 'generic');
     for (const { spec, rules } of specified) {
       if (!appliesTo(spec, screen)) continue;
       appeared.add(spec);
-      for (const rule of rules) run(rule, 'spec');
+      for (const rule of rules) {
+        // A rule that compares screens only takes notes here.
+        if (rule.conclude) rule.check(screen);
+        else run(rule, 'spec');
+      }
     }
     // Screenshots are large, and a run has hundreds.
     delete screen.pixels;
   }
+  const recordOf = new Map([...screensFor].map(([record, screen]) => [screen, record]));
+  for (const { spec, rules } of specified) {
+    if (!appeared.has(spec)) continue;
+    for (const rule of rules) {
+      if (!rule.conclude) continue;
+      const { findings: found, ...rest } = rule.conclude();
+      for (const { on, ...finding } of found) {
+        const record = recordOf.get(on)!;
+        noteResult(rule.name, { ...rest, findings: [finding] }, { attemptId: record.attemptId, step: record.step, test: info.tests[record.attemptId]!.title, before: record.before }, 'spec');
+      }
+      if (!found.length) noteResult(rule.name, { ...rest, findings: [] }, undefined, 'spec');
+    }
+  }
+
   // One line for a spec that never applied says more than one for each of its rules.
   for (const { spec, rules } of specified) {
     if (appeared.has(spec)) continue;

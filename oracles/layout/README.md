@@ -106,11 +106,26 @@ compares that with the height of the box. `design.yaml` says what it needs:
 |---|---|
 | Sizes, weights, line heights | The app's `tokens.ts`, so there is no copy |
 | Fonts | `fonts/`, the width of every character. One table per font, size and weight |
-| The phone's text size | Android: saved with each screen. iOS: worked out from the line heights |
+| The phone's text size | Saved with each screen. iOS runs saved before capture version 2 don't have it, so it is worked out from the line heights |
 | Texts that may end with "…" | `may-shorten`, with the number of lines they keep |
 
 A capture does not say which style a text has. Every style whose lines fill the
 box is tried, and a text is reported only when it fits in none of them.
+
+The text size has to be saved. Working it out from the line heights goes wrong
+when many texts on a screen are cut off: their boxes fill no style, or the wrong
+one. At a large text size the cart's six cut summary rows outvoted its other
+texts, and their 22 pt passed for a smaller size, at which the text fits. The
+e2e tests therefore change the phone's own setting, also on iOS, and never start
+the app at a size of its own.
+
+### Findings carry data
+
+Each finding has a `message` for people and `data` with what the rule measured,
+such as `{ smallest: { between: [cart-subtotal, cart-shipping], measured: 2 } }`
+for a gap. `planted.yaml` matches on `data`, so a message can be reworded
+without changing which bugs count as found. Each rule documents its fields next
+to its code.
 
 After adding a style or a font, make its table again, on a Mac:
 

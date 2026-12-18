@@ -2,13 +2,14 @@ import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 
 import { fingerprint, type ReportedFinding, type RunReport } from './check.ts';
+import type { FindingValue } from './rules/rule.ts';
 
 /** Findings of a rule on an element. `rule` is the start of its name, and `*` in `on` is any text. */
 interface Match {
   rule: string;
   on: string;
-  /** A part of the message. */
-  saying?: string;
+  /** Fields of the finding's data that must have these values. A map needs only the fields it lists, a list must be equal, `*` in a text is any text. */
+  data?: Record<string, FindingValue>;
 }
 
 /** A bug that was planted in the app on purpose. See planted.yaml for the fields. */
@@ -22,7 +23,17 @@ export interface PlantedBug {
 
 export type PlantedBugs = Record<string, PlantedBug>;
 
-export const loadPlanted = (file = new URL('../planted.yaml', import.meta.url).pathname) => parse(readFileSync(file, 'utf8')) as PlantedBugs;
+export function loadPlanted(file = new URL('../planted.yaml', import.meta.url).pathname): PlantedBugs {
+  const bugs = parse(readFileSync(file, 'utf8')) as PlantedBugs;
+  for (const [id, bug] of Object.entries(bugs)) {
+    for (const match of [...bug['found-by'], ...(bug.explains ?? [])]) {
+      // A field this does not know, such as the old `saying`, would match every finding.
+      const unknown = Object.keys(match).filter((key) => !['rule', 'on', 'data'].includes(key));
+      if (unknown.length) throw new Error(`${file}: ${id}: a match does not know "${unknown.join('", "')}", only rule, on, data`);
+    }
+  }
+  return bugs;
+}
 
 export interface Detection {
   /** The bugs that can show on this platform, with the first finding that proves each. Without one, the bug was missed. */
@@ -52,7 +63,7 @@ export function detect(withBugs: RunReport, withoutBugs: RunReport, planted: Pla
       for (const finding of findings) {
         const said = matching(finding, bug['found-by']);
         // The proof says what proved it, which may be what a later screen said.
-        if (said !== undefined) return { id, bug, proof: { ...finding, message: said } };
+        if (said !== undefined) return { id, bug, proof: { ...finding, ...said } };
       }
       return { id, bug };
     }),
@@ -62,10 +73,22 @@ export function detect(withBugs: RunReport, withoutBugs: RunReport, planted: Pla
   };
 }
 
-/** The first message of the finding, on any screen, that one of the matches is about. The order of the screens must not decide whether `saying` is found. */
+/** What the finding said and measured on the first screen that one of the matches is about. The order of the screens must not decide whether `data` matches. */
 const matching = (finding: ReportedFinding, any: Match[]) =>
-  finding.messages.find((message) =>
-    any.some(({ rule, on, saying = '' }) => finding.rule.startsWith(rule) && message.includes(saying) && Object.keys(finding.elements).some((name) => glob(on).test(name))),
+  finding.variants.find(({ data }) =>
+    any.some((match) => finding.rule.startsWith(match.rule) && Object.keys(finding.elements).some((name) => glob(match.on).test(name)) && fits(data, match.data ?? {})),
   );
+
+/** Whether a value has what a match asks for. */
+function fits(value: FindingValue | undefined, asked: FindingValue): boolean {
+  if (value === undefined) return false;
+  if (typeof asked === 'string') return typeof value === 'string' && glob(asked).test(value);
+  if (Array.isArray(asked)) return Array.isArray(value) && value.length === asked.length && asked.every((item, i) => fits(value[i], item));
+  if (typeof asked === 'object') {
+    if (typeof value !== 'object' || Array.isArray(value)) return false;
+    return Object.entries(asked).every(([field, wanted]) => fits(value[field], wanted));
+  }
+  return value === asked;
+}
 
 const glob = (pattern: string) => new RegExp(`^${pattern.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 's');

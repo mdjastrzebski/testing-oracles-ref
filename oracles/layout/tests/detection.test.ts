@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { RunInfo } from '../src/capture/format.ts';
 import type { ReportedFinding, RunReport } from '../src/check.ts';
 import { renderDetection, type CheckedRun } from '../src/detection.ts';
 import { detect, loadPlanted, type PlantedBugs } from '../src/planted.ts';
-import { checkGap } from '../src/rules/relations.ts';
+import { checkGap, type Problem } from '../src/rules/relations.ts';
 
 const planted: PlantedBugs = {
   'price-overlap': { what: 'Prices over names', kind: 'Overlap', 'found-by': [{ rule: 'overlap', on: 'card-*-price' }] },
@@ -18,15 +20,16 @@ const finding = (rule: string, ...elements: string[]): ReportedFinding => ({
   rule,
   elements: Object.fromEntries(elements.map((name) => [name, { x: 0, y: 0, width: 1, height: 1 }])),
   message: `${elements.join(' and ')} are wrong`,
-  messages: [`${elements.join(' and ')} are wrong`],
+  data: {},
+  variants: [{ message: `${elements.join(' and ')} are wrong`, data: {} }],
   layer: 'generic',
   test: '[P0] buy',
   step: 2,
   before: 'tap',
   seenOn: [{ attemptId: 'a', step: 2 }],
 });
-/** The finding, with these messages from its screens, the first one first. */
-const saying = (message: string, finding: ReportedFinding, ...later: string[]): ReportedFinding => ({ ...finding, message, messages: [message, ...later] });
+/** The finding, with what these screens said and measured, the first one first. */
+const saying = (first: Problem, finding: ReportedFinding, ...later: Problem[]): ReportedFinding => ({ ...finding, ...first, variants: [first, ...later] });
 const overlap = finding('overlap', 'card-p01-price', 'text "Mug"');
 const tiny = finding('touch-target', 'minus');
 
@@ -69,9 +72,9 @@ test('only the smallest gap above shipping proves uneven spacing, even when fixe
   const summary = (firstGap: number) => {
     const ids = ['cart-subtotal', 'cart-shipping', 'cart-total'];
     const rows = [0, 20 + firstGap, 48 + firstGap].map((y, i) => ({ name: ids[i]!, box: { x: 0, y, width: 80, height: 20 } }));
-    const [message] = checkGap('column', { equal: true })(rows);
-    assert.ok(message);
-    const gap = saying(message, finding('cart/summary-column (gap)', ...ids));
+    const [problem] = checkGap('column', { equal: true })(rows);
+    assert.ok(problem);
+    const gap = saying(problem, finding('cart/summary-column (gap)', ...ids));
     return detect(run([gap], ['summary-uneven', 'large-text-clipped']).report, run([]).report, loadPlanted(), 'android');
   };
   const compressed = summary(2);
@@ -91,20 +94,41 @@ test('uneven spacing is proven when a later screen shows it, even if the first s
   const gap = saying(messageAt(10), finding('cart/summary-column (gap)', ...ids), messageAt(2));
   const result = detect(run([gap], ['summary-uneven', 'large-text-clipped']).report, run([]).report, loadPlanted(), 'android');
   const proof = result.bugs.find(({ id }) => id === 'summary-uneven')?.proof;
-  assert.equal(proof?.message, messageAt(2), 'the proof says what proved it');
+  assert.equal(proof?.message, messageAt(2).message, 'the proof says what proved it');
   assert.deepEqual(result.unexpected, []);
 });
 
 test('uneven spacing is also proven on a discounted cart', () => {
   const ids = ['cart-subtotal', 'cart-discount', 'cart-shipping', 'cart-total'];
   const rows = [0, 30, 52, 82].map((y, i) => ({ name: ids[i]!, box: { x: 0, y, width: 80, height: 20 } }));
-  const [message] = checkGap('column', { equal: true })(rows);
-  assert.ok(message?.includes('between cart-discount and cart-shipping,'), message);
-  if (!message) return;
-  const gap = saying(message, finding('cart/summary-column (gap)', ...ids));
+  const [problem] = checkGap('column', { equal: true })(rows);
+  assert.deepEqual(problem?.data.smallest, { between: ['cart-discount', 'cart-shipping'], measured: 2 });
+  if (!problem) return;
+  const gap = saying(problem, finding('cart/summary-column (gap)', ...ids));
   const result = detect(run([gap], ['summary-uneven']).report, run([]).report, loadPlanted(), 'android');
   assert.deepEqual(result.bugs.filter(({ proof }) => proof).map(({ id }) => id), ['summary-uneven']);
   assert.deepEqual(result.unexpected, []);
+});
+
+test('a reworded message proves the same bugs, as only data is matched', () => {
+  const ids = ['cart-subtotal', 'cart-shipping', 'cart-total'];
+  const rows = [0, 22, 48].map((y, i) => ({ name: ids[i]!, box: { x: 0, y, width: 80, height: 20 } }));
+  const [problem] = checkGap('column', { equal: true })(rows);
+  const found = (message: string) =>
+    detect(run([saying({ ...problem!, message }, finding('cart/summary-column (gap)', ...ids))], ['summary-uneven']).report, run([]).report, loadPlanted(), 'ios')
+      .bugs.filter(({ proof }) => proof).map(({ id }) => id);
+  assert.deepEqual(found(problem!.message), ['summary-uneven']);
+  assert.deepEqual(found('Abstände ungleich'), ['summary-uneven']);
+});
+
+test('planted.yaml refuses a match field it does not know', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'planted-'));
+  try {
+    writeFileSync(join(dir, 'planted.yaml'), 'a:\n  what: A\n  kind: B\n  found-by:\n    - { rule: overlap, on: x, saying: y }\n');
+    assert.throws(() => loadPlanted(join(dir, 'planted.yaml')), /does not know "saying"/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('the wishlist heart must fail alignment with the product name', () => {

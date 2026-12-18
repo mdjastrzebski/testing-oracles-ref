@@ -5,8 +5,10 @@
 # not-on    Platforms where the bug does not show, so it is not counted there.
 # found-by  A bug counts as found when one of these rules has a finding on one of these
 #           elements. `rule` is the start of a rule's name. `*` in `on` is any text.
-#           `saying` is a part of the message, for a bug that can be on any element. The
-#           message of any screen with the finding counts.
+#           `data` picks findings by what the rule measured, as in the finding's `data`:
+#           a map needs only the fields it names, a list must be equal, `*` in a text is
+#           any text. What any screen with the finding measured counts. Messages are for
+#           people and are never matched, so they can be reworded.
 # explains  Other findings that the bug causes. They do not prove it, and are not unexpected either.
 
 card-name-clipped:
@@ -113,10 +115,17 @@ large-text-clipped:
   what: Summary rows are cut off at large text sizes
   kind: Clipping
   found-by:
-    - { rule: cart/prices-match-amounts (same), on: cart-subtotal }
+    - { rule: text-fit, on: cart-subtotal }
+    - { rule: text-fit, on: cart-shipping }
+    - { rule: text-fit, on: cart-total }
   explains:
+    - { rule: text-fit, on: 'text "Subtotal"' }
+    - { rule: text-fit, on: 'text "Shipping"' }
+    - { rule: text-fit, on: 'text "Total"' }
     # Rows of a fixed height leave uneven gaps, at any text size.
     - { rule: cart/summary-column (gap), on: cart-subtotal }
+    # The rows keep their height at every text size.
+    - { rule: cart/summary-grows-with-text (scales-with-text), on: cart-* }
 remove-slipped:
   what: Remove sits below the quantity controls
   kind: Alignment
@@ -126,10 +135,10 @@ summary-uneven:
   what: Shipping sits too close to the subtotal
   kind: Spacing
   found-by:
-    # The comma picks out the smallest gap. Fixed-height rows alone can make this the largest.
-    - { rule: cart/summary-column (gap), on: cart-shipping, saying: "between cart-subtotal and cart-shipping," }
+    # The smallest gap. Fixed-height rows alone can make this the largest.
+    - { rule: cart/summary-column (gap), on: cart-shipping, data: { smallest: { between: [cart-subtotal, cart-shipping] } } }
     # With a promo code the discount row sits between the two.
-    - { rule: cart/summary-column (gap), on: cart-shipping, saying: "between cart-discount and cart-shipping," }
+    - { rule: cart/summary-column (gap), on: cart-shipping, data: { smallest: { between: [cart-discount, cart-shipping] } } }
 heart-slipped:
   what: The wishlist heart sits below the top of the product name
   kind: Alignment
@@ -153,7 +162,7 @@ button-label-faint:
     - { rule: contrast, on: add-to-cart }
   explains:
     # The bug shows on every blue button, each with a text of its own.
-    - { rule: contrast, on: "*", saying: "is #8FB0FF on" }
+    - { rule: contrast, on: "*", data: { text: "#8FB0FF" } }
 dark-bar-light:
   what: The product bar stays white in dark mode
   kind: Wrong colour

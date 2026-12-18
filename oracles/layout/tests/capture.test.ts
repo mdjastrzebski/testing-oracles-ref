@@ -126,11 +126,12 @@ test('one finding on several screens keeps what each screen said', () => {
     const covered = checkRun(dir, [], { ...design, iosAppLabel: undefined }).findings.filter(({ rule }) => rule === 'under-keyboard');
     assert.equal(covered.length, 1);
     assert.equal(covered[0]!.seenOn.length, 3);
-    assert.deepEqual(covered[0]!.messages, [
+    assert.deepEqual(covered[0]!.variants.map(({ message }) => message), [
       'the keyboard covers 42 pt of expiry while it is being typed in',
       'the keyboard covers 22 pt of expiry while it is being typed in',
     ]);
-    assert.equal(covered[0]!.message, covered[0]!.messages[0]);
+    assert.deepEqual(covered[0]!.variants.map(({ data }) => data.covered), [42, 22]);
+    assert.equal(covered[0]!.message, covered[0]!.variants[0]!.message);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

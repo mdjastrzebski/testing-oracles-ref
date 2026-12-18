@@ -32,6 +32,8 @@ rules:
   summary-column: { column: [$subtotal, $discount, $shipping, $total, $checkout], align: end, gap: equal }
   summary-is-surface: { expect: $summary, background: color.surface }
   amounts-stand-out: { expect: [$subtotal, $discount, $shipping, $total], text-color: color.text }
+  # Rows of a fixed height cut their text off at a larger text size.
+  summary-grows-with-text: { expect: [$subtotal, $shipping, $total], scales-with-text: true }
 
   # Checkout button
   checkout: { expect: $checkout, inside: $summary, background: color.primary, min-size: size.touch }
@@ -52,4 +54,3 @@ rules:
     expect: [$line.decrease, $line.increase, $line.remove]
     min-size: size.touch
     why: Apple's minimum touch target
-  prices-match-amounts: { expect: [$line.price, $subtotal, $discount, $shipping], same: height }

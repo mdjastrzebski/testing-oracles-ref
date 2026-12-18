@@ -38,7 +38,8 @@ export type Expectation =
   | { check: 'same'; what: keyof typeof same }
   | { check: 'min-size'; width: number; height: number }
   | { check: 'aspect-ratio'; ratio: number }
-  | { check: 'color'; part: 'text' | 'background'; is: ColorByState };
+  | { check: 'color'; part: 'text' | 'background'; is: ColorByState }
+  | { check: 'scales-with-text' };
 
 export interface SpecRule {
   id: string;
@@ -134,7 +135,7 @@ export function parseSpec(text: string, file: string, design: Design): Spec {
   return { name: spec.name, visible: marker.name, elements, rules };
 }
 
-const EXPECTS = ['align', 'inside', 'same', 'min-size', 'aspect-ratio', 'background', 'text-color', 'presence'] as const;
+const EXPECTS = ['align', 'inside', 'same', 'min-size', 'aspect-ratio', 'background', 'text-color', 'presence', 'scales-with-text'] as const;
 
 function parseRule(
   id: string,
@@ -252,6 +253,11 @@ function parseRule(
           expectations.push({ check: what, width: side('width'), height: side('height') });
           break;
         }
+        case 'scales-with-text':
+          if (asks !== true) return fail('scales-with-text must be true');
+          if (list.some((name) => name.startsWith('$system.'))) fail(`${what} can't be checked on parts of the phone`);
+          expectations.push({ check: what });
+          break;
         case 'aspect-ratio':
           if (typeof asks !== 'number' || !Number.isFinite(asks) || asks <= 0) return fail('aspect-ratio must be width divided by height, such as 1');
           expectations.push({ check: what, ratio: asks });

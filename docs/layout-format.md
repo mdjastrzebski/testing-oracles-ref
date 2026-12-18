@@ -103,6 +103,7 @@ more of these assertions in the same rule.
 | `text-color: color.text` | The text or icon in it |
 | `presence: together` | All listed elements are present, or all are missing |
 | `presence: one` | Exactly one listed element is present |
+| `scales-with-text: true` | Each grows with the phone's text size. It compares the element across the screens of a run, and fails when it is as high at the largest text size as at the smallest. A run with one text size leaves it unchecked |
 
 Presence checks need at least two elements. For example, on a product page:
 

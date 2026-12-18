@@ -1,6 +1,6 @@
 import type { Rect } from '../capture/format.ts';
 import { barOf, bottom, headerOf, isAncestor, isControl, isEmpty, isText, nameOf, overlap, right, scrollsSideways, type Element, type Screen } from '../screen.ts';
-import { points, TOLERANCE, type Finding, type Rule } from './rule.ts';
+import { points, tenth, TOLERANCE, type Finding, type FindingData, type Rule } from './rule.ts';
 
 /** Rules that hold on any screen of any app. They must not name elements of this one. */
 
@@ -18,15 +18,18 @@ const insideScreen: Rule = {
       .flatMap((element) => {
         const problem = screen.trimmed ? pastTrimmedSide(screen, element) : pastSide(screen, element);
         if (!problem) return [];
-        return [{ rule: 'off-screen', elements: { [nameOf(element)]: element.box }, message: `${nameOf(element)} ${problem}` }];
+        return [{ rule: 'off-screen', elements: { [nameOf(element)]: element.box }, message: `${nameOf(element)} ${problem.message}`, data: problem.data }];
       }),
   }),
 };
 
-function pastSide(screen: Screen, { box }: Element): string | undefined {
+/** `past` is how far it reaches past the side, `showing` how much of it is left on a trimmed screen. */
+type Problem = { message: string; data: FindingData };
+
+function pastSide(screen: Screen, { box }: Element): Problem | undefined {
   if (isEmpty(box)) return undefined;
   const over = Math.max(screen.box.x - box.x, right(box) - right(screen.box));
-  return over > TOLERANCE ? `runs ${points(over)} past the side of the screen` : undefined;
+  return over > TOLERANCE ? { message: `runs ${points(over)} past the side of the screen`, data: { past: tenth(over) } } : undefined;
 }
 
 /**
@@ -34,17 +37,17 @@ function pastSide(screen: Screen, { box }: Element): string | undefined {
  * leaves behind: no width at all, or an end exactly at the edge. Only the
  * right side is checked, as a box past the left one is reported at 0.
  */
-function pastTrimmedSide(screen: Screen, element: Element): string | undefined {
+function pastTrimmedSide(screen: Screen, element: Element): Problem | undefined {
   const { box } = element;
   const edge = right(screen.box);
-  if (box.width <= 0) return box.x >= edge ? `starts ${points(box.x - edge)} past the side of the screen` : undefined;
+  if (box.width <= 0) return box.x >= edge ? { message: `starts ${points(box.x - edge)} past the side of the screen`, data: { past: tenth(box.x - edge), showing: 0 } } : undefined;
   if (isEmpty(box) || right(box) < edge - 0.5 || box.x <= TOLERANCE) return undefined;
   // Bars have buttons at the very edge, and so do rows of controls that share the whole width.
   const inBar = [screen.header, screen.tabBar].some((bar) => bar && overlap(bar, box) > 0);
   const fillsRow = screen.elements.some(
     (other) => other.parent === element.parent && isControl(other) && Math.abs(right(other.box) - box.x) <= TOLERANCE && overlap(other.box, box) > -TOLERANCE,
   );
-  return inBar || fillsRow ? undefined : `is cut off at the side of the screen, with ${points(box.width)} showing`;
+  return inBar || fillsRow ? undefined : { message: `is cut off at the side of the screen, with ${points(box.width)} showing`, data: { showing: tenth(box.width) } };
 }
 
 const noOverlap: Rule = {
@@ -62,6 +65,7 @@ const noOverlap: Rule = {
           rule: 'overlap',
           elements: { [nameOf(a)]: a.box, [nameOf(b)]: b.box },
           message: `${nameOf(a)} and ${nameOf(b)} overlap by ${points(depth)}`,
+          data: { between: [nameOf(a), nameOf(b)], depth: tenth(depth) },
         }];
       }),
     );
@@ -86,6 +90,7 @@ const touchTarget: Rule = {
         rule: 'touch-target',
         elements: { [nameOf(element)]: element.box },
         message: `${nameOf(element)} is ${points(element.box.width)} × ${points(element.box.height)}, under ${MIN_TARGET} pt`,
+        data: { width: tenth(element.box.width), height: tenth(element.box.height), min: MIN_TARGET },
       })),
   }),
 };
@@ -107,6 +112,7 @@ const keyboardClear: Rule = {
         rule: 'under-keyboard',
         elements: { [subject]: field.box, $keyboard: keyboard },
         message: `the keyboard covers ${points(Math.min(field.box.height, bottom(field.box) - keyboard.y))} of ${subject} while it is being typed in`,
+        data: { covered: tenth(Math.min(field.box.height, bottom(field.box) - keyboard.y)), height: tenth(field.box.height) },
       }],
     };
   },
@@ -141,6 +147,7 @@ const reachable: Rule = {
             rule: 'stuck-under-bar',
             elements: { [nameOf(element)]: element.box, [name]: cover },
             message: `${name} covers ${points(depth)} of ${nameOf(element)}, and scrolling can't bring it out`,
+            data: { bar: name, depth: tenth(depth) },
           });
         }
       }
@@ -201,6 +208,7 @@ const alignedValues: Rule = {
         rule: 'ragged-values',
         elements: Object.fromEntries(values.map(({ label, value }) => [nameOf(label), value.box])),
         message: `the values of ${names.join(', ')} line up on neither side: they are ${points(ragged)} apart`,
+        data: { labels: names, apart: tenth(ragged) },
       });
     }
     return checked ? { findings } : { findings, notChecked: 'no table of labels and values was on the screen' };

@@ -475,3 +475,60 @@ test('a colour is told for each repeated element', () => {
   shown.pixels = { count: () => [[background!, 800], [text!, 100]] };
   assert.deepEqual(rule.check(shown), { findings: [], each: { 'row-1': undefined, 'row-2': 'row-2-name is scrolled away' } });
 });
+
+/** What a run finds and can't check of `scales-with-text` on $b, when its screens show $b this high at these text sizes. */
+function scaling(...screens: { height: number; textSize?: string; version?: number }[]) {
+  const dir = mkdtempSync(join(tmpdir(), 'layout-scale-'));
+  try {
+    const lines = screens.map(({ height, textSize, version = 2 }, step) => {
+      const nodes: RawSnapshot['nodes'] = [
+        { index: 0, kind: 'application', label: 'Shop', rect: { x: 0, y: 0, width: 400, height: 800 } },
+        { index: 1, parentIndex: 0, kind: 'other', identifier: 'a', rect: { x: 0, y: 0, width: 100, height: 20 } },
+        { index: 2, parentIndex: 0, kind: 'text', identifier: 'b', label: 'Total', rect: { x: 0, y: 100, width: 100, height } },
+      ];
+      return JSON.stringify({ version, attemptId: 't', step, before: 'tap', settled: true, snapshot: { nodes, ...(textSize ? { textSize } : {}) } });
+    });
+    writeFileSync(join(dir, 't.jsonl'), lines.join('\n'));
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ bugs: [], tests: { t: { title: 'sizes', file: 'sizes.e2e.ts', status: 'passed', durationMs: 1 } } }));
+    const { findings, unchecked } = checkRun(dir, [parse({ rule: '{ expect: $b, scales-with-text: true }' })], design);
+    const name = 's/the-rule (scales-with-text)';
+    return {
+      findings: findings.filter(({ rule }) => rule === name).map(({ message, data, step }) => ({ message, data, step })),
+      unchecked: Object.fromEntries(Object.entries(unchecked).filter(([rule]) => rule.startsWith(name))),
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('scales-with-text: a height that stays the same at a larger text size fails, on the larger screen', () => {
+  const { findings, unchecked } = scaling({ height: 22, textSize: 'large' }, { height: 22, textSize: 'accessibility-medium' });
+  assert.deepEqual(findings, [{
+    message: 'b is 22 pt high at the text size accessibility-medium, and 22 pt at large',
+    data: { sizes: ['large', 'accessibility-medium'], heights: [22, 22] },
+    step: 1,
+  }]);
+  assert.deepEqual(unchecked, {});
+});
+
+test('scales-with-text: a height that grows passes', () => {
+  assert.deepEqual(scaling({ height: 20, textSize: 'large' }, { height: 36, textSize: 'accessibility-medium' }), { findings: [], unchecked: {} });
+});
+
+test('scales-with-text: one text size in the run is not checked', () => {
+  assert.deepEqual(scaling({ height: 20, textSize: 'large' }, { height: 20, textSize: 'large' }), {
+    findings: [],
+    unchecked: { 's/the-rule (scales-with-text)': ['the run saw its elements at one text size only'] },
+  });
+});
+
+test('scales-with-text: an iOS text size from before capture version 2 is not trusted', () => {
+  assert.deepEqual(scaling({ height: 22, textSize: 'large', version: 1 }, { height: 22, textSize: 'accessibility-medium', version: 1 }).unchecked, {
+    's/the-rule (scales-with-text)': ['no screen showed its elements whole, with a known text size'],
+  });
+});
+
+test('scales-with-text must be true, and not on parts of the phone', () => {
+  assert.throws(() => parse({ rule: '{ expect: $a, scales-with-text: yes }' }), /scales-with-text must be true/);
+  assert.throws(() => parse({ rule: '{ expect: $system.header, scales-with-text: true }' }), /can't be checked on parts of the phone/);
+});

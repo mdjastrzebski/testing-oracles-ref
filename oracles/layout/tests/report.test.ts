@@ -11,6 +11,7 @@ const finding = (rule: string, elements: string[], seenOn: [attemptId: string, s
   rule,
   elements: Object.fromEntries(elements.map((name) => [name, box])),
   message,
+  messages: [message],
   layer: 'generic',
   test: '[P0] buy',
   step: seenOn[0]![1],

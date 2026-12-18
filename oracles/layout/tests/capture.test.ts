@@ -115,6 +115,27 @@ test('a different iOS app at the root leaves a gap even with the target bundle i
   }
 });
 
+test('one finding on several screens keeps what each screen said', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'layout-messages-'));
+  try {
+    const lines = [COVERED, COVERED, 540].map((expiry, step) =>
+      JSON.stringify({ version: 1, attemptId: 'a', step, before: 'tap', settled: true, snapshot: snapshotOf({ focus: 'expiry', card: CLEAR, expiry }) }),
+    );
+    writeFileSync(join(dir, 'a.jsonl'), lines.join('\n'));
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ bugs: [], tests: { a: { title: 'form', status: 'passed' } } }));
+    const covered = checkRun(dir, [], { ...design, iosAppLabel: undefined }).findings.filter(({ rule }) => rule === 'under-keyboard');
+    assert.equal(covered.length, 1);
+    assert.equal(covered[0]!.seenOn.length, 3);
+    assert.deepEqual(covered[0]!.messages, [
+      'the keyboard covers 42 pt of expiry while it is being typed in',
+      'the keyboard covers 22 pt of expiry while it is being typed in',
+    ]);
+    assert.equal(covered[0]!.message, covered[0]!.messages[0]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 describe('the keyboard over a field, after', { concurrency: true }, () => {
   test('typing: found', async () => {
     const { covered } = await run(async ({ perform }) => {

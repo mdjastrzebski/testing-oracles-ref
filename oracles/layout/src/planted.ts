@@ -49,16 +49,23 @@ export function detect(withBugs: RunReport, withoutBugs: RunReport, planted: Pla
   const shows = ({ bug }: { bug: PlantedBug }) => !platform || !bug['not-on']?.includes(platform);
   return {
     bugs: on.filter(shows).map(({ id, bug }) => {
-      const proof = findings.find((finding) => matches(finding, bug['found-by']));
-      return { id, bug, ...(proof ? { proof } : {}) };
+      for (const finding of findings) {
+        const said = matching(finding, bug['found-by']);
+        // The proof says what proved it, which may be what a later screen said.
+        if (said !== undefined) return { id, bug, proof: { ...finding, message: said } };
+      }
+      return { id, bug };
     }),
     notShown: on.filter((entry) => !shows(entry)).map(({ id }) => id),
     falseAlarms: withoutBugs.findings,
-    unexpected: findings.filter((finding) => !on.some(({ bug }) => matches(finding, [...bug['found-by'], ...(bug.explains ?? [])]))),
+    unexpected: findings.filter((finding) => !on.some(({ bug }) => matching(finding, [...bug['found-by'], ...(bug.explains ?? [])]) !== undefined)),
   };
 }
 
-const matches = (finding: ReportedFinding, any: Match[]) =>
-  any.some(({ rule, on, saying = '' }) => finding.rule.startsWith(rule) && finding.message.includes(saying) && Object.keys(finding.elements).some((name) => glob(on).test(name)));
+/** The first message of the finding, on any screen, that one of the matches is about. The order of the screens must not decide whether `saying` is found. */
+const matching = (finding: ReportedFinding, any: Match[]) =>
+  finding.messages.find((message) =>
+    any.some(({ rule, on, saying = '' }) => finding.rule.startsWith(rule) && message.includes(saying) && Object.keys(finding.elements).some((name) => glob(on).test(name))),
+  );
 
 const glob = (pattern: string) => new RegExp(`^${pattern.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 's');

@@ -18,12 +18,15 @@ const finding = (rule: string, ...elements: string[]): ReportedFinding => ({
   rule,
   elements: Object.fromEntries(elements.map((name) => [name, { x: 0, y: 0, width: 1, height: 1 }])),
   message: `${elements.join(' and ')} are wrong`,
+  messages: [`${elements.join(' and ')} are wrong`],
   layer: 'generic',
   test: '[P0] buy',
   step: 2,
   before: 'tap',
   seenOn: [{ attemptId: 'a', step: 2 }],
 });
+/** The finding, with these messages from its screens, the first one first. */
+const saying = (message: string, finding: ReportedFinding, ...later: string[]): ReportedFinding => ({ ...finding, message, messages: [message, ...later] });
 const overlap = finding('overlap', 'card-p01-price', 'text "Mug"');
 const tiny = finding('touch-target', 'minus');
 
@@ -68,7 +71,7 @@ test('only the smallest gap above shipping proves uneven spacing, even when fixe
     const rows = [0, 20 + firstGap, 48 + firstGap].map((y, i) => ({ name: ids[i]!, box: { x: 0, y, width: 80, height: 20 } }));
     const [message] = checkGap('column', { equal: true })(rows);
     assert.ok(message);
-    const gap = { ...finding('cart/summary-column (gap)', ...ids), message };
+    const gap = saying(message, finding('cart/summary-column (gap)', ...ids));
     return detect(run([gap], ['summary-uneven', 'large-text-clipped']).report, run([]).report, loadPlanted(), 'android');
   };
   const compressed = summary(2);
@@ -79,13 +82,26 @@ test('only the smallest gap above shipping proves uneven spacing, even when fixe
   assert.deepEqual(fixed.unexpected, [], 'fixed heights explain the gap but a gap alone does not prove clipping');
 });
 
+test('uneven spacing is proven when a later screen shows it, even if the first shows only fixed rows', () => {
+  const ids = ['cart-subtotal', 'cart-shipping', 'cart-total'];
+  const messageAt = (firstGap: number) => {
+    const rows = [0, 20 + firstGap, 48 + firstGap].map((y, i) => ({ name: ids[i]!, box: { x: 0, y, width: 80, height: 20 } }));
+    return checkGap('column', { equal: true })(rows)[0]!;
+  };
+  const gap = saying(messageAt(10), finding('cart/summary-column (gap)', ...ids), messageAt(2));
+  const result = detect(run([gap], ['summary-uneven', 'large-text-clipped']).report, run([]).report, loadPlanted(), 'android');
+  const proof = result.bugs.find(({ id }) => id === 'summary-uneven')?.proof;
+  assert.equal(proof?.message, messageAt(2), 'the proof says what proved it');
+  assert.deepEqual(result.unexpected, []);
+});
+
 test('uneven spacing is also proven on a discounted cart', () => {
   const ids = ['cart-subtotal', 'cart-discount', 'cart-shipping', 'cart-total'];
   const rows = [0, 30, 52, 82].map((y, i) => ({ name: ids[i]!, box: { x: 0, y, width: 80, height: 20 } }));
   const [message] = checkGap('column', { equal: true })(rows);
   assert.ok(message?.includes('between cart-discount and cart-shipping,'), message);
   if (!message) return;
-  const gap = { ...finding('cart/summary-column (gap)', ...ids), message };
+  const gap = saying(message, finding('cart/summary-column (gap)', ...ids));
   const result = detect(run([gap], ['summary-uneven']).report, run([]).report, loadPlanted(), 'android');
   assert.deepEqual(result.bugs.filter(({ proof }) => proof).map(({ id }) => id), ['summary-uneven']);
   assert.deepEqual(result.unexpected, []);

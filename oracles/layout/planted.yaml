@@ -5,7 +5,8 @@
 # not-on    Platforms where the bug does not show, so it is not counted there.
 # found-by  A bug counts as found when one of these rules has a finding on one of these
 #           elements. `rule` is the start of a rule's name. `*` in `on` is any text.
-#           `saying` is a part of the message, for a bug that can be on any element.
+#           `saying` is a part of the message, for a bug that can be on any element. The
+#           message of any screen with the finding counts.
 # explains  Other findings that the bug causes. They do not prove it, and are not unexpected either.
 
 card-name-clipped:

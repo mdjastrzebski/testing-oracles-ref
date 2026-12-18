@@ -12,12 +12,14 @@ import { appliesTo, scrolledIn, specRules } from './spec-rules.ts';
 import type { Spec } from './spec.ts';
 import type { Design } from './design.ts';
 
-/** A finding, and where it was first seen. The same one on later screens only adds to `seenOn`. */
+/** A finding, and where it was first seen. The same one on later screens only adds to `seenOn` and `messages`. */
 export interface ReportedFinding extends Finding {
   layer: 'generic' | 'spec';
   test: string;
   step: number;
   before: string;
+  /** The message of every screen that has it, each once. The first is `message`. A later screen can say it with other numbers. */
+  messages: string[];
   /** Every screen that has it, the first one included. */
   seenOn: ScreenId[];
 }
@@ -92,8 +94,10 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
         const key = fingerprint(finding);
         const known = findings.get(key);
         const here = { attemptId: record.attemptId, step: record.step };
-        if (known) known.seenOn.push(here);
-        else findings.set(key, { ...finding, layer, test, step: record.step, before: record.before, seenOn: [here] });
+        if (known) {
+          known.seenOn.push(here);
+          if (!known.messages.includes(finding.message)) known.messages.push(finding.message);
+        } else findings.set(key, { ...finding, layer, test, step: record.step, before: record.before, messages: [finding.message], seenOn: [here] });
       }
     };
     for (const rule of everywhere) run(rule, 'generic');

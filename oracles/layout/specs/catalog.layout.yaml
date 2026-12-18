@@ -7,10 +7,10 @@ elements:
   $list: { test-id: "catalog-list", scrolls: true }
   $category: { test-id: "category-{key}" }
   $card: { test-id: "product-card-{key}" }
-  $card.name: { suffix: "name" }
-  $card.name-box: { suffix: "name-box" }
-  $card.price: { suffix: "price" }
-  $card.sold-out?: { suffix: "sold-out" }
+  $card.name: { test-id-suffix: "name" }
+  $card.name-box: { test-id-suffix: "name-box" }
+  $card.price: { test-id-suffix: "price" }
+  $card.sold-out?: { test-id-suffix: "sold-out" }
 
 rules:
   # The chosen category stands out from the others.

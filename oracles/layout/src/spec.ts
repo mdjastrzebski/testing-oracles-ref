@@ -122,10 +122,10 @@ export function parseSpec(text: string, file: string, design: Design): Spec {
     const owner = name.includes('.') ? name.split('.')[0]! : undefined;
     if (owner) {
       // A part's test id is its owner's, a dash and the suffix.
-      if (!isRecord(value) || 'test-id' in value) return complain('a part is declared by its suffix, as { suffix: "name" } for the owner\'s test id, a dash and "name"');
-      only(value, ['suffix'], complain);
-      const { suffix } = value;
-      if (typeof suffix !== 'string' || !/^[\w-]+$/.test(suffix) || suffix.startsWith('-') || suffix.endsWith('-')) return complain('"suffix" must be letters, digits and dashes, as "quantity-value"');
+      if (!isRecord(value) || 'test-id' in value) return complain('a part is declared by the end of its test id, as { test-id-suffix: "name" } for the owner\'s test id, a dash and "name"');
+      only(value, ['test-id-suffix'], complain);
+      const { 'test-id-suffix': suffix } = value;
+      if (typeof suffix !== 'string' || !/^[\w-]+$/.test(suffix) || suffix.startsWith('-') || suffix.endsWith('-')) return complain('"test-id-suffix" must be letters, digits and dashes, as "quantity-value"');
       elements.set(name, { name, testId: '', optional: key.endsWith('?'), scrolls: false, owner, suffix });
       continue;
     }
@@ -150,7 +150,7 @@ export function parseSpec(text: string, file: string, design: Design): Spec {
     if (other) failIn(`${name}: `)(`has the same test-id as ${other.name}`);
     // Otherwise "cart-line-p01-quantity-value" could be the part "value" of a line "p01-quantity".
     const clash = [...elements.values()].find((sibling) => sibling !== part && sibling.owner === owner && sibling.suffix!.endsWith(suffix));
-    if (clash) failIn(`${name}: `)(`the suffix "${suffix}" ends the suffix "${clash.suffix}" of ${clash.name}, so an id could be a part of either`);
+    if (clash) failIn(`${name}: `)(`the test-id-suffix "${suffix}" ends the test-id-suffix "${clash.suffix}" of ${clash.name}, so an id could be a part of either`);
   }
 
   const stateOf = spec['state-of'];

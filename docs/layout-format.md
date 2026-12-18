@@ -16,7 +16,7 @@ elements:
   $total: { test-id: "cart-total" }
   $checkout: { test-id: "cart-checkout" }
   $line: { test-id: "cart-line-{key}" }
-  $line.remove: { suffix: "remove" }            # cart-line-{key}-remove
+  $line.remove: { test-id-suffix: "remove" }   # cart-line-{key}-remove
 
 rules:
   amounts-line-up: { column: [$discount, $total], align: end }
@@ -64,16 +64,17 @@ any other file.
 | `$total` | Required. It is a failure when it is missing |
 | `$discount?` | Optional. Only `presence` counts its absence. Write the `?` only here, not in rules |
 | `{key}` in a test id | A repeated element. There can be any number of them, also none |
-| `$line.remove: { suffix: "remove" }` | A part of the repeated element `$line`: its test id is the line's, a dash and `remove`. Each line must have it, unless it has a `?` |
+| `$line.remove: { test-id-suffix: "remove" }` | A part of the repeated element `$line`: its test id is the line's, a dash and `remove`. Each line must have it, unless it has a `?` |
 | `scrolls: true` | What is inside can be scrolled out of view. Not for a repeated element (`{key}`) |
 
 `cart-line-{key}` also fits `cart-line-p13-remove`, and keys can have dashes,
 such as `p01-M`. An id is a part when it is a line's id on the screen, a dash and
-a declared suffix. An id that is the start of a part on the screen is a line.
-Otherwise an id that ends in a dash and a suffix is a part of a line that is not
-on the screen, and any other id that fits is a line. So declare every part,
-even if no rule uses it. Two suffixes where one ends in the other, such as
-`value` and `quantity-value`, are refused. A screen that shows a part inside
+a declared `test-id-suffix`. An id that is the start of a part on the screen
+is a line. Otherwise an id that ends in a dash and a declared `test-id-suffix`
+is a part of a line that is not on the screen, and any other id that fits is a
+line. So declare every part, even if no rule uses it. Two `test-id-suffix`
+values where one ends in the other, such as `value` and `quantity-value`, are
+refused. A screen that shows a part inside
 another line is reported as a spec error.
 
 An id declared as an element of its own, such as `size-error` next to

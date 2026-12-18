@@ -19,12 +19,12 @@ elements:
   $promo-applied?: { test-id: "promo-applied" }
 
   $line: { test-id: "cart-line-{key}" }
-  $line.name: { suffix: "name" }
-  $line.price: { suffix: "price" }
-  $line.decrease: { suffix: "quantity-decrease" }
-  $line.quantity: { suffix: "quantity-value" }
-  $line.increase: { suffix: "quantity-increase" }
-  $line.remove: { suffix: "remove" }
+  $line.name: { test-id-suffix: "name" }
+  $line.price: { test-id-suffix: "price" }
+  $line.decrease: { test-id-suffix: "quantity-decrease" }
+  $line.quantity: { test-id-suffix: "quantity-value" }
+  $line.increase: { test-id-suffix: "quantity-increase" }
+  $line.remove: { test-id-suffix: "remove" }
 
 rules:
   # Summary

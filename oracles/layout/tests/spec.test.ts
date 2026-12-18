@@ -20,8 +20,8 @@ const ELEMENTS = `
   $c?: { test-id: "c" }
   $list: { test-id: "list", scrolls: true }
   $row: { test-id: "row-{key}" }
-  $row.name: { suffix: "name" }
-  $row.note?: { suffix: "note" }
+  $row.name: { test-id-suffix: "name" }
+  $row.note?: { test-id-suffix: "note" }
   $row-error?: { test-id: "row-error" }`;
 
 const parse = ({ rule = '{ expect: $a, inside: $b }', elements = ELEMENTS, precondition = '{ visible: $a }', head = 'version: 0\nname: s' } = {}) =>
@@ -91,12 +91,12 @@ for (const [what, change, message] of [
   ['an unknown part', { head: 'version: 0\nname: s\nscreen: s' }, /does not know "screen"/],
   ['a precondition that is not declared', { precondition: '{ visible: $x }' }, /precondition: \$x is not declared/],
   ['a repeated element as the precondition', { precondition: '{ visible: $row }' }, /\$row is a repeated element/],
-  ['a part without its repeated element', { elements: `${ELEMENTS}\n  $line.name: { suffix: "name" }` }, /\$line\.name: needs \$line to be declared/],
-  ['a part of an element that is not repeated', { elements: `${ELEMENTS}\n  $a.name: { suffix: "name" }` }, /\$a\.name: needs \$a to be declared, with \{key\}/],
-  ['a part with a test id', { elements: `${ELEMENTS}\n  $row.icon: { test-id: "row-{key}-icon" }` }, /a part is declared by its suffix/],
-  ['a suffix with a key', { elements: `${ELEMENTS}\n  $row.icon: { suffix: "{key}-icon" }` }, /"suffix" must be letters, digits and dashes/],
-  ['a suffix that ends another', { elements: `${ELEMENTS}\n  $row.first-name: { suffix: "first-name" }` }, /the suffix "name" ends the suffix "first-name" of \$row\.first-name|the suffix "first-name"/],
-  ['a part with the test id of an element', { elements: `${ELEMENTS}\n  $x: { test-id: "row-{key}-icon" }\n  $row.icon: { suffix: "icon" }` }, /\$row\.icon: has the same test-id as \$x/],
+  ['a part without its repeated element', { elements: `${ELEMENTS}\n  $line.name: { test-id-suffix: "name" }` }, /\$line\.name: needs \$line to be declared/],
+  ['a part of an element that is not repeated', { elements: `${ELEMENTS}\n  $a.name: { test-id-suffix: "name" }` }, /\$a\.name: needs \$a to be declared, with \{key\}/],
+  ['a part with a test id', { elements: `${ELEMENTS}\n  $row.icon: { test-id: "row-{key}-icon" }` }, /a part is declared by the end of its test id/],
+  ['a suffix with a key', { elements: `${ELEMENTS}\n  $row.icon: { test-id-suffix: "{key}-icon" }` }, /"test-id-suffix" must be letters, digits and dashes/],
+  ['a suffix that ends another', { elements: `${ELEMENTS}\n  $row.first-name: { test-id-suffix: "first-name" }` }, /the test-id-suffix "name" ends the test-id-suffix "first-name" of \$row\.first-name/],
+  ['a part with the test id of an element', { elements: `${ELEMENTS}\n  $x: { test-id: "row-{key}-icon" }\n  $row.icon: { test-id-suffix: "icon" }` }, /\$row\.icon: has the same test-id as \$x/],
   ['a way to find elements that is not supported', { elements: `${ELEMENTS}\n  $x: { label: "Close" }` }, /does not know "label"/],
   ['the same test id twice', { elements: `${ELEMENTS}\n  $x: { test-id: "a" }` }, /same test-id as \$a/],
   ['a repeated container that scrolls', { elements: `${ELEMENTS}\n  $x: { test-id: "x-{key}", scrolls: true }` }, /"scrolls" is not supported for a repeated element/],
@@ -289,9 +289,9 @@ test('a repeated element whose test id also fits a broader one counts only as it
   const elements = `
   $a: { test-id: "a" }
   $card: { test-id: "card-{key}" }
-  $card.name: { suffix: "name" }
+  $card.name: { test-id-suffix: "name" }
   $promo: { test-id: "card-promo-{key}" }
-  $promo.title: { suffix: "title" }`;
+  $promo.title: { test-id-suffix: "title" }`;
   const shown = screen({ a: A.a, 'card-1': [0, 100, 50, 50], 'card-1-name': [0, 100, 10, 10], 'card-promo-1': [0, 200, 20, 20], 'card-promo-1-title': [0, 200, 10, 10] });
   const results = (subject: string) => {
     const all = specRules(parse({ elements, rule: `{ expect: ${subject}, min-size: 44 }` }), design).map((rule) => ({ name: rule.name, ...rule.check(shown) }));

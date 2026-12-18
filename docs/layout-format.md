@@ -134,10 +134,14 @@ up to 1 are ignored.
 | Failed | It was checked and is wrong, or a required element is missing |
 | Not checked | It could not be judged, such as an element that is scrolled away |
 
-An element that is partly scrolled away can still fail `inside`, and `align:
+Each check needs certain edges of an element to be real: `inside`, `min-size`,
+`aspect-ratio` and `same` all four, `align` the one it compares, `column`, `row`
+and `gap` those where neighbours meet. Colours need the element whole, in view
+and not covered. An element that is cut where a check needs it is not checked,
+and the reason names what cut it. It can still fail `inside`, and `align:
 start` or `end` when cut sideways, because what is seen is wrong. A pass on such
 an element is not complete, so it is listed as unchecked until another screen
-shows the element whole.
+shows the element whole. The container of `inside` must have all its edges.
 
 Each assertion has its own result. Its name combines the spec, rule id and
 assertion key, such as `cart/checkout (inside)`. Adding or reordering other

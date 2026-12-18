@@ -27,6 +27,8 @@ export interface Result {
   findings: Finding[];
   /** Why a rule could not be checked here, such as an element that is missing. */
   notChecked?: string;
+  /** What hid the elements it needed, when that is why: a scroll view, a bar, the screen. Reports group by it. */
+  causes?: string[];
   /** The element this was about, when a run should tell for each one whether it was ever checked. */
   subject?: string;
   /** For a rule about repeated elements: each one it was about, with why it could not be checked, or undefined when it was. */

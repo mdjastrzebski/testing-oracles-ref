@@ -50,6 +50,7 @@ export function renderReport(info: RunInfo, report: RunReport): string {
       details(`All ${report.findings.length} findings`, report.findings.map((finding) => `- ${message(finding)} (${text(finding.rule)})`).join('\n')),
     unchecked.length &&
       details(`${count(unchecked.length, 'rule')} not checked`, unchecked.map(([rule, why]) => `- **${text(rule)}**: ${text(why.join('; '))}`).join('\n')),
+    byCause(report),
     report.gaps.length && details(count(report.gaps.length, 'gap'), report.gaps.map((gap) => `- ${text(gap)}`).join('\n')),
   ]
     .filter(Boolean)
@@ -104,6 +105,13 @@ export function splitPriority(title: string): { priority: string; name: string }
 /** Texts come from the app and from errors, so nothing in them may act as Markdown or HTML, or end a table cell. */
 export const text = (value: string) =>
   value.replace(/\s+/g, ' ').replace(/[&<>|*_`~[\]\\@#]/g, (character) => `&#${character.charCodeAt(0)};`);
+
+/** Rules that were not checked, by what hid the elements they need. */
+export function byCause({ uncheckedBy = {} }: RunReport): string | undefined {
+  const causes = Object.entries(uncheckedBy).sort(([, a], [, b]) => b.length - a.length);
+  if (!causes.length) return undefined;
+  return details(`Not checked, by what hid the elements`, causes.map(([cause, rules]) => `- **${text(cause)}**: ${rules.map(text).join(', ')}`).join('\n'));
+}
 
 export const details = (summary: string, body: string) => `<details>\n<summary>${summary}</summary>\n\n${body}\n\n</details>`;
 export const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;

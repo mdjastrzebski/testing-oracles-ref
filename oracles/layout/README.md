@@ -176,6 +176,29 @@ leftovers of the previous screen until an animation ends.
 - Android captures are rewritten to look like iOS ones (`src/android.ts`): only
   the app's own nodes, boxes in dp, the same kinds.
 
+### What a capture shows of each element
+
+`src/screen.ts` works out once per screen what the capture shows of every
+element, so each rule judges it the same way:
+
+| Field | Values |
+|---|---|
+| `state` | `whole`, `clipped` (a scroll view, its card or the screen cuts it), `scrolled-away`, `covered` (a bar, the keyboard, a sheet or another element), `absent` |
+| `trusted` | Which of its left, right, top and bottom are real edges |
+| `cause` | The scroll view, bar, screen or element behind it |
+
+Each check says what it needs: `inside`, `min-size`, `aspect-ratio` and `same`
+all four edges, `align` the edge it compares, `column`, `row` and `gap` the
+edges where neighbours meet, the colour checks, `contrast` and `text-fit` a
+whole element. A need that is not met gives "not checked", with the cause. What
+is seen of an element can already be wrong: one that sticks out of its
+container, or a start or end edge that a sideways cut moved past the others.
+Such a finding stands, and a pass is not complete. Reports group what was not
+checked by cause.
+
+All that the oracle knows about how a platform reports boxes is in this step.
+Rules never ask which platform a screen is from.
+
 ### Android trims boxes
 
 Android reports only the visible part of a box, so an element never reaches
@@ -199,7 +222,7 @@ e2e 0.26 and `@e2e-dev/mobile` 0.13. Check it when upgrading either.
 | Add a check for spec files | `src/rules/relations.ts`, then `src/spec.ts` to read it and `src/spec-rules.ts` to run it |
 | Change text styles, fonts, colours or what may be shortened | `design.yaml` |
 | Plant another bug | `planted.yaml`, next to the steps in [`docs/bugs.md`](../../docs/bugs.md) |
-| Read more from a capture | `src/screen.ts`, or `src/android.ts` for what Android does differently |
+| Read more from a capture, or change what counts as visible | `src/screen.ts`, or `src/android.ts` for what Android does differently |
 
 `samples/` holds a few saved screens for the rule tests. They are not a
 baseline: the app is never compared with them. Add one for every false alarm

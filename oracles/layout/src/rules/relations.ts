@@ -29,7 +29,7 @@ const gaps = {
 };
 export type Arrangement = keyof typeof gaps;
 
-// Dividing Android pixels by density can move coincident edges a few trillionths of a point apart.
+// Boxes converted from pixels can have coincident edges a few trillionths of a point apart.
 const EPSILON = 1e-9;
 
 /** A row shares a vertical span, a column a horizontal one. A staircase of overlapping neighbours can still wrap. */
@@ -99,14 +99,14 @@ export const checkGap = (arrangement: Arrangement, { min, max, equal }: Gap): Ch
   return [{ message: problems.join('; '), data }];
 };
 
-/** The lines elements can share. `sizes` marks those that a partly hidden element does not show on Android. */
+/** The lines elements can share. */
 export const edges = {
   start: { of: (box: Rect) => box.x, called: 'start edges' },
   end: { of: right, called: 'end edges' },
-  'center-x': { of: (box: Rect) => box.x + box.width / 2, called: 'horizontal centres', sizes: true },
-  top: { of: (box: Rect) => box.y, called: 'top edges', sizes: true },
-  bottom: { of: bottom, called: 'bottom edges', sizes: true },
-  'center-y': { of: (box: Rect) => box.y + box.height / 2, called: 'vertical centres', sizes: true },
+  'center-x': { of: (box: Rect) => box.x + box.width / 2, called: 'horizontal centres' },
+  top: { of: (box: Rect) => box.y, called: 'top edges' },
+  bottom: { of: bottom, called: 'bottom edges' },
+  'center-y': { of: (box: Rect) => box.y + box.height / 2, called: 'vertical centres' },
 } as const;
 export type Edge = keyof typeof edges;
 export const EDGES_OF = { column: ['start', 'end', 'center-x'], row: ['top', 'bottom', 'center-y'] } as const;

@@ -1,5 +1,5 @@
 import { colorsIn, contrast, hex, withoutEdges } from '../colors.ts';
-import { isControl, isDisabled, isText, nameOf, whyNotSeen, type Element, type Screen } from '../screen.ts';
+import { isControl, isDisabled, isText, nameOf, type Element, type Screen } from '../screen.ts';
 import type { Finding, Rule } from './rule.ts';
 
 /** What WCAG asks of normal text. Large text may have 3, which this does not allow for. */
@@ -20,7 +20,7 @@ export const readable: Rule = {
     for (const element of screen.elements) {
       const least = leastFor(screen, element);
       // WCAG leaves out what is disabled.
-      if (!least || isDisabled(element) || whyNotSeen(screen, element)) continue;
+      if (!least || isDisabled(element) || element.seen.state !== 'whole') continue;
       const colors = colorsIn(pixels, isControl(element) ? withoutEdges(element.box) : element.box);
       // A field in one colour is an empty one without a hint.
       if (!colors || (!colors.text && !isText(element))) continue;

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import type { RawSnapshot, Rect } from '../src/capture/format.ts';
 import { checkRun } from '../src/check.ts';
 import { loadDesign } from '../src/design.ts';
-import type { Element, Screen } from '../src/screen.ts';
+import { classifyElements, WHOLE, type Element, type Screen, type Side } from '../src/screen.ts';
 import { appliesTo, scrolledIn, specRules } from '../src/spec-rules.ts';
 import { same } from '../src/rules/relations.ts';
 import { parseSpec } from '../src/spec.ts';
@@ -117,9 +117,19 @@ function screen(boxes: Record<string, [x: number, y: number, width: number, heig
   for (const [path, [x, y, width, height]] of Object.entries(boxes)) {
     const [id, parentId] = path.split('>').reverse() as [string, string?];
     const parent = elements.find((element) => element.id === parentId);
-    elements.push({ id, kind: 'text', label: id, box: { x, y, width, height }, focused: false, disabled: false, selected: false, checked: false, ...(parent ? { parent } : {}) });
+    elements.push({ id, kind: 'text', label: id, box: { x, y, width, height }, focused: false, disabled: false, selected: false, checked: false, ...(parent ? { parent } : {}), seen: WHOLE });
   }
-  return { box: { x: 0, y: 0, width: 400, height: 800 } as Rect, elements, trimmed: false, interrupted: false, scrolled: false, ...more };
+  return classifyElements({ box: { x: 0, y: 0, width: 400, height: 800 } as Rect, elements, platform: 'ios', trimmed: false, interrupted: false, scrolled: false, ...more });
+}
+
+/** Marks sides of an element as cut, as a trimmed box that a scroll view cuts. Only those, so the test says what it means. */
+function cutSides(shown: Screen, id: string, sides: { width?: boolean; height?: boolean }): Screen {
+  const element = shown.elements.find((candidate) => candidate.id === id)!;
+  const trusted = { ...element.seen.trusted };
+  const cut: Side[] = [...(sides.width ? (['left', 'right'] as const) : []), ...(sides.height ? (['top', 'bottom'] as const) : [])];
+  for (const side of cut) trusted[side] = false;
+  element.seen = { state: 'clipped', trusted, cause: 'scroll view list' };
+  return shown;
 }
 
 const A = { a: [0, 0, 100, 20], b: [0, 30, 100, 20], list: [0, 100, 400, 400] } satisfies Parameters<typeof screen>[0];
@@ -195,7 +205,7 @@ test('a system region with no area leaves presence unchecked', () => {
 
 test('presence reports each repeated group with missing parts, except when the owner is cut', () => {
   const shown = screen({ ...A, 'row-1': A.a, 'row-1-name': A.a, 'row-2': A.b, 'row-2-name': A.b });
-  shown.elements.find(({ id }) => id === 'row-2')!.cut = { height: true, width: false };
+  cutSides(shown, 'row-2', { height: true });
   const rule = specRules(parse({ rule: '{ expect: [$row.name, $row.note], presence: together }' }), design).find(({ name }) => name === 's/the-rule (presence)')!;
   const result = rule.check(shown);
   assert.deepEqual(result.each, { 'row-1': undefined, 'row-2': 'row-2-note may be scrolled away' });
@@ -219,13 +229,13 @@ test('a missing element is not scrolled away when what was on both sides of it i
     const shown = screen(boxes);
     const list = shown.elements.find(({ id }) => id === 'list')!;
     for (const element of shown.elements) if (element !== list) element.scroller = list;
-    return shown;
+    return classifyElements(shown);
   };
   const together = '{ expect: [$b, $c], presence: together }';
   assert.deepEqual(check(together, inList(rest), [inList(row)]).rule, { findings: ['expected all or none of b, c, found 1'], notChecked: [] });
 
   const cut = inList(rest);
-  cut.elements.find(({ id }) => id === 'b')!.cut = { width: false, height: true };
+  cutSides(cut, 'b', { height: true });
   assert.deepEqual(check(together, cut, [inList(row)]).rule, { findings: [], notChecked: ['c may be scrolled away'] }, 'c may go on past the edge with b');
   const past = inList({ ...rest, 'list>b': [74, 480, 44, 44] });
   assert.deepEqual(check(together, past, [inList(row)]).rule, { findings: [], notChecked: ['c may be scrolled away'] }, 'b runs past the bottom of the list');
@@ -240,7 +250,7 @@ test('there can be no repeated elements, but each one needs its parts', () => {
   const rows = { ...A, 'row-1': [0, 100, 400, 50], 'row-1-name': [0, 100, 50, 20], 'row-2': [0, 160, 400, 50] } satisfies Parameters<typeof screen>[0];
   assert.deepEqual(check(undefined, screen(rows)).presence.findings, ['row-2-name is missing']);
   const cut = screen(rows);
-  cut.elements.find(({ id }) => id === 'row-2')!.cut = { width: false, height: true };
+  cutSides(cut, 'row-2', { height: true });
   assert.deepEqual(check(undefined, cut).presence.findings, [], 'it may be in the part that is scrolled away');
 });
 
@@ -338,26 +348,26 @@ test('gaps skip truly absent optional elements but never bridge an unobservable 
 
   const part = '{ row: [$a, $row.note, $b], gap: 8 }';
   const cut = screen({ 'row-1': A.a, a: [0, 0, 20, 20], b: [56, 0, 20, 20] });
-  cut.elements[0]!.cut = { height: false, width: true };
+  cutSides(cut, 'row-1', { width: true });
   assert.deepEqual(check(part, cut).rule, { findings: [], notChecked: ['row-1-note may be scrolled away'] });
 });
 
 test('a pass on an element that is partly scrolled away is not complete, but its findings stand', () => {
   const inside = '{ expect: $a, inside: $b }';
-  const trim = (shown: Screen, id: string, cut: { width: boolean; height: boolean }) => {
-    shown.elements.find((element) => element.id === id)!.cut = cut;
-    return shown;
-  };
+  const trim = (shown: Screen, id: string, cut: { width: boolean; height: boolean }) => cutSides(shown, id, cut);
   const fits = screen({ a: [10, 10, 20, 20], b: [0, 0, 100, 100] });
   assert.deepEqual(check(inside, fits).rule, { findings: [], notChecked: [] });
   const both = { width: false, height: true };
-  assert.deepEqual(check(inside, trim(trim(fits, 'a', both), 'b', both)).rule, { findings: [], notChecked: ['b is partly scrolled away, a is partly scrolled away'] });
+  assert.deepEqual(check(inside, trim(trim(fits, 'a', both), 'b', both)).rule, { findings: [], notChecked: ['b: its top and bottom edges are cut by scroll view list, a: its top and bottom edges are cut by scroll view list'] });
   const sticksOut = trim(screen({ a: [10, 90, 20, 30], b: [0, 0, 100, 100] }), 'a', both);
   assert.equal(check(inside, sticksOut).rule.findings.length, 1);
+  // A cut container is smaller than it is, so what seems to stick out of it may not.
+  const cutContainer = trim(screen({ a: [10, 90, 20, 30], b: [0, 0, 100, 100] }), 'b', both);
+  assert.deepEqual(check(inside, cutContainer).rule, { findings: [], notChecked: ['b: its top and bottom edges are cut by scroll view list'] });
 
   const start = '{ expect: [$a, $b], align: start }';
   const sideways = trim(screen({ a: [0, 0, 20, 20], b: [0, 30, 20, 20] }), 'a', { width: true, height: false });
-  assert.deepEqual(check(start, sideways).rule, { findings: [], notChecked: ['a is partly scrolled away'] });
+  assert.deepEqual(check(start, sideways).rule, { findings: [], notChecked: ['a: its left edge is cut by scroll view list'] });
   const vertical = trim(screen({ a: [0, 0, 20, 20], b: [0, 30, 20, 20] }), 'a', both);
   assert.deepEqual(check(start, vertical).rule, { findings: [], notChecked: [] });
 });

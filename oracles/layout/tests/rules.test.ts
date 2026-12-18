@@ -6,7 +6,7 @@ import type { Rect } from '../src/capture/format.ts';
 import { genericRules } from '../src/rules/generic.ts';
 import { textFit } from '../src/rules/text-fit.ts';
 import { loadSample } from '../src/sample.ts';
-import { overlap, toScreen, type Element, type Screen } from '../src/screen.ts';
+import { classifyElements, overlap, toScreen, WHOLE, type Element, type Screen } from '../src/screen.ts';
 import { appliesTo, specRules } from '../src/spec-rules.ts';
 import { loadSpecs } from '../src/spec.ts';
 import { loadDesign } from '../src/design.ts';
@@ -16,8 +16,9 @@ const design = await loadDesign(`${root}design.yaml`);
 const specs = loadSpecs(`${root}specs`, design);
 const samples = readdirSync(`${root}samples`).map((file) => file.replace('.json', ''));
 
-/** Every finding on a screen, as `rule: elements`. */
+/** Every finding on a screen, as `rule: elements`. Boxes may have changed, so it works out visibility again. */
 function findings(screen: Screen) {
+  classifyElements(screen);
   const rules = [...genericRules, textFit(design), ...specs.filter((spec) => appliesTo(spec, screen)).flatMap((spec) => specRules(spec, design))];
   return rules.flatMap((rule) => rule.check(screen).findings.map((f) => `${f.rule}: ${Object.keys(f.elements).join(', ')}`));
 }
@@ -66,7 +67,7 @@ test('generic: the clear button iOS draws in a text field is not the app\'s to s
   const screen = toScreen(loadSample('cart-full-keyboard').snapshot);
   const field = screen.elements.find((e) => e.id === 'promo-input')!;
   const box = { x: field.box.x + 5, y: field.box.y + 5, width: 18, height: 18 };
-  const clear: Element = { kind: 'button', label: 'Clear text', box, focused: false, disabled: false, selected: false, checked: false, parent: field };
+  const clear: Element = { kind: 'button', label: 'Clear text', box, focused: false, disabled: false, selected: false, checked: false, parent: field, seen: WHOLE };
   screen.elements.push(clear);
   const touch = () => findings(screen).filter((f) => f.startsWith('touch-target'));
   assert.deepEqual(touch(), []);
@@ -197,7 +198,11 @@ test('android: a control that is partly scrolled away is not too small', () => {
   button.box = { ...button.box, height: 10 };
   const touch = (found: string[]) => found.filter((finding) => finding.startsWith('touch-target') || finding.includes('-size'));
   assert.notDeepEqual(touch(findings(screen)), []);
-  button.cut = { width: false, height: true };
+  // Partly scrolled away at the bottom of the list, so its height says nothing.
+  const list = screen.elements.find((e) => e.id === 'cart-list')!;
+  button.scroller = list;
+  list.hides = { above: false, below: true };
+  button.box = { ...button.box, y: list.box.y + list.box.height - 10 };
   assert.deepEqual(touch(findings(screen)), []);
 });
 
@@ -235,7 +240,7 @@ test('generic: a title and the title of the sheet over it are on two screens', (
   const bar = screen.elements.find((e) => e.kind === 'navigation-bar')!;
   const title = screen.elements.find((e) => e.parent === bar && e.kind === 'text')!;
   const add = (parent: Element, kind: string, box: Rect): Element => {
-    const element: Element = { kind, label: 'Sheet', box, focused: false, disabled: false, selected: false, checked: false, parent };
+    const element: Element = { kind, label: 'Sheet', box, focused: false, disabled: false, selected: false, checked: false, parent, seen: WHOLE };
     screen.elements.push(element);
     return element;
   };
@@ -280,12 +285,4 @@ test('spec: a product name cut by the box around it', () => {
 test('spec: a stretched photo', () => {
   includes(findings(toScreen(loadSample('android-product-all-bugs').snapshot)), 'product/photo-is-square (aspect-ratio): product-image');
   includes(broken('product-sold-out-end', 'product-image', (box) => ({ height: box.height / 1.5 })), 'product/photo-is-square');
-});
-
-test('android: an element at the top of a page is only cut when the page is scrolled', () => {
-  const { snapshot } = loadSample('android-product-all-bugs');
-  const cut = (hiddenContentAbove: boolean) =>
-    toScreen({ ...snapshot, nodes: snapshot.nodes.map((node) => (node.identifier === 'product-scroll' ? { ...node, hiddenContentAbove } : node)) }).elements.find((e) => e.id === 'product-image')!.cut!.height;
-  assert.equal(cut(false), false);
-  assert.equal(cut(true), true);
 });

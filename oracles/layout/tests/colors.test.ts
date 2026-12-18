@@ -6,7 +6,7 @@ import { colorsIn, contrast, parseHex, schemeOf, withoutEdges, type Color, type 
 import { loadDesign } from '../src/design.ts';
 import { readable } from '../src/rules/contrast.ts';
 import { loadSample } from '../src/sample.ts';
-import { bottom, right, toScreen } from '../src/screen.ts';
+import { classifyElements, bottom, right, toScreen } from '../src/screen.ts';
 import { specRules } from '../src/spec-rules.ts';
 import { parseSpec } from '../src/spec.ts';
 
@@ -64,6 +64,7 @@ test('contrast: text scrolled behind the status bar, above the header, is not re
   const label = screen.elements.find((e) => e.kind === 'text' && e.label === 'Street and number')!;
   const faint = () => {
     screen.pixels = painted(light.surface!, light.text!, { box: label.box, background: light.surface!, text: 0xfeffff });
+    classifyElements(screen);
     return readable.check(screen).findings.flatMap((finding) => Object.keys(finding.elements));
   };
   label.box = { ...label.box, y: bottom(screen.header!) + 10 };
@@ -78,6 +79,7 @@ test('contrast: text that sticks out of its card is not read, as the page behind
   const card = screen.elements.find((e) => e.id === price.id!.replace(/-price$/, ''))!;
   const faint = () => {
     screen.pixels = painted(light.surface!, light.text!, { box: price.box, background: light.surface!, text: light.background! });
+    classifyElements(screen);
     return readable.check(screen).findings.flatMap((finding) => Object.keys(finding.elements));
   };
   assert.deepEqual(faint(), [price.id], 'in its card it is read');

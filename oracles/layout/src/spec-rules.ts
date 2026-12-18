@@ -1,10 +1,9 @@
 import type { Rect } from './capture/format.ts';
 import { colorsIn, schemeOf, withoutEdges } from './colors.ts';
 import type { Design } from './design.ts';
-import { aligned, aspectRatio, checkColor, checkGap, edges, inOrder, inside, minSize, same, type Check, type Named } from './rules/relations.ts';
+import { aligned, aspectRatio, checkColor, checkGap, inOrder, inside, minSize, same, type Arrangement, type Check, type Edge, type Named } from './rules/relations.ts';
 import { points, tenth, TOLERANCE, type Finding, type Result, type Rule, type RunResult } from './rules/rule.ts';
-import { factorOf } from './text-size.ts';
-import { bottom, drawnOn, isAncestor, isControl, isDisabled, isEmpty, overlap, right, scrollsSideways, whyNotSeen, type Element, type Screen } from './screen.ts';
+import { bottom, drawnOn, isAncestor, isControl, isDisabled, isEmpty, overlap, right, scrollsSideways, SIDES, untrusted, whyNot, type Element, type Screen, type Side } from './screen.ts';
 import { isRepeated, repeatedOf, type ColorByState, type Declared, type Expectation, type Spec, type SpecRule } from './spec.ts';
 
 /** Whether a screen is one the spec is about: the element of its precondition is there, and on-screen. */
@@ -102,7 +101,7 @@ function keysOf(spec: Spec, screen: Screen, declared: Declared): string[] {
 
 const missingBox: Rect = { x: 0, y: 0, width: 0, height: 0 };
 
-type Found = { state: 'found'; target: Named & { element?: Element } } | { state: 'absent' | 'hidden' | 'unclear'; why: string };
+type Found = { state: 'found'; target: Named & { element?: Element } } | { state: 'absent' | 'hidden' | 'unclear'; why: string; cause?: string | undefined };
 
 /** Finds an element by its name in the spec, or says why it can't. `key` is the repeated element the rule is checked for. */
 function find(spec: Spec, screen: Screen, name: string, key: string): Found {
@@ -120,18 +119,16 @@ function find(spec: Spec, screen: Screen, name: string, key: string): Found {
   const [element, ...more] = screen.elements.filter((candidate) => candidate.id === id);
   if (!element) return { state: 'absent', why: `no ${id}` };
   if (more.length) return { state: 'unclear', why: `${more.length + 1} elements are called ${id}` };
-  if (isEmpty(element.box)) return { state: 'hidden', why: `${id} is scrolled away` };
+  if (element.seen.state === 'scrolled-away') return { state: 'hidden', why: `${id} is ${whyNot(element.seen)}`, cause: element.seen.cause };
   return { state: 'found', target: { name: id, box: element.box, element } };
 }
 
 /** Whether the whole element is on the screen and in its scroll views, so that nothing is scrolled away right next to it. */
 function inFullView(screen: Screen, testId: string): boolean {
   const [element, ...more] = screen.elements.filter(({ id }) => id === testId);
-  if (!element || more.length || isEmpty(element.box) || element.cut?.height || element.cut?.width) return false;
-  const { box } = element;
-  const within = (outer: Rect) => box.x >= outer.x - 1 && box.y >= outer.y - 1 && right(box) <= right(outer) + 1 && bottom(box) <= bottom(outer) + 1;
-  for (let view = element.scroller; view; view = view.scroller) if (!within(view.box)) return false;
-  return within(screen.box);
+  if (!element || more.length) return false;
+  const { state, trusted } = element.seen;
+  return (state === 'whole' || state === 'covered') && SIDES.every((side) => trusted[side]);
 }
 
 /**
@@ -145,8 +142,8 @@ function mayBeAway(spec: Spec, screen: Screen, declared: Declared, key: string, 
   }
   const owner = find(spec, screen, declared.owner, key);
   if (owner.state !== 'found') return true;
-  const cut = owner.target.element?.cut;
-  return Boolean(cut?.height || cut?.width);
+  const trusted = owner.target.element?.seen.trusted;
+  return Boolean(trusted && SIDES.some((side) => !trusted[side]));
 }
 
 /** An element without `?` must be on the screen, unless it may be scrolled out of view. */
@@ -189,6 +186,8 @@ interface Outcome {
   complete: boolean;
   /** Why some of it could not be checked. */
   reasons: Set<string>;
+  /** What hid the elements behind those reasons, such as `the header`, so a report can group them. */
+  causes?: Set<string>;
   /** For a rule that needs `needs` elements but found only `seen`, when that is why nothing was checked. */
   short?: { seen: number; needs: number };
 }
@@ -204,11 +203,12 @@ function checkEach(spec: Spec, screen: Screen, names: string[], check: (key: str
   const repeated = declared && spec.elements.get(repeatedOf(declared)!)!;
   const outcomes = (repeated ? keysOf(spec, screen, repeated) : ['']).map((key) => ({ key, ...check(key) }));
   const why = (reasons: Iterable<string>) => [...reasons].join(', ');
+  const causes = [...new Set(outcomes.flatMap(({ causes = new Set() }) => [...causes]))];
   return {
     findings: outcomes.flatMap(({ findings }) => findings),
     ...(outcomes.some(({ complete }) => complete)
       ? {}
-      : { notChecked: why(new Set(outcomes.flatMap(({ reasons }) => [...reasons]))) || shortOf(outcomes) }),
+      : { notChecked: why(new Set(outcomes.flatMap(({ reasons }) => [...reasons]))) || shortOf(outcomes), ...(causes.length ? { causes } : {}) }),
     ...(repeated
       ? {
           each: Object.fromEntries(
@@ -263,13 +263,14 @@ function toScaleRule(spec: Spec, rule: SpecRule, name: string): Rule {
   return {
     name,
     check(screen) {
-      const factor = factorOf(screen.textSize, screen.trimmed ? 'android' : 'ios');
+      const factor = screen.textFactor;
       return checkEach(spec, screen, rule.elements, (key) => {
         for (const written of rule.elements) {
           const found = find(spec, screen, written, key);
           if (factor === undefined || found.state !== 'found') continue;
           const { name: id, box, element } = found.target;
-          if (element?.cut?.height || !within(box, screen.box)) continue;
+          if (element && untrusted(element, ['top', 'bottom'])) continue;
+          if (!within(box, screen.box)) continue;
           const sizes = seen.get(id) ?? new Map();
           seen.set(id, sizes);
           if (!sizes.has(screen.textSize!)) sizes.set(screen.textSize!, { factor, height: box.height, screen, box });
@@ -320,69 +321,93 @@ interface LayoutCheck {
   each?: true;
   /** How many elements it takes to compare. */
   least: number;
-  /** Compares sizes, which an element that is partly scrolled away does not show on Android. */
-  sizes?: boolean;
   /**
-   * Compares positions that a cut box still shows truthfully, so a finding stands. The part that is scrolled
-   * away was never seen, so a pass is not complete. `width` is for checks that only read the sides.
+   * The sides of its box that it reads, for the element at this place in the list. The container of `inside`
+   * comes last. A side that is not a real edge leaves the element out, as not checked.
    */
-  trims?: 'any' | 'width';
+  needs(at: number, of: number): readonly Side[];
+  /**
+   * Whether what is seen of an element with cut sides can already be wrong: the part that is in view of an
+   * element inside a container, or an edge cut sideways that lies beyond the others. A finding then stands,
+   * and a pass is not complete. Only for elements that are not the container.
+   */
+  partial?: boolean;
 }
+
+const ALL = SIDES;
+/** Along a column the bottom of each element meets the top of the next. */
+const along = (arrangement: Arrangement) => (at: number, of: number): Side[] => {
+  const [start, end]: [Side, Side] = arrangement === 'column' ? ['top', 'bottom'] : ['left', 'right'];
+  return [...(at > 0 ? [start] : []), ...(at < of - 1 ? [end] : [])];
+};
+const EDGE_SIDES: Record<Edge, readonly Side[]> = {
+  start: ['left'],
+  end: ['right'],
+  'center-x': ['left', 'right'],
+  top: ['top'],
+  bottom: ['bottom'],
+  'center-y': ['top', 'bottom'],
+};
 
 function layoutCheck(expectation: LayoutExpectation): LayoutCheck {
   switch (expectation.check) {
     case 'order':
-      return { check: inOrder(expectation.arrangement), least: 2 };
+      return { check: inOrder(expectation.arrangement), least: 2, needs: along(expectation.arrangement) };
     case 'gap': {
       const { gap, arrangement } = expectation;
-      return { check: checkGap(arrangement, gap), least: gap.equal && gap.min === undefined && gap.max === undefined ? 3 : 2 };
+      return { check: checkGap(arrangement, gap), least: gap.equal && gap.min === undefined && gap.max === undefined ? 3 : 2, needs: along(arrangement) };
     }
-    case 'align':
-      return { check: aligned(expectation.edge), least: 2, sizes: 'sizes' in edges[expectation.edge], trims: 'width' };
+    case 'align': {
+      const sides = EDGE_SIDES[expectation.edge];
+      return { check: aligned(expectation.edge), least: 2, needs: () => sides, partial: sides.length === 1 && (sides[0] === 'left' || sides[0] === 'right') };
+    }
     case 'inside':
-      return { check: inside, each: true, least: 1, trims: 'any' };
+      return { check: inside, each: true, least: 1, needs: () => ALL, partial: true };
     case 'same':
-      return { check: same[expectation.what], least: 2, sizes: true };
+      return { check: same[expectation.what], least: 2, needs: () => ALL };
     case 'min-size':
-      return { check: minSize(expectation.width, expectation.height), each: true, least: 1, sizes: true };
+      return { check: minSize(expectation.width, expectation.height), each: true, least: 1, needs: () => ALL };
     case 'aspect-ratio':
-      return { check: aspectRatio(expectation.ratio), each: true, least: 1, sizes: true };
+      return { check: aspectRatio(expectation.ratio), each: true, least: 1, needs: () => ALL };
   }
 }
 
 function toLayoutRule(spec: Spec, rule: SpecRule, name: string, expectation: LayoutExpectation, scrolled: Scrolled): Rule {
-  const { check, each, least, sizes, trims: watched } = layoutCheck(expectation);
+  const { check, each, least, needs, partial } = layoutCheck(expectation);
   const container = expectation.check === 'inside' ? expectation.container : undefined;
   return {
     name,
     check(screen) {
       return checkEach(spec, screen, [...rule.elements, ...(container ? [container] : [])], (key) => {
         const reasons = new Set<string>();
-        const usable = (element: string): Named | undefined => {
+        const causes = new Set<string>();
+        const usable = (element: string, at: number, of: number, isContainer = false): Named | undefined => {
           const found = find(spec, screen, element, key);
           if (found.state === 'found') {
             const { name: id, box, element: shown } = found.target;
-            const cut = shown?.cut;
-            if (!sizes || !(cut?.width || cut?.height)) {
-              // The box is judged as seen, but a pass cannot cover what lies behind the scroll edge.
-              if (watched && (cut?.width || (watched === 'any' && cut?.height))) reasons.add(`${id} is partly scrolled away`);
-              return { name: id, box };
-            }
-            reasons.add(`${id} is partly scrolled away`);
+            const cut = shown && untrusted(shown, needs(at, of));
+            if (!cut) return { name: id, box };
+            reasons.add(`${id}: ${cut}`);
+            if (shown.seen.cause) causes.add(shown.seen.cause);
+            // The box is judged as seen, but a pass cannot cover what lies behind the cut.
+            if (partial && !isContainer) return { name: id, box };
           } else if (found.state === 'absent') {
             const declared = spec.elements.get(element)!;
             if (!declared.optional) reasons.add(found.why);
             else if (expectation.check === 'gap' && mayBeAway(spec, screen, declared, key, scrolled)) reasons.add(`${fill(declared, key)} may be scrolled away`);
-          } else reasons.add(found.why);
+          } else {
+            reasons.add(found.why);
+            if (found.state === 'hidden' && found.cause) causes.add(found.cause);
+          }
           return undefined;
         };
-        const outer = container && usable(container);
-        const targets = rule.elements.flatMap((element) => usable(element) ?? []);
+        const outer = container && usable(container, 0, 1, true);
+        const targets = rule.elements.flatMap((element, at) => usable(element, container ? 0 : at, container ? 1 : rule.elements.length) ?? []);
         if (container ? !outer || !targets.length : targets.length < least) {
-          return { findings: [], complete: false, reasons, ...(!container && targets.length ? { short: { seen: targets.length, needs: least } } : {}) };
+          return { findings: [], complete: false, reasons, causes, ...(!container && targets.length ? { short: { seen: targets.length, needs: least } } : {}) };
         }
         // Gaps can only be judged with nothing left out in between.
-        if (expectation.check === 'gap' && reasons.size) return { findings: [], complete: false, reasons };
+        if (expectation.check === 'gap' && reasons.size) return { findings: [], complete: false, reasons, causes };
         const groups = each ? targets.map((target) => [target, ...(outer ? [outer] : [])]) : [targets];
         const findings = groups.flatMap((group) =>
           check(group).map(({ message, data }) => ({
@@ -392,7 +417,7 @@ function toLayoutRule(spec: Spec, rule: SpecRule, name: string, expectation: Lay
             data,
           })),
         );
-        return { findings, complete: !reasons.size, reasons };
+        return { findings, complete: !reasons.size, reasons, causes };
       });
     },
   };
@@ -413,6 +438,7 @@ function toColorRule(spec: Spec, rule: SpecRule, name: string, { part, is }: Ext
       const palette = pixels && colors[schemeOf(pixels, screen.box, colors)]!;
       return checkEach(spec, screen, rule.elements, (key) => {
         const reasons = new Set<string>();
+        const causes = new Set<string>();
         let checked = 0;
         const skip = (why: string) => {
           reasons.add(why);
@@ -427,8 +453,10 @@ function toColorRule(spec: Spec, rule: SpecRule, name: string, { part, is }: Ext
           const element = result.target.element!;
           const wanted = colorFor(is, element);
           if (!wanted) return skip(`${id} is disabled`);
-          const hidden = whyNotSeen(screen, element);
-          if (hidden) return skip(`${id}: ${hidden}`);
+          if (element.seen.state !== 'whole') {
+            if (element.seen.cause) causes.add(element.seen.cause);
+            return skip(`${id} is ${whyNot(element.seen)}`);
+          }
           // A button can fill more of a bar than the bar itself does.
           const onTop = part === 'background' ? drawnOn(screen, element).map((other) => other.box) : [];
           const actual = colorsIn(pixels, isControl(element) ? withoutEdges(box) : box, onTop)?.[part];
@@ -437,7 +465,7 @@ function toColorRule(spec: Spec, rule: SpecRule, name: string, { part, is }: Ext
           const problem = checkColor(id, part, actual, palette[wanted.token]!, wanted.token, wanted.state);
           return problem ? [{ rule: name, elements: { [id]: box }, message: rule.why ? `${problem.message} (${rule.why})` : problem.message, data: problem.data }] : [];
         });
-        return { findings, complete: checked > 0 && !reasons.size, reasons };
+        return { findings, complete: checked > 0 && !reasons.size, reasons, causes };
       });
     },
   };

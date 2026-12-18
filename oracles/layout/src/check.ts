@@ -43,6 +43,8 @@ export interface RunReport {
   findings: ReportedFinding[];
   /** Rules that no screen of this run could check, with the reasons. Also `rule (element)`, for one element a rule could never check, such as one line of a list. */
   unchecked: Record<string, string[]>;
+  /** The same rules by what hid the elements they need, such as `the header` or `scroll view cart-list`. Rules without such a cause are left out. Old reports do not have it. */
+  uncheckedBy?: Record<string, string[]>;
   /** Screens and tests this run says nothing about. */
   gaps: string[];
 }
@@ -60,6 +62,7 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
     [...everywhere, ...specified.flatMap(({ rules }) => rules)].map((rule) => [rule.name, new Set()]),
   );
   const checked = new Set<string>();
+  const causesOf = new Map<string, Set<string>>();
   /** The rule that each `rule (repeated element)` belongs to. */
   const ruleOf = new Map<string, string>();
   const gaps: string[] = [];
@@ -78,6 +81,7 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
       else checked.add(label);
     };
     note(name, result.notChecked);
+    if (result.notChecked) for (const cause of result.causes ?? []) causesOf.set(name, (causesOf.get(name) ?? new Set()).add(cause));
     if (result.subject) note(`${name} (${result.subject})`, result.notChecked);
     for (const [id, notChecked] of Object.entries(result.each ?? {})) {
       ruleOf.set(`${name} (${id})`, name);
@@ -147,14 +151,18 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
   // A rule that was never checked already gives the reasons of each repeated element.
   const listed = (name: string) => !checked.has(name) && (!ruleOf.has(name) || checked.has(ruleOf.get(name)!));
 
+  const unchecked = Object.fromEntries(
+    [...reasons].filter(([name]) => listed(name)).map(([name, why]) => [name, why.size ? [...why] : ['no screen was checked']]),
+  );
+  const uncheckedBy: Record<string, string[]> = {};
+  for (const name of Object.keys(unchecked)) for (const cause of causesOf.get(name) ?? []) (uncheckedBy[cause] ??= []).push(name);
   return {
     bugs: info.bugs,
     screens,
     screensOf,
     findings: [...findings.values()],
-    unchecked: Object.fromEntries(
-      [...reasons].filter(([name]) => listed(name)).map(([name, why]) => [name, why.size ? [...why] : ['no screen was checked']]),
-    ),
+    unchecked,
+    uncheckedBy,
     gaps,
   };
 }

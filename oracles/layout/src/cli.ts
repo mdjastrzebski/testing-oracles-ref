@@ -79,12 +79,13 @@ if (command === 'score') {
   if (reports.some(({ report }) => report.findings.length)) process.exitCode = 1;
 }
 
-function print(name: string, { bugs, screens, findings, unchecked, gaps }: RunReport) {
+function print(name: string, { bugs, screens, findings, unchecked, uncheckedBy = {}, gaps }: RunReport) {
   console.log(`\n${name}${bugs.length ? ` (bug: ${bugs.join(', ')})` : ''}: ${screens} screens, ${findings.length} findings`);
   for (const { layer, rule, message, test, step, before, seenOn } of findings) {
     console.log(`  ✗ ${message}\n      ${layer} rule ${rule}\n      ${test}, step ${step}, before ${before}${seenOn.length > 1 ? `, and ${seenOn.length - 1} more` : ''}`);
   }
   for (const [rule, why] of Object.entries(unchecked)) console.log(`  ? not checked: ${rule}: ${why.join('; ')}`);
+  for (const [cause, rules] of Object.entries(uncheckedBy)) console.log(`  ? hidden by ${cause}: ${rules.join(', ')}`);
   for (const gap of gaps) console.log(`  ? gap: ${gap}`);
 }
 

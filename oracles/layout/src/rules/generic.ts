@@ -1,5 +1,5 @@
 import type { Rect } from '../capture/format.ts';
-import { barOf, bottom, headerOf, isAncestor, isControl, isEmpty, isText, nameOf, overlap, right, scrollsSideways, type Element, type Screen } from '../screen.ts';
+import { barOf, bottom, headerOf, isAncestor, isControl, isEmpty, isText, nameOf, overlap, right, type Element, type Screen } from '../screen.ts';
 import { points, tenth, TOLERANCE, type Finding, type FindingData, type Rule } from './rule.ts';
 
 /** Rules that hold on any screen of any app. They must not name elements of this one. */
@@ -14,41 +14,20 @@ const insideScreen: Rule = {
   name: 'off-screen',
   check: (screen) => ({
     findings: screen.elements
-      .filter((element) => (isControl(element) || isText(element)) && !scrollsSideways(element))
-      .flatMap((element) => {
-        const problem = screen.trimmed ? pastTrimmedSide(screen, element) : pastSide(screen, element);
-        if (!problem) return [];
-        return [{ rule: 'off-screen', elements: { [nameOf(element)]: element.box }, message: `${nameOf(element)} ${problem.message}`, data: problem.data }];
+      .filter((element) => (isControl(element) || isText(element)) && element.seen.offScreen)
+      .map((element) => {
+        const { past } = element.seen.offScreen!;
+        const { box } = element;
+        const [message, data]: [string, FindingData] =
+          past === undefined
+            ? [`is cut off at the side of the screen, with ${points(box.width)} showing`, { showing: tenth(box.width) }]
+            : box.width <= 0
+              ? [`starts ${points(past)} past the side of the screen`, { past: tenth(past), showing: 0 }]
+              : [`runs ${points(past)} past the side of the screen`, { past: tenth(past) }];
+        return { rule: 'off-screen', elements: { [nameOf(element)]: box }, message: `${nameOf(element)} ${message}`, data };
       }),
   }),
 };
-
-/** `past` is how far it reaches past the side, `showing` how much of it is left on a trimmed screen. */
-type Problem = { message: string; data: FindingData };
-
-function pastSide(screen: Screen, { box }: Element): Problem | undefined {
-  if (isEmpty(box)) return undefined;
-  const over = Math.max(screen.box.x - box.x, right(box) - right(screen.box));
-  return over > TOLERANCE ? { message: `runs ${points(over)} past the side of the screen`, data: { past: tenth(over) } } : undefined;
-}
-
-/**
- * Android cuts boxes at the edge of the screen, so this looks for what that
- * leaves behind: no width at all, or an end exactly at the edge. Only the
- * right side is checked, as a box past the left one is reported at 0.
- */
-function pastTrimmedSide(screen: Screen, element: Element): Problem | undefined {
-  const { box } = element;
-  const edge = right(screen.box);
-  if (box.width <= 0) return box.x >= edge ? { message: `starts ${points(box.x - edge)} past the side of the screen`, data: { past: tenth(box.x - edge), showing: 0 } } : undefined;
-  if (isEmpty(box) || right(box) < edge - 0.5 || box.x <= TOLERANCE) return undefined;
-  // Bars have buttons at the very edge, and so do rows of controls that share the whole width.
-  const inBar = [screen.header, screen.tabBar].some((bar) => bar && overlap(bar, box) > 0);
-  const fillsRow = screen.elements.some(
-    (other) => other.parent === element.parent && isControl(other) && Math.abs(right(other.box) - box.x) <= TOLERANCE && overlap(other.box, box) > -TOLERANCE,
-  );
-  return inBar || fillsRow ? undefined : { message: `is cut off at the side of the screen, with ${points(box.width)} showing`, data: { showing: tenth(box.width) } };
-}
 
 const noOverlap: Rule = {
   name: 'overlap',
@@ -83,8 +62,10 @@ const touchTarget: Rule = {
   check: (screen) => ({
     findings: content(screen)
       .filter((element) => {
-        const { box, cut } = element;
-        return isControl(element) && !isSystemClearButton(element) && ((!cut?.width && box.width < MIN_TARGET) || (!cut?.height && box.height < MIN_TARGET));
+        const { box, seen } = element;
+        const width = seen.trusted.left && seen.trusted.right;
+        const height = seen.trusted.top && seen.trusted.bottom;
+        return isControl(element) && !isSystemClearButton(element) && ((width && box.width < MIN_TARGET) || (height && box.height < MIN_TARGET));
       })
       .map((element) => ({
         rule: 'touch-target',
@@ -133,12 +114,14 @@ const reachable: Rule = {
     for (const scroller of screen.elements.filter((element) => element.kind === 'scroll-area' && !element.sideways)) {
       const bar = bottomBar(screen, scroller);
       const header = headerOf(screen, scroller);
-      for (const element of content(screen).filter((e) => e.scroller === scroller)) {
-        const { box } = contentView(element, scroller);
+      // The header's own content can be in a scroll view too, when the whole screen is one.
+      for (const element of content(screen).filter((e) => e.scroller === scroller && !barOf(e))) {
+        const view = contentView(element, scroller);
+        const { box, seen } = view;
         const covers: [string, Rect][] = [];
-        // On a trimmed screen the content's start and end are only known when they are inside the scroll view.
-        if (header && !screen.trimmed && box.height + bottom(header) <= bottom(scroller.box)) covers.push(['the header', header]);
-        if (bar && bottom(box) <= bottom(scroller.box) + (screen.trimmed ? -TOLERANCE : TOLERANCE)) covers.push([nameOf(bar), bar.box]);
+        // The content's start and end are only known where its box has real edges.
+        if (header && seen.trusted.top && seen.trusted.bottom && box.height + bottom(header) <= bottom(scroller.box)) covers.push(['the header', header]);
+        if (bar && seen.trusted.bottom && bottom(box) <= bottom(scroller.box) + TOLERANCE) covers.push([nameOf(bar), bar.box]);
         if (covers.length) checked = true;
         for (const [name, cover] of covers) {
           const depth = overlap(element.box, cover);

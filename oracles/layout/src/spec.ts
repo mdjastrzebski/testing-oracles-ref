@@ -10,6 +10,7 @@ import { EDGES_OF, edges, same, type Arrangement, type Edge, type Gap } from './
 
 /** The states of a control that can have a colour of their own. `default` is for all the others. */
 const STATES = ['default', 'selected', 'checked', 'disabled'] as const;
+export type State = (typeof STATES)[number];
 export type ColorByState = { default: string } & Partial<Record<(typeof STATES)[number], string>>;
 
 /** Parts of the phone's own UI. */
@@ -39,6 +40,7 @@ export type Expectation =
   | { check: 'min-size'; width: number; height: number }
   | { check: 'aspect-ratio'; ratio: number }
   | { check: 'color'; part: 'text' | 'background'; is: ColorByState }
+  | { check: 'differs'; part: 'text' | 'background'; states: [State, State] }
   | { check: 'scales-with-text' };
 
 export interface SpecRule {
@@ -262,9 +264,18 @@ function parseRule(
           if (typeof asks !== 'number' || !Number.isFinite(asks) || asks <= 0) return fail('aspect-ratio must be width divided by height, such as 1');
           expectations.push({ check: what, ratio: asks });
           break;
-        default:
-          expectations.push({ check: 'color', part: what === 'background' ? what : 'text', is: color(asks, what) });
+        default: {
+          const part = what === 'background' ? what : 'text';
+          if (isRecord(asks) && 'differs-by-state' in asks) {
+            only(asks, ['differs-by-state'], fail);
+            const states = asks['differs-by-state'];
+            if (!Array.isArray(states) || states.length !== 2 || states[0] === states[1] || !states.every((state) => (STATES as readonly unknown[]).includes(state))) {
+              fail(`${what}: differs-by-state needs two of ${STATES.join(', ')}`);
+            }
+            expectations.push({ check: 'differs', part, states: states as [State, State] });
+          } else expectations.push({ check: 'color', part, is: color(asks, what) });
           if (list.some((name) => name.startsWith('$system.'))) fail(`${what} can't be checked on parts of the phone`);
+        }
       }
     }
   }

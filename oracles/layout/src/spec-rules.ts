@@ -1,10 +1,10 @@
 import type { Rect } from './capture/format.ts';
-import { colorsIn, schemeOf, withoutEdges } from './colors.ts';
+import { colorsIn, hex, schemeOf, toldApart, withoutEdges } from './colors.ts';
 import type { Design } from './design.ts';
 import { aligned, aspectRatio, checkColor, checkGap, inOrder, inside, minSize, same, type Arrangement, type Check, type Edge, type Named } from './rules/relations.ts';
 import { points, tenth, TOLERANCE, type Finding, type Result, type Rule, type RunResult } from './rules/rule.ts';
 import { bottom, drawnOn, isAncestor, isControl, isDisabled, isEmpty, overlap, right, scrollsSideways, SIDES, untrusted, whyNot, type Element, type Screen, type Side } from './screen.ts';
-import { isRepeated, repeatedOf, type ColorByState, type Declared, type Expectation, type Spec, type SpecRule } from './spec.ts';
+import { isRepeated, repeatedOf, type ColorByState, type Declared, type Expectation, type Spec, type SpecRule, type State } from './spec.ts';
 
 /** Whether a screen is one the spec is about: the element of its precondition is there, and on-screen. */
 export function appliesTo(spec: Spec, screen: Screen): boolean {
@@ -66,6 +66,7 @@ export function specRules(spec: Spec, design: Design, scrolled: Scrolled = new M
         const name = `${spec.name}/${rule.id} (${labelOf(expectation)})`;
         if (expectation.check === 'presence') return toPresenceRule(spec, rule, name, expectation.mode, scrolled);
         if (expectation.check === 'scales-with-text') return toScaleRule(spec, rule, name);
+        if (expectation.check === 'differs') return toDiffersRule(spec, rule, name, expectation);
         return expectation.check === 'color' ? toColorRule(spec, rule, name, expectation, design) : toLayoutRule(spec, rule, name, expectation, scrolled);
       }),
     ),
@@ -74,7 +75,7 @@ export function specRules(spec: Spec, design: Design, scrolled: Scrolled = new M
 
 function labelOf(expectation: Expectation) {
   if (expectation.check === 'order') return expectation.arrangement;
-  if (expectation.check === 'color') return expectation.part === 'text' ? 'text-color' : 'background';
+  if (expectation.check === 'color' || expectation.check === 'differs') return expectation.part === 'text' ? 'text-color' : 'background';
   return expectation.check;
 }
 
@@ -313,7 +314,7 @@ function toScaleRule(spec: Spec, rule: SpecRule, name: string): Rule {
 
 const within = (box: Rect, outer: Rect) => box.x >= outer.x - 1 && box.y >= outer.y - 1 && right(box) <= right(outer) + 1 && bottom(box) <= bottom(outer) + 1;
 
-type LayoutExpectation = Exclude<Expectation, { check: 'color' | 'presence' | 'scales-with-text' }>;
+type LayoutExpectation = Exclude<Expectation, { check: 'color' | 'differs' | 'presence' | 'scales-with-text' }>;
 
 interface LayoutCheck {
   check: Check;
@@ -467,6 +468,66 @@ function toColorRule(spec: Spec, rule: SpecRule, name: string, { part, is }: Ext
         });
         return { findings, complete: checked > 0 && !reasons.size, reasons, causes };
       });
+    },
+  };
+}
+
+/** The state an element is in, of those a colour can depend on. */
+function stateOf(element: Element): State {
+  if (isDisabled(element)) return 'disabled';
+  return element.checked ? 'checked' : element.selected ? 'selected' : 'default';
+}
+
+/**
+ * Elements in one state look different from those in the other, whatever the colours are: a selected chip and
+ * the others. It needs an element of each state on the screen. Data: `between` the two, their `colors` and `states`.
+ */
+function toDiffersRule(spec: Spec, rule: SpecRule, name: string, { part, states }: Extract<Expectation, { check: 'differs' }>): Rule {
+  return {
+    name,
+    check(screen) {
+      const { pixels } = screen;
+      if (!pixels) return { findings: [], notChecked: 'the capture has no screenshot' };
+      const seen: { id: string; state: State; color: number; box: Rect }[] = [];
+      const reasons = new Set<string>();
+      const causes = new Set<string>();
+      for (const written of rule.elements) {
+        const declared = spec.elements.get(written)!;
+        const keys = repeatedOf(declared) ? keysOf(spec, screen, declared) : [''];
+        for (const key of keys) {
+          const found = find(spec, screen, written, key);
+          if (found.state !== 'found') continue;
+          const element = found.target.element!;
+          const state = stateOf(element);
+          if (!states.includes(state)) continue;
+          if (element.seen.state !== 'whole') {
+            if (element.seen.cause) causes.add(element.seen.cause);
+            reasons.add(`${found.target.name} is ${whyNot(element.seen)}`);
+            continue;
+          }
+          const onTop = part === 'background' ? drawnOn(screen, element).map((other) => other.box) : [];
+          const color = colorsIn(pixels, isControl(element) ? withoutEdges(element.box) : element.box, onTop)?.[part];
+          if (color === undefined) reasons.add(`${found.target.name}: it has no plain background`);
+          else seen.push({ id: found.target.name, state, color, box: element.box });
+        }
+      }
+      const [a, b] = states.map((state) => seen.filter((entry) => entry.state === state)) as [typeof seen, typeof seen];
+      if (!a.length || !b.length) {
+        const missing = states.filter((_, i) => ![a, b][i]!.length).join(' and ');
+        return { findings: [], notChecked: [...reasons, `nothing ${missing === 'default' ? 'in the default state' : missing} was in view`].join(', '), ...(causes.size ? { causes: [...causes] } : {}) };
+      }
+      const findings = b.flatMap((other) => {
+        const alike = a.find((one) => !toldApart(one.color, other.color));
+        if (!alike) return [];
+        const message = `the ${part} of ${other.id} (${other.state}) is ${hex(other.color)}, too close to ${hex(alike.color)} of ${alike.id} (${alike.state}) to tell them apart`;
+        return [{
+          rule: name,
+          elements: { [other.id]: other.box, [alike.id]: alike.box },
+          message: rule.why ? `${message} (${rule.why})` : message,
+          data: { part, between: [other.id, alike.id], states: [other.state, alike.state], colors: [hex(other.color), hex(alike.color)] },
+        }];
+      });
+      return { findings };
     },
   };
 }

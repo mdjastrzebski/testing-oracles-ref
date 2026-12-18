@@ -148,3 +148,30 @@ test('spec: the background of a bar is not the colour of the button on it', () =
   assert.deepEqual(messages(dark.surface!), []);
   assert.deepEqual(messages(light.surface!), ['the background of cart-summary is #FFFFFF, expected surface, #1A1A1F']);
 });
+
+test('differs-by-state: a selected chip must look different from the others, in any colours', () => {
+  const screen = toScreen(loadSample('catalog').snapshot);
+  const chips = screen.elements.filter((e) => e.id?.startsWith('category-') && e.seen.state === 'whole');
+  const selected = chips.find((chip) => chip.selected)!;
+  assert.ok(selected && chips.length > 2, 'the sample has a selected chip and others in view');
+  const rule = specRules(
+    parseSpec('version: 0\nname: s\nprecondition: { visible: $list }\nelements:\n  $list: { test-id: "catalog-list", scrolls: true }\n  $chip: { test-id: "category-{key}" }\nrules:\n  r: { expect: $chip, background: { differs-by-state: [default, selected] } }\n', 's.layout.yaml', design),
+    design,
+  ).find(({ name }) => name === 's/r (background)')!;
+  const paint = (selectedColor: Color) => {
+    screen.pixels = { count: (box) => [[JSON.stringify(box) === JSON.stringify(withoutEdges(selected.box)) ? selectedColor : light.surface!, 800], [light.text!, 100]] };
+    return rule.check(screen);
+  };
+  assert.deepEqual(paint(light.primary!), { findings: [] });
+  assert.deepEqual(paint(0x8a2be2), { findings: [] }, 'another colour is fine');
+  const { findings } = paint(light.surface!);
+  assert.equal(findings.length, 1);
+  assert.deepEqual(findings[0]!.data.states, ['selected', 'default']);
+});
+
+test('differs-by-state needs two different states', () => {
+  const asks = (value: string) => () => colorRule('x', `background: { differs-by-state: ${value} }`);
+  assert.throws(asks('[default]'), /needs two of/);
+  assert.throws(asks('[default, default]'), /needs two of/);
+  assert.throws(asks('[default, hovered]'), /needs two of/);
+});

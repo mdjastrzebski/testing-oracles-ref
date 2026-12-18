@@ -70,6 +70,8 @@ After a UI change, run the e2e tests that visit the screen with
 `E2E_LAYOUT_DIR` set to a new folder, then run the layout oracle on that folder.
 Fix each finding in the app. Don't change the oracle's rules or spec files to
 make a finding go away. If a rule looks wrong, stop and ask.
+Don't regenerate `oracles/layout/tokens.json` to make a check pass: a token
+that changed is a design decision. Stop and ask.
 Report what is listed as "not checked".
 ```
 
@@ -209,8 +211,12 @@ and adapt it, if your app has e2e mobile tests:
 
 1. Wrap the engine and add the reporter, as in
    [`e2e.config.ts`](../e2e/e2e.config.ts).
-2. Point [`design.yaml`](../oracles/layout/design.yaml) at your own text
-   styles, colours and fonts.
+2. Write your design tokens to `tokens.json` in the W3C Design Tokens format,
+   with a script like the shop's
+   [`export-tokens.ts`](../apps/shop/scripts/export-tokens.ts): colours for
+   each scheme, lengths, and text styles. Commit the file, and have CI run the
+   script with `--check`. Name your fonts in
+   [`design.yaml`](../oracles/layout/design.yaml).
 3. Replace the files in `specs/` with your own. Begin with none: the generic
    rules already run.
 

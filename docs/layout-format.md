@@ -28,7 +28,7 @@ rules:
 |---|---|
 | `$total` | An element on the screen |
 | `"cart-total"` | A test id in the app |
-| `color.primary`, `space.sm`, `size.touch` | A value from the app's design tokens, set up in [`design.yaml`](../oracles/layout/design.yaml) |
+| `color.primary`, `space.sm`, `size.touch` | A value from the app's design tokens, in [`tokens.json`](../oracles/layout/tokens.json) |
 | `amounts-line-up` | A rule id. Reports list `cart/amounts-line-up (column)` and `cart/amounts-line-up (align)` |
 
 ## `name` and `precondition`
@@ -122,6 +122,12 @@ elements that were above and below it there are in full view.
 Colours can differ by state: `background: { default: color.surface, selected: color.primary }`.
 The states are `selected`, `checked` and `disabled`. A disabled element is only
 checked when `disabled` has a colour.
+
+When it only matters that a state stands out, say so instead:
+`background: { differs-by-state: [default, selected] }`. It passes with any two
+colours that can be told apart, so a new brand colour needs no change to the
+spec. It needs an element in each state on the screen, such as a row of chips
+with one selected.
 
 Sizes are tokens or numbers, in points on iOS and dp on Android. Differences of
 up to 1 are ignored.

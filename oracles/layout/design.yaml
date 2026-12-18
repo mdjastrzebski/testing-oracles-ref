@@ -3,20 +3,18 @@
 # Label on the root Application node. iOS can capture another app's sheet instead.
 ios-app-label: Shop
 
-# The design tokens, read from the app so there is no copy to go stale.
-tokens: ../../apps/shop/src/theme/tokens.ts
-text-styles: type
-# One set of colours for each scheme, such as light and dark.
-colors: palette
-# Lengths that specs can use: `space.sm` is `sm` in this export, and `size.touch` is the one named here.
-space: space
-size:
-  touch: MIN_TOUCH
+# The design tokens, in the W3C Design Tokens format. The app writes this file
+# with its own script (apps/shop/scripts/export-tokens.ts), and CI checks that
+# it is up to date. It has these groups:
+#   color.<scheme>.<name>  colours for each scheme, such as light and dark: color.primary in a spec
+#   space.<name>, size.<name>  lengths: space.sm and size.touch in a spec
+#   text.<name>  text styles, for text-fit
+tokens: tokens.json
 
-# Which width table in fonts/ a style's `fontFamily` uses. `default` is for
-# styles that do not name a font: those use the phone's own.
+# Which width table in fonts/ a style's `fontFamily` uses. `system-ui` is the
+# phone's own font.
 fonts:
-  default: { android: roboto, ios: san-francisco }
+  system-ui: { android: roboto, ios: san-francisco }
 
 # Texts that the design shortens with "…" when they are long, and the lines they keep.
 may-shorten:

@@ -104,7 +104,7 @@ compares that with the height of the box. `design.yaml` says what it needs:
 
 | Fact | Where it comes from |
 |---|---|
-| Sizes, weights, line heights | The app's `tokens.ts`, so there is no copy |
+| Sizes, weights, line heights | `tokens.json`, which the app writes from its `tokens.ts` |
 | Fonts | `fonts/`, the width of every character. One table per font, size and weight |
 | The phone's text size | Saved with each screen. iOS runs saved before capture version 2 don't have it, so it is worked out from the line heights |
 | Texts that may end with "…" | `may-shorten`, with the number of lines they keep |
@@ -145,6 +145,21 @@ A spec's `background` leaves out what lies on top, such as the button on a bar.
 
 Only elements in full view are read. A text over a photo, under a bar or behind
 a sheet is skipped, and so is a disabled one, as in WCAG.
+
+## Design tokens
+
+`tokens.json` holds the app's colours for each scheme, its lengths and its text
+styles, in the [W3C Design Tokens](https://www.designtokens.org/tr/drafts/format/)
+format. The format gives a line height as a multiple of the font size, which is
+enough for `text-fit`. The shop writes the file from its `tokens.ts` with
+`apps/shop/scripts/export-tokens.ts`, one token per line, and CI fails when the
+committed file is behind. The message names each token with its old and new
+value.
+
+The oracle reads the copy, not the app's code. A token that changed in the app
+then shows as a change to review, where before the oracle took the new value
+and could not see it. Don't regenerate the file to make a check pass: stop and
+ask.
 
 ## Spec files
 
@@ -220,7 +235,8 @@ e2e 0.26 and `@e2e-dev/mobile` 0.13. Check it when upgrading either.
 |---|---|
 | Add a check for all screens | `src/rules/generic.ts` |
 | Add a check for spec files | `src/rules/relations.ts`, then `src/spec.ts` to read it and `src/spec-rules.ts` to run it |
-| Change text styles, fonts, colours or what may be shortened | `design.yaml` |
+| Change text styles, colours or lengths | The app's tokens, then `bun run --cwd apps/shop export-tokens` |
+| Change fonts or what may be shortened | `design.yaml` |
 | Plant another bug | `planted.yaml`, next to the steps in [`docs/bugs.md`](../../docs/bugs.md) |
 | Read more from a capture, or change what counts as visible | `src/screen.ts`, or `src/android.ts` for what Android does differently |
 

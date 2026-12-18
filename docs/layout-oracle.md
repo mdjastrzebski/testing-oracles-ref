@@ -147,7 +147,9 @@ size, in German and at large text sizes.
 
 The shop has specs for its [cart](../oracles/layout/specs/cart.layout.yaml),
 [catalog](../oracles/layout/specs/catalog.layout.yaml) and
-[product page](../oracles/layout/specs/product.layout.yaml). To decide if a
+[product page](../oracles/layout/specs/product.layout.yaml), which is
+[in stock](../oracles/layout/specs/product-in-stock.layout.yaml) or
+[sold out](../oracles/layout/specs/product-sold-out.layout.yaml). To decide if a
 rule belongs in a spec, ask: would a designer call it a bug if this broke?
 
 ### How it finds text that is cut off

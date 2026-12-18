@@ -1,4 +1,6 @@
-# What a product's page must look like. See cart.layout.yaml and docs/layout-format.md.
+# What a product's page must look like, in any state. What changes with the
+# stock is in product-in-stock.layout.yaml and product-sold-out.layout.yaml.
+# See cart.layout.yaml and docs/layout-format.md.
 version: 0
 name: product
 precondition: { visible: $bar }
@@ -10,14 +12,8 @@ elements:
   $wishlist: { test-id: "wishlist-toggle" }
   $price: { test-id: "product-price" }
   $description: { test-id: "product-description" }
-  $sold-out?: { test-id: "product-sold-out" }
   $low-stock?: { test-id: "product-low-stock" }
-  $decrease?: { test-id: "product-quantity-decrease" }
-  $quantity?: { test-id: "product-quantity-value" }
-  $increase?: { test-id: "product-quantity-increase" }
   $bar: { test-id: "product-bar" }
-  $add-to-cart?: { test-id: "add-to-cart" }
-  $notify-me?: { test-id: "notify-me" }
 
   $size: { test-id: "size-{key}" }
   # Not a size, though its test id looks like one.
@@ -30,15 +26,11 @@ rules:
   page-order: { column: [$image, $name, $price, $description] }
   # The heart stays level with the first line of a long name.
   title-row: { row: [$name, $wishlist], align: top }
-  stepper: { expect: [$decrease, $quantity, $increase], presence: together }
-  stepper-row: { row: [$decrease, $quantity, $increase], align: center-y }
   name-and-price-stand-out: { expect: [$name, $price], text-color: color.text }
-  sold-out-looks-like-error: { expect: $sold-out, text-color: color.danger }
   low-stock-looks-like-warning: { expect: $low-stock, text-color: color.warning }
 
   # The bar at the bottom
   bar-is-surface: { expect: $bar, background: color.surface }
-  purchase-action: { expect: [$add-to-cart, $notify-me], presence: one, inside: $bar }
 
   # The chosen size stands out from the others, in any colours.
   size-shows-selection:

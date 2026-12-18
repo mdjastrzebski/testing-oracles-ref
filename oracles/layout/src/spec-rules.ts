@@ -6,10 +6,13 @@ import { points, tenth, TOLERANCE, type Finding, type Result, type Rule, type Ru
 import { bottom, drawnOn, isAncestor, isControl, isDisabled, isEmpty, overlap, right, scrollsSideways, SIDES, untrusted, whyNot, type Element, type Screen, type Side } from './screen.ts';
 import { isRepeated, repeatedOf, type ColorByState, type Declared, type Expectation, type Spec, type SpecRule, type State } from './spec.ts';
 
-/** Whether a screen is one the spec is about: the element of its precondition is there, and on-screen. */
+/** Whether a screen is one the spec is about: every element its precondition needs is visible, and none it rules out. */
 export function appliesTo(spec: Spec, screen: Screen): boolean {
-  const { testId } = spec.elements.get(spec.visible)!;
-  return screen.elements.some(({ id, box }) => id === testId && !isEmpty(box) && overlap(box, screen.box) > 0);
+  const visible = (name: string) => {
+    const { testId } = spec.elements.get(name)!;
+    return screen.elements.some(({ id, box }) => id === testId && !isEmpty(box) && overlap(box, screen.box) > 0);
+  };
+  return spec.visible.every(visible) && !spec.absent.some(visible);
 }
 
 /** Where a screen showed an element in a container that scrolls: the test ids of the elements above it there, and of those below it. */
@@ -59,7 +62,8 @@ export function scrolledIn(spec: Spec, screens: Screen[]): Scrolled {
 /** The rules of a spec, ready to check like the generic ones. `scrolled` are the elements that can be scrolled out of view. */
 export function specRules(spec: Spec, design: Design, scrolled: Scrolled = new Map()): Rule[] {
   return [
-    ...[...spec.elements.values()].map((element) => presence(spec, element, scrolled)),
+    // What the precondition rules out is never on a screen the spec applies to.
+    ...[...spec.elements.values()].filter(({ name }) => !spec.absent.includes(name)).map((element) => presence(spec, element, scrolled)),
     ...spec.rules.flatMap((rule) =>
       rule.expectations.map((expectation) => {
         // An assertion keeps its name when others are added, removed or reordered.

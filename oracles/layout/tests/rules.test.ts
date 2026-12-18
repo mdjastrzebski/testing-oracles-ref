@@ -93,7 +93,7 @@ for (const [what, sample, id, change, rule] of [
   ['a promo button that is lower than its field', 'cart-full-keyboard', 'promo-apply', moved(0, 5), 'cart/promo-row (align)'],
   ['a Remove button that has slipped down', 'cart-full-discount', 'cart-line-p13-remove', moved(0, 5), 'cart/line-controls (align)'],
   ['a heart that is lower than the name', 'product-sold-out-end', 'wishlist-toggle', moved(0, 8), 'product/title-row (align)'],
-  ['a quantity that is not level with its buttons', 'android-product-all-bugs', 'product-quantity-value', moved(0, 6), 'product/stepper-row (align)'],
+  ['a quantity that is not level with its buttons', 'android-product-all-bugs', 'product-quantity-value', moved(0, 6), 'product-in-stock/stepper-row (align)'],
 ] as const) {
   test(`spec: ${what}`, () => {
     assert.ok(!findings(toScreen(loadSample(sample).snapshot)).some((finding) => finding.startsWith(rule)), 'the sample itself is right');

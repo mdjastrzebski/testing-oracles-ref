@@ -34,10 +34,28 @@ rules:
 ## `name` and `precondition`
 
 `name` is a label for reports. It can't be the name of a generic rule, such as `overlap`. `precondition` decides where the file applies:
-on every saved screen where that element is visible. Other screens are skipped,
-which is not a failure. Several files can apply to one screen.
+on every saved screen where its `visible` elements are all visible and none of
+its `absent` ones are. Each takes one element or a list. Other screens are
+skipped, which is not a failure. Several files can apply to one screen.
 
 Pick an element that is always there, and on no other screen.
+
+## `state-of`
+
+A screen that changes with what it shows, such as a product that is in stock or
+sold out, gets one file for what it always has and one for each state:
+
+```yaml
+name: product-sold-out
+state-of: product
+precondition: { visible: [$bar, $notify-me], absent: $add-to-cart }
+```
+
+A state file declares again each element it uses. Its required elements are
+required only in that state. When a screen matches the file it is a state of
+and none of its states, the report lists a gap: "product is in a state that no
+spec describes". A state that no screen showed is listed as never seen, like
+any other file.
 
 ## `elements`
 
@@ -105,12 +123,15 @@ more of these assertions in the same rule.
 | `presence: one` | Exactly one listed element is present |
 | `scales-with-text: true` | Each grows with the phone's text size. It compares the element across the screens of a run, and fails when it is as high at the largest text size as at the smallest. A run with one text size leaves it unchecked |
 
-Presence checks need at least two elements. For example, on a product page:
+Presence checks need at least two elements. For example:
 
 ```yaml
 stepper: { expect: [$decrease, $quantity, $increase], presence: together }
-purchase-action: { expect: [$add-to-cart, $notify-me], presence: one, inside: $bar }
+purchase-action: { expect: [$add-to-cart, $notify-me], presence: one }
 ```
+
+When the elements belong to different states of a screen, a file for each state
+says more (see `state-of`).
 
 Declare alternatives with `?`. A required element still fails its own declaration
 when absent. Presence counts that absence separately. A duplicate id, a box

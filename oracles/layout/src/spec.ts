@@ -54,8 +54,12 @@ export interface SpecRule {
 /** `*.layout.yaml`, checked. See docs/layout-format.md for what each part means. */
 export interface Spec {
   name: string;
-  /** The element that must be visible for the spec to apply. */
-  visible: string;
+  /** The elements that must all be visible for the spec to apply. */
+  visible: string[];
+  /** The elements of which none may be visible for it to apply. */
+  absent: string[];
+  /** For a spec of one state of a screen: the spec of the screen, which applies in every state. */
+  stateOf?: string;
   elements: Map<string, Declared>;
   rules: SpecRule[];
 }
@@ -66,6 +70,12 @@ export function loadSpecs(dir: string, design: Design): Spec[] {
   const specs = specFiles(dir).map((file) => parseSpec(readFileSync(join(dir, file), 'utf8'), basename(file), design));
   const twice = specs.find(({ name }, i) => specs.findIndex((other) => other.name === name) !== i);
   if (twice) throw new Error(`two spec files have the name "${twice.name}"`);
+  for (const { name, stateOf } of specs) {
+    if (stateOf === undefined) continue;
+    const base = specs.find((other) => other.name === stateOf);
+    if (!base) throw new Error(`${name}: state-of names "${stateOf}", and no spec has that name`);
+    if (base.stateOf) throw new Error(`${name}: state-of names "${stateOf}", which is a state of "${base.stateOf}" itself`);
+  }
   return specs;
 }
 
@@ -93,7 +103,7 @@ export function parseSpec(text: string, file: string, design: Design): Spec {
     return fail((error as Error).message);
   }
   if (!isRecord(spec)) return fail('must be a map');
-  only(spec, ['version', 'name', 'precondition', 'elements', 'rules'], fail);
+  only(spec, ['version', 'name', 'state-of', 'precondition', 'elements', 'rules'], fail);
   if (spec.version !== 0) fail(`needs "version: 0", got ${JSON.stringify(spec.version)}`);
   if (typeof spec.name !== 'string' || !spec.name) return fail('needs a "name"');
   // A spec is listed as not checked under its name, as the generic rules are.
@@ -125,16 +135,30 @@ export function parseSpec(text: string, file: string, design: Design): Spec {
     if (!parent || !isRepeated(parent) || !testId.includes('{key}')) failIn(`${name}: `)(`needs ${owner} to be declared, and {key} in the test-id of both`);
   }
 
+  const stateOf = spec['state-of'];
+  if (stateOf !== undefined && (typeof stateOf !== 'string' || !stateOf || stateOf === spec.name)) fail('"state-of" must be the name of another spec');
+
   const { precondition } = spec;
-  if (!isRecord(precondition) || Object.keys(precondition).join() !== 'visible' || typeof precondition.visible !== 'string') {
-    return fail('needs "precondition: { visible: $element }"');
-  }
-  const marker = elements.get(precondition.visible) ?? fail(`precondition: ${precondition.visible} is not declared under elements`);
-  if (isRepeated(marker)) fail(`precondition: ${marker.name} is a repeated element`);
+  if (!isRecord(precondition) || !('visible' in precondition)) return fail('needs "precondition: { visible: $element }"');
+  only(precondition, ['visible', 'absent'], failIn('precondition: '));
+  const markers = (key: 'visible' | 'absent') => {
+    const listed = [precondition[key] ?? []].flat();
+    if (key === 'visible' && !listed.length) fail('precondition: visible needs at least one element');
+    return listed.map((name) => {
+      if (typeof name !== 'string') return fail(`precondition: ${key} takes an element or a list of them`);
+      const marker = elements.get(name) ?? fail(`precondition: ${name} is not declared under elements`);
+      if (isRepeated(marker)) fail(`precondition: ${marker.name} is a repeated element`);
+      return marker.name;
+    });
+  };
+  const visible = markers('visible');
+  const absent = markers('absent');
+  const both = visible.find((name) => absent.includes(name));
+  if (both) fail(`precondition: ${both} can't be both visible and absent`);
 
   if (!isRecord(spec.rules)) return fail('"rules" must be a map of ids to rules');
   const rules = Object.entries(spec.rules).map(([id, value]) => parseRule(id, value, elements, design, failIn(`${id}: `), only));
-  return { name: spec.name, visible: marker.name, elements, rules };
+  return { name: spec.name, visible, absent, ...(typeof stateOf === 'string' ? { stateOf } : {}), elements, rules };
 }
 
 const EXPECTS = ['align', 'inside', 'same', 'min-size', 'aspect-ratio', 'background', 'text-color', 'presence', 'scales-with-text'] as const;

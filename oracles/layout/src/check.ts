@@ -67,6 +67,10 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
   const ruleOf = new Map<string, string>();
   const gaps: string[] = [];
   let screens = 0;
+  /** The state specs of each spec that has them. */
+  const states = new Map<string, Spec[]>();
+  for (const spec of specs) if (spec.stateOf) states.set(spec.stateOf, [...(states.get(spec.stateOf) ?? []), spec]);
+  const undescribed = new Map<string, { first: string; screens: number }>();
   const screensOf: Record<string, number> = {};
 
   for (const [id, test] of Object.entries(info.tests)) {
@@ -115,6 +119,14 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
     const where = { attemptId: record.attemptId, step: record.step, test, before: record.before };
     const run = (rule: Rule, layer: ReportedFinding['layer']) => noteResult(rule.name, rule.check(screen), where, layer);
     for (const rule of everywhere) run(rule, 'generic');
+    for (const { spec } of specified.filter(({ spec }) => states.has(spec.name) && appliesTo(spec, screen))) {
+      // A screen with a state that no spec describes is a gap: what differs in it is checked by nothing.
+      if (!states.get(spec.name)!.some((state) => appliesTo(state, screen))) {
+        const gap = undescribed.get(spec.name) ?? { first: `${test}, step ${record.step}`, screens: 0 };
+        gap.screens++;
+        undescribed.set(spec.name, gap);
+      }
+    }
     for (const { spec, rules } of specified) {
       if (!appliesTo(spec, screen)) continue;
       appeared.add(spec);
@@ -141,11 +153,17 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
     }
   }
 
+  for (const [name, { first, screens: count }] of undescribed) {
+    gaps.push(`${name} is in a state that no spec describes, on ${count} ${count === 1 ? 'screen' : 'screens'}, first in ${first}`);
+  }
+
   // One line for a spec that never applied says more than one for each of its rules.
   for (const { spec, rules } of specified) {
     if (appeared.has(spec)) continue;
     for (const { name } of rules) reasons.delete(name);
-    reasons.set(spec.name, new Set([`its screen never appeared: no ${spec.elements.get(spec.visible)!.testId} was visible`]));
+    const ids = (names: string[]) => names.map((name) => spec.elements.get(name)!.testId).join(', ');
+    const absent = spec.absent.length ? `, without ${ids(spec.absent)}` : '';
+    reasons.set(spec.name, new Set([`its screen never appeared: no screen showed ${ids(spec.visible)}${absent}`]));
   }
 
   // A rule that was never checked already gives the reasons of each repeated element.

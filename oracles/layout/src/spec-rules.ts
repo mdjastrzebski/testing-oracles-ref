@@ -91,18 +91,46 @@ const keyIn = ({ testId }: Declared, id: string): string | undefined => {
 };
 
 /**
- * The keys of the repeated elements on a screen, such as `p13` for `cart-line-p13`.
- * `cart-line-p13-name` fits `cart-line-{key}` too, so an id that is declared as
- * a part, or as an element of its own, does not count. Of two repeated elements
- * that fit, such as `card-{key}` and `card-promo-{key}`, the narrower one counts.
+ * How the ids on a screen that fit a repeated element divide into the elements and their parts. `cart-line-p13-remove`
+ * fits `cart-line-{key}` too, and keys can have dashes, such as `p01-M`. An id is a part when it is an element's id on
+ * the screen, a dash and a declared suffix. An id that is the start of a part on the screen is an element. Otherwise an
+ * id that ends in a dash and a suffix is a part of an element that is not on the screen, and any other id is an element.
+ * Ids declared as elements of their own, or that fit a narrower repeated element, such as `card-promo-{key}` in
+ * `card-{key}`, are neither.
  */
-function keysOf(spec: Spec, screen: Screen, declared: Declared): string[] {
-  const repeated = spec.elements.get(repeatedOf(declared)!)!;
+function partsOf(spec: Spec, screen: Screen, repeated: Declared): { keys: string[]; errors: string[] } {
+  const suffixes = [...spec.elements.values()].flatMap(({ owner, suffix }) => (owner === repeated.name ? [suffix!] : []));
   const isNarrower = (other: Declared) => keyIn(repeated, other.testId) !== undefined;
-  const others = [...spec.elements.values()].filter((other) => other !== repeated && (other.owner === repeated.name || !isRepeated(other) || isNarrower(other)));
+  const others = [...spec.elements.values()].filter((other) => other !== repeated && other.owner !== repeated.name && (!isRepeated(other) || isNarrower(other)));
   const isOther = (id: string) => others.some((other) => (isRepeated(other) ? keyIn(other, id) !== undefined : other.testId === id));
-  return [...new Set(screen.elements.flatMap(({ id }) => (id && !isOther(id) ? (keyIn(repeated, id) ?? []) : [])))];
+  const ids = new Set(screen.elements.flatMap(({ id }) => (id && keyIn(repeated, id) !== undefined && !isOther(id) ? [id] : [])));
+  /** The element an id would be a part of, by its suffix. Suffixes never end in one another, so there is one at most. */
+  const baseOf = (id: string) => {
+    const suffix = suffixes.find((suffix) => id.endsWith(`-${suffix}`));
+    const base = suffix && id.slice(0, -suffix.length - 1);
+    return base && keyIn(repeated, base) !== undefined ? base : undefined;
+  };
+  const parts = new Map<string, string>();
+  for (const id of ids) {
+    const base = baseOf(id);
+    if (!base) continue;
+    if (ids.has(base) || !suffixes.some((suffix) => ids.has(`${id}-${suffix}`))) parts.set(id, base);
+  }
+  const owners = [...ids].filter((id) => !parts.has(id));
+  // The tree does not decide what is a part, but a part inside another element says the spec has the ids wrong.
+  const errors = screen.elements.flatMap((element) => {
+    const base = element.id && parts.get(element.id);
+    if (!base) return [];
+    for (let e = element.parent; e; e = e.parent) {
+      if (e.id && e.id !== base && owners.includes(e.id)) return [`${element.id} is inside ${e.id}, but its id makes it a part of ${base}`];
+    }
+    return [];
+  });
+  return { keys: owners.map((id) => keyIn(repeated, id)!), errors };
 }
+
+/** The keys of the repeated elements on a screen, such as `p13` for `cart-line-p13`. */
+const keysOf = (spec: Spec, screen: Screen, declared: Declared) => partsOf(spec, screen, spec.elements.get(repeatedOf(declared)!)!).keys;
 
 const missingBox: Rect = { x: 0, y: 0, width: 0, height: 0 };
 
@@ -160,7 +188,8 @@ function presence(spec: Spec, declared: Declared, scrolled: Scrolled): Rule {
       const exists = (id: string) => screen.elements.some((element) => element.id === id);
       // Of repeated elements there can be none. The parts of each one that is there must be there too.
       if (isRepeated(declared) && !declared.owner) {
-        return { findings: [], ...(keysOf(spec, screen, declared).length ? {} : { notChecked: `no ${declared.testId} was on the screen` }) };
+        const { keys, errors } = partsOf(spec, screen, declared);
+        return { findings: [], ...(keys.length ? {} : { notChecked: `no ${declared.testId} was on the screen` }), ...(errors.length ? { specErrors: errors } : {}) };
       }
       const keys = declared.owner ? keysOf(spec, screen, declared) : [''];
       const missing = keys.filter((key) => !exists(fill(declared, key)));
@@ -169,15 +198,9 @@ function presence(spec: Spec, declared: Declared, scrolled: Scrolled): Rule {
 
       const away = missing.filter((key) => mayBeAway(spec, screen, declared, key, scrolled));
       const lost = missing.filter((key) => !away.includes(key));
-      // A key that extends another one and has none of the parts may be an id that the spec does not declare.
-      const parts = [...spec.elements.values()].filter(({ owner }) => owner && owner === declared.owner);
-      const hint = (key: string) => {
-        const base = keys.find((other) => key.startsWith(`${other}-`) && !parts.some((part) => exists(fill(part, key))));
-        return base ? ` (${fill(spec.elements.get(declared.owner!)!, key)} may be an undeclared part of ${fill(spec.elements.get(declared.owner!)!, base)}: declare it in the spec)` : '';
-      };
       const each = keys.map((key) => [fill(spec.elements.get(declared.owner ?? declared.name)!, key), away.includes(key) ? `${fill(declared, key)} may be scrolled away` : undefined]);
       return {
-        findings: lost.map((key) => ({ rule: name, elements: { [fill(declared, key)]: missingBox }, message: `${fill(declared, key)} is missing${declared.owner ? hint(key) : ''}`, data: { missing: fill(declared, key) } })),
+        findings: lost.map((key) => ({ rule: name, elements: { [fill(declared, key)]: missingBox }, message: `${fill(declared, key)} is missing`, data: { missing: fill(declared, key) } })),
         ...(away.length && away.length === keys.length ? { notChecked: `${declared.testId} may be scrolled away` } : {}),
         ...(declared.owner ? { each: Object.fromEntries(each) } : {}),
       };

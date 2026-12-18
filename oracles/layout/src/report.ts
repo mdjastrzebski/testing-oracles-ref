@@ -51,6 +51,7 @@ export function renderReport(info: RunInfo, report: RunReport): string {
       details(`All ${report.findings.length} findings`, report.findings.map((finding) => `- ${message(finding)} (${text(finding.rule)})`).join('\n')),
     unchecked.length &&
       details(`${count(unchecked.length, 'rule')} not checked`, unchecked.map(([rule, why]) => `- **${text(rule)}**: ${text(why.join('; '))}`).join('\n')),
+    report.specErrors?.length && `### Spec errors\n\nThe screens show something a spec cannot be right about. Fix the spec.\n\n${report.specErrors.map((error) => `- ${text(error)}`).join('\n')}`,
     report.waivers && waiverSection(report.waivers),
     byCause(report),
     report.gaps.length && details(count(report.gaps.length, 'gap'), report.gaps.map((gap) => `- ${text(gap)}`).join('\n')),

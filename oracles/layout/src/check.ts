@@ -48,6 +48,8 @@ export interface RunReport {
   uncheckedBy?: Record<string, string[]>;
   /** Screens and tests this run says nothing about. */
   gaps: string[];
+  /** What the screens show that a spec cannot be right about. Fix the spec; old reports do not have it. */
+  specErrors?: string[];
   /** What waivers.yaml took out of `findings`, once applied. `detection` does not apply them. */
   waivers?: Omit<Waivers, 'findings'>;
 }
@@ -69,6 +71,7 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
   /** The rule that each `rule (repeated element)` belongs to. */
   const ruleOf = new Map<string, string>();
   const gaps: string[] = [];
+  const specErrors = new Set<string>();
   let screens = 0;
   /** The state specs of each spec that has them. */
   const states = new Map<string, Spec[]>();
@@ -88,6 +91,7 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
       else checked.add(label);
     };
     note(name, result.notChecked);
+    for (const error of result.specErrors ?? []) specErrors.add(`${name}: ${error}`);
     if (result.notChecked) for (const cause of result.causes ?? []) causesOf.set(name, (causesOf.get(name) ?? new Set()).add(cause));
     if (result.subject) note(`${name} (${result.subject})`, result.notChecked);
     for (const [id, notChecked] of Object.entries(result.each ?? {})) {
@@ -185,6 +189,7 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
     unchecked,
     uncheckedBy,
     gaps,
+    ...(specErrors.size ? { specErrors: [...specErrors] } : {}),
   };
 }
 

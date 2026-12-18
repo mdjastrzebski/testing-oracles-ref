@@ -27,6 +27,8 @@ export interface Declared {
   scrolls: boolean;
   /** For a part of a repeated element, such as `$line` for `$line.name`. */
   owner?: string;
+  /** For a part: what follows the owner's id and a dash, such as `name` in `cart-line-{key}-name`. */
+  suffix?: string;
 }
 
 /** One thing that a rule asks for. */
@@ -117,6 +119,16 @@ export function parseSpec(text: string, file: string, design: Design): Spec {
     if (!/^\$[a-z][\w-]*(\.[a-z][\w-]*)?$/i.test(name)) complain('an element is written as $name, or $name.part for a part of a repeated one');
     if (name.startsWith('$system.') || name === '$system') complain('$system is for parts of the phone');
     if (elements.has(name)) complain('is declared twice');
+    const owner = name.includes('.') ? name.split('.')[0]! : undefined;
+    if (owner) {
+      // A part's test id is its owner's, a dash and the suffix.
+      if (!isRecord(value) || 'test-id' in value) return complain('a part is declared by its suffix, as { suffix: "name" } for the owner\'s test id, a dash and "name"');
+      only(value, ['suffix'], complain);
+      const { suffix } = value;
+      if (typeof suffix !== 'string' || !/^[\w-]+$/.test(suffix) || suffix.startsWith('-') || suffix.endsWith('-')) return complain('"suffix" must be letters, digits and dashes, as "quantity-value"');
+      elements.set(name, { name, testId: '', optional: key.endsWith('?'), scrolls: false, owner, suffix });
+      continue;
+    }
     if (!isRecord(value)) return complain('needs { test-id: "…" }');
     only(value, ['test-id', 'scrolls'], complain);
     const { 'test-id': testId, scrolls = false } = value;
@@ -126,13 +138,19 @@ export function parseSpec(text: string, file: string, design: Design): Spec {
     if (scrolls && testId.includes('{key}')) complain('"scrolls" is not supported for a repeated element, its test-id has {key}');
     const other = [...elements.values()].find((element) => element.testId === testId);
     if (other) complain(`has the same test-id as ${other.name}`);
-    const owner = name.includes('.') ? name.split('.')[0]! : undefined;
-    elements.set(name, { name, testId, optional: key.endsWith('?'), scrolls, ...(owner ? { owner } : {}) });
+    elements.set(name, { name, testId, optional: key.endsWith('?'), scrolls });
   }
-  for (const { name, owner, testId } of elements.values()) {
-    if (!owner) continue;
+  for (const part of elements.values()) {
+    const { name, owner, suffix } = part;
+    if (!owner || suffix === undefined) continue;
     const parent = elements.get(owner);
-    if (!parent || !isRepeated(parent) || !testId.includes('{key}')) failIn(`${name}: `)(`needs ${owner} to be declared, and {key} in the test-id of both`);
+    if (!parent || parent.owner || !isRepeated(parent)) failIn(`${name}: `)(`needs ${owner} to be declared, with {key} in its test-id`);
+    part.testId = `${parent!.testId}-${suffix}`;
+    const other = [...elements.values()].find((element) => element !== part && element.testId === part.testId);
+    if (other) failIn(`${name}: `)(`has the same test-id as ${other.name}`);
+    // Otherwise "cart-line-p01-quantity-value" could be the part "value" of a line "p01-quantity".
+    const clash = [...elements.values()].find((sibling) => sibling !== part && sibling.owner === owner && sibling.suffix!.endsWith(suffix));
+    if (clash) failIn(`${name}: `)(`the suffix "${suffix}" ends the suffix "${clash.suffix}" of ${clash.name}, so an id could be a part of either`);
   }
 
   const stateOf = spec['state-of'];

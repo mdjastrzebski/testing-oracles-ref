@@ -91,7 +91,7 @@ if (command === 'score') {
   const { report } = waivedReports[0]!;
   console.log(renderReport(readRun(dirs[0]!).info, report));
   // A run that saved no screens has not shown that the layout is right.
-  if (report.findings.length || !report.screens) {
+  if (report.findings.length || !report.screens || report.specErrors?.length) {
     console.error(`layout: ${report.findings.length} findings on ${report.screens} screens, see the report`);
     process.exitCode = 1;
   }
@@ -99,13 +99,13 @@ if (command === 'score') {
 } else {
   for (const { name, report } of waivedReports) print(name, report);
   // Findings fail the command; e2e itself stays green, as the tests did pass.
-  if (waivedReports.some(({ report }) => report.findings.length)) process.exitCode = 1;
+  if (waivedReports.some(({ report }) => report.findings.length || report.specErrors?.length)) process.exitCode = 1;
   const expired = waivers.filter((waiver) => waivedReports.some(({ report }) => report.waivers!.expired.includes(waiver)));
   for (const waiver of expired) console.log(`\n⏰ the waiver for ${describeWaiver(waiver)} has expired: what it covered counts again`);
   failUnused();
 }
 
-function print(name: string, { bugs, screens, findings, unchecked, uncheckedBy = {}, gaps, waivers: applied }: RunReport) {
+function print(name: string, { bugs, screens, findings, unchecked, uncheckedBy = {}, gaps, specErrors = [], waivers: applied }: RunReport) {
   const waived = applied?.waived ?? [];
   console.log(`\n${name}${bugs.length ? ` (bug: ${bugs.join(', ')})` : ''}: ${screens} screens, ${findings.length} findings${waived.length ? `, ${waived.length} waived` : ''}`);
   for (const { layer, rule, message, test, step, before, seenOn } of findings) {
@@ -114,6 +114,7 @@ function print(name: string, { bugs, screens, findings, unchecked, uncheckedBy =
   for (const [rule, why] of Object.entries(unchecked)) console.log(`  ? not checked: ${rule}: ${why.join('; ')}`);
   for (const [cause, rules] of Object.entries(uncheckedBy)) console.log(`  ? hidden by ${cause}: ${rules.join(', ')}`);
   for (const gap of gaps) console.log(`  ? gap: ${gap}`);
+  for (const error of specErrors) console.log(`  ✗ spec error: ${error}`);
   for (const { finding, waiver } of waived) console.log(`  ~ waived: ${finding.message}\n      ${finding.layer} rule ${finding.rule}\n      until ${waiver.until}: ${waiver.why}`);
 }
 

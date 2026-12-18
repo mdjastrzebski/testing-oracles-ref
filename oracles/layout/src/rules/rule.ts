@@ -33,6 +33,8 @@ export interface Result {
   subject?: string;
   /** For a rule about repeated elements: each one it was about, with why it could not be checked, or undefined when it was. */
   each?: Record<string, string | undefined>;
+  /** What the screen shows that the spec cannot be right about, such as a part inside another repeated element. */
+  specErrors?: string[];
 }
 
 /** What a rule that compares screens found. Each finding names the screen it was seen on. */

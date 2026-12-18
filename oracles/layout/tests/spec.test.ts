@@ -20,8 +20,8 @@ const ELEMENTS = `
   $c?: { test-id: "c" }
   $list: { test-id: "list", scrolls: true }
   $row: { test-id: "row-{key}" }
-  $row.name: { test-id: "row-{key}-name" }
-  $row.note?: { test-id: "row-{key}-note" }
+  $row.name: { suffix: "name" }
+  $row.note?: { suffix: "note" }
   $row-error?: { test-id: "row-error" }`;
 
 const parse = ({ rule = '{ expect: $a, inside: $b }', elements = ELEMENTS, precondition = '{ visible: $a }', head = 'version: 0\nname: s' } = {}) =>
@@ -30,7 +30,7 @@ const parse = ({ rule = '{ expect: $a, inside: $b }', elements = ELEMENTS, preco
 test('reads elements, settings and reasons', () => {
   const { elements, rules } = parse({ rule: '{ expect: $row.name, min-size: size.touch, why: touch }' });
   assert.deepEqual(elements.get('$c'), { name: '$c', testId: 'c', optional: true, scrolls: false });
-  assert.deepEqual(elements.get('$row.name'), { name: '$row.name', testId: 'row-{key}-name', optional: false, scrolls: false, owner: '$row' });
+  assert.deepEqual(elements.get('$row.name'), { name: '$row.name', testId: 'row-{key}-name', optional: false, scrolls: false, owner: '$row', suffix: 'name' });
   assert.deepEqual(rules, [{ id: 'the-rule', elements: ['$row.name'], expectations: [{ check: 'min-size', width: 44, height: 44 }], why: 'touch' }]);
 });
 
@@ -91,7 +91,12 @@ for (const [what, change, message] of [
   ['an unknown part', { head: 'version: 0\nname: s\nscreen: s' }, /does not know "screen"/],
   ['a precondition that is not declared', { precondition: '{ visible: $x }' }, /precondition: \$x is not declared/],
   ['a repeated element as the precondition', { precondition: '{ visible: $row }' }, /\$row is a repeated element/],
-  ['a part without its repeated element', { elements: `${ELEMENTS}\n  $line.name: { test-id: "line-{key}-name" }` }, /\$line\.name: needs \$line to be declared/],
+  ['a part without its repeated element', { elements: `${ELEMENTS}\n  $line.name: { suffix: "name" }` }, /\$line\.name: needs \$line to be declared/],
+  ['a part of an element that is not repeated', { elements: `${ELEMENTS}\n  $a.name: { suffix: "name" }` }, /\$a\.name: needs \$a to be declared, with \{key\}/],
+  ['a part with a test id', { elements: `${ELEMENTS}\n  $row.icon: { test-id: "row-{key}-icon" }` }, /a part is declared by its suffix/],
+  ['a suffix with a key', { elements: `${ELEMENTS}\n  $row.icon: { suffix: "{key}-icon" }` }, /"suffix" must be letters, digits and dashes/],
+  ['a suffix that ends another', { elements: `${ELEMENTS}\n  $row.first-name: { suffix: "first-name" }` }, /the suffix "name" ends the suffix "first-name" of \$row\.first-name|the suffix "first-name"/],
+  ['a part with the test id of an element', { elements: `${ELEMENTS}\n  $x: { test-id: "row-{key}-icon" }\n  $row.icon: { suffix: "icon" }` }, /\$row\.icon: has the same test-id as \$x/],
   ['a way to find elements that is not supported', { elements: `${ELEMENTS}\n  $x: { label: "Close" }` }, /does not know "label"/],
   ['the same test id twice', { elements: `${ELEMENTS}\n  $x: { test-id: "a" }` }, /same test-id as \$a/],
   ['a repeated container that scrolls', { elements: `${ELEMENTS}\n  $x: { test-id: "x-{key}", scrolls: true }` }, /"scrolls" is not supported for a repeated element/],
@@ -254,10 +259,24 @@ test('there can be no repeated elements, but each one needs its parts', () => {
   assert.deepEqual(check(undefined, cut).presence.findings, [], 'it may be in the part that is scrolled away');
 });
 
-test('a missing part says when the repeated element may be an undeclared part of another', () => {
-  const rows = { ...A, 'row-1': [0, 100, 400, 50], 'row-1-name': [0, 100, 50, 20], 'row-1-badge': [0, 100, 10, 10], 'row-1-M': [0, 160, 400, 50], 'row-1-M-name': [0, 160, 50, 20] } satisfies Parameters<typeof screen>[0];
-  assert.deepEqual(check(undefined, screen(rows)).presence.findings, [
-    'row-1-badge-name is missing (row-1-badge may be an undeclared part of row-1: declare it in the spec)',
+test('an id with a dash and a declared suffix is a part, and the start of a part is the element', () => {
+  // Keys can have dashes: row-1-M is a row of its own, as row-1-M-name is on the screen.
+  const rows = { ...A, 'row-1': [0, 100, 400, 50], 'row-1-name': [0, 100, 50, 20], 'row-1-M': [0, 160, 400, 50], 'row-1-M-name': [0, 160, 50, 20] } satisfies Parameters<typeof screen>[0];
+  assert.deepEqual(check('{ expect: $row, min-size: 44 }', screen(rows)).rule, { findings: [], notChecked: [] });
+  // The part of a row that is not on the screen is a part all the same, and no row of its own.
+  assert.deepEqual(check(undefined, screen({ ...A, 'row-1': [0, 100, 400, 50], 'row-1-name': [0, 100, 50, 20], 'row-2-name': [0, 200, 50, 20] })).presence.findings, []);
+  // An id that no suffix explains is a row, here one without its parts. Nothing guesses that it is an undeclared part.
+  const badge = { ...A, 'row-1': [0, 100, 400, 50], 'row-1-name': [0, 100, 50, 20], 'row-1-badge': [0, 100, 10, 10] } satisfies Parameters<typeof screen>[0];
+  assert.deepEqual(check(undefined, screen(badge)).presence.findings, ['row-1-badge-name is missing']);
+});
+
+test('a part inside another repeated element is a spec error', () => {
+  const spec = parse();
+  const errors = (boxes: Parameters<typeof screen>[0]) => specRules(spec, design).flatMap((rule) => rule.check(screen(boxes)).specErrors ?? []);
+  assert.deepEqual(errors({ ...A, 'row-1': [0, 100, 400, 50], 'row-1>row-1-name': [0, 100, 50, 20] }), []);
+  assert.deepEqual(errors({ ...A, 'row-1': [0, 100, 400, 50], 'row-2': [0, 200, 400, 50], 'row-1>row-2-name': [0, 100, 50, 20], 'row-2>row-1-name': [0, 200, 50, 20] }), [
+    'row-2-name is inside row-1, but its id makes it a part of row-2',
+    'row-1-name is inside row-2, but its id makes it a part of row-1',
   ]);
 });
 
@@ -270,9 +289,9 @@ test('a repeated element whose test id also fits a broader one counts only as it
   const elements = `
   $a: { test-id: "a" }
   $card: { test-id: "card-{key}" }
-  $card.name: { test-id: "card-{key}-name" }
+  $card.name: { suffix: "name" }
   $promo: { test-id: "card-promo-{key}" }
-  $promo.title: { test-id: "card-promo-{key}-title" }`;
+  $promo.title: { suffix: "title" }`;
   const shown = screen({ a: A.a, 'card-1': [0, 100, 50, 50], 'card-1-name': [0, 100, 10, 10], 'card-promo-1': [0, 200, 20, 20], 'card-promo-1-title': [0, 200, 10, 10] });
   const results = (subject: string) => {
     const all = specRules(parse({ elements, rule: `{ expect: ${subject}, min-size: 44 }` }), design).map((rule) => ({ name: rule.name, ...rule.check(shown) }));

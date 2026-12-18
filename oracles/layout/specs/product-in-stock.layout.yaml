@@ -1,0 +1,19 @@
+# A product that can be bought: a quantity stepper and "Add to cart".
+# See product.layout.yaml for what every product page has.
+version: 0
+name: product-in-stock
+state-of: product
+precondition: { visible: [$bar, $add-to-cart], absent: $notify-me }
+
+elements:
+  $page: { test-id: "product-scroll", scrolls: true }
+  $decrease: { test-id: "product-quantity-decrease" }
+  $quantity: { test-id: "product-quantity-value" }
+  $increase: { test-id: "product-quantity-increase" }
+  $bar: { test-id: "product-bar" }
+  $add-to-cart: { test-id: "add-to-cart" }
+  $notify-me?: { test-id: "notify-me" }
+
+rules:
+  stepper-row: { row: [$decrease, $quantity, $increase], align: center-y }
+  purchase-action: { expect: $add-to-cart, inside: $bar }

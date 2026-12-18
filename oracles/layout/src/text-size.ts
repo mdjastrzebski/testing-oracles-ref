@@ -8,6 +8,23 @@ import type { Platform, TextStyle } from './text.ts';
 /** iOS multiplies all sizes by one factor for each of its twelve settings. These are the ones React Native uses. */
 export const IOS_FACTORS = [1, 0.823, 0.882, 0.941, 1.118, 1.235, 1.353, 1.786, 2.143, 2.643, 3.143, 3.571];
 
+/** iOS's settings as `simctl ui content_size` names them, in the order of `IOS_FACTORS`. */
+const IOS_SIZES = [
+  'large', 'extra-small', 'small', 'medium', 'extra-large', 'extra-extra-large', 'extra-extra-extra-large',
+  'accessibility-medium', 'accessibility-large', 'accessibility-extra-large', 'accessibility-extra-extra-large', 'accessibility-extra-extra-extra-large',
+];
+
+/** The factor of a saved text size setting: a number on Android, a name on iOS. Nothing for one this does not know. */
+export function factorOf(textSize: string | undefined, platform: Platform): number | undefined {
+  if (textSize === undefined) return undefined;
+  if (platform === 'android') {
+    const factor = Number(textSize);
+    return Number.isFinite(factor) && factor > 0 ? factor : undefined;
+  }
+  const at = IOS_SIZES.indexOf(textSize);
+  return at < 0 ? undefined : IOS_FACTORS[at];
+}
+
 /**
  * Android enlarges small text more than large text. The tables are Android's
  * own (FontScaleConverterFactory): sizes in SP, and what each becomes in dp.

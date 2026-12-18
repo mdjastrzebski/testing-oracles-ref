@@ -1,9 +1,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
-import { readRun, type RawSnapshot } from './capture/format.ts';
+import { readRun, trustedTextSize, type RawSnapshot } from './capture/format.ts';
 
 /** One screen kept in the repo to test the rules with. It is not a baseline: no app run is compared with it. */
 export interface Sample {
+  /** The capture version it was saved from. Old samples do not have it, and are version 1. */
+  version?: number;
   test: string;
   bugs: string[];
   /** As in the capture. */
@@ -13,7 +15,10 @@ export interface Sample {
 
 const path = (name: string) => new URL(`../samples/${name}.json`, import.meta.url).pathname;
 
-export const loadSample = (name: string) => JSON.parse(readFileSync(path(name), 'utf8')) as Sample;
+export function loadSample(name: string): Sample {
+  const sample = JSON.parse(readFileSync(path(name), 'utf8')) as Sample;
+  return { ...sample, snapshot: trustedTextSize(sample.snapshot, sample.version) };
+}
 
 /** Copies a screen from a run, without the parts that change on every run. Nodes keep their layout fields. */
 export function saveSample(dir: string, title: string, step: number, name: string): string {
@@ -25,7 +30,7 @@ export function saveSample(dir: string, title: string, step: number, name: strin
     const { ref: _ref, pid: _pid, ...rest } = node as typeof node & { ref?: string; pid?: number };
     return JSON.stringify(rest);
   });
-  const head = JSON.stringify({ test: info.tests[record.attemptId]!.title, bugs: info.bugs, ...(record.scrolled ? { scrolled: true } : {}) }).slice(1, -1);
+  const head = JSON.stringify({ version: record.version, test: info.tests[record.attemptId]!.title, bugs: info.bugs, ...(record.scrolled ? { scrolled: true } : {}) }).slice(1, -1);
   const around = JSON.stringify({
     viewport,
     keyboard,

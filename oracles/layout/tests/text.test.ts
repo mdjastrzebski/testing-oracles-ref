@@ -43,3 +43,12 @@ test("counts the style's letter spacing once per character", () => {
   const body = style('ios', 'body');
   assert.ok(Math.abs(widthOf('CONTACT', { ...body, spacing: 0.5 })! - widthOf('CONTACT', body)! - 3.5) < 0.001);
 });
+
+test('a saved text size is a factor on Android and a name on iOS', async () => {
+  const { factorOf } = await import('../src/text-size.ts');
+  assert.equal(factorOf('1.5', 'android'), 1.5);
+  assert.equal(factorOf('large', 'ios'), 1);
+  assert.equal(factorOf('accessibility-medium', 'ios'), 1.786);
+  assert.equal(factorOf('huge', 'ios'), undefined);
+  assert.equal(factorOf(undefined, 'ios'), undefined);
+});

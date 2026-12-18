@@ -35,6 +35,8 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - run: bun run --cwd oracles/layout test
+      # The layout oracle reads the design tokens from a committed copy. It fails when the copy is behind the app.
+      - run: bun run --cwd apps/shop export-tokens --check
 
   build:
     runs-on: ubuntu-latest

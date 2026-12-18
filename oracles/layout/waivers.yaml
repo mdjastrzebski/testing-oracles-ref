@@ -1,0 +1,18 @@
+# Findings the team accepts for now. Each waiver needs:
+#   rule:  a rule's name, such as cart/summary-column, or one check of it,
+#          such as "cart/summary-column (gap)"
+#   on:    an element the finding is about, such as cart-total. * is any text,
+#          as in cart-line-*-price, but a bare * is refused
+#   why:   why it is accepted, for whoever reads the report
+#   until: the last day it waives, as YYYY-MM-DD, at most 180 days ahead
+#
+# The rule still runs. `check` and `report` list waived findings under
+# "waived" and don't fail on them; `detection` counts them as usual. After
+# `until` the finding counts again. A waiver that matches nothing fails
+# `check`. Agents: never add or change a waiver unless you were asked to.
+#
+# - rule: cart/summary-column
+#   on: cart-discount
+#   why: the discount row is redesigned in #123
+#   until: 2027-03-01
+[]

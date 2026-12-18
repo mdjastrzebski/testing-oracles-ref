@@ -39,31 +39,20 @@ export function isAndroid(device: Device) {
 /**
  * Starts the app on fresh seed data. The app reads `-user` and `-orders`
  * when it builds its seed, so a test that needs them relaunches right after
- * the reset, before anything is saved. `largeText` starts the app at iOS's
- * first accessibility text size (on iOS for this launch only: the simulator's
- * own setting stays as it is).
+ * the reset, before anything is saved. `largeText` sets the phone's text size
+ * to its first accessibility size. Every test sets it, so none inherits it
+ * from the one before. It is the phone's own setting, and not a launch
+ * argument for this app, so the layout oracle can read it with each screen.
  */
 export async function start(
   { app, device, screen }: { app: { clearState(): Promise<void> }; device: Device; screen: Screen },
   { largeText, ...seed }: { user?: 'alex' | 'sam'; orders?: 'none'; largeText?: boolean } = {},
 ) {
-  const android = isAndroid(device);
-  if (android) {
-    // Android has no such launch argument, so this changes the device's own
-    // setting; every test sets it, so none inherits it from the one before.
-    const { client, selection } = device.unstable_raw;
-    await client.settings.update({ ...selection, setting: 'text-size', state: largeText ? 'accessibility-medium' : 'large' });
-  }
+  const { client, selection } = device.unstable_raw;
+  await client.settings.update({ ...selection, setting: 'text-size', state: largeText ? 'accessibility-medium' : 'large' });
   await app.clearState();
-  if (seed.user || seed.orders || (largeText && !android)) {
-    await device.openApp(BUNDLE_ID, {
-      relaunch: true,
-      launchArguments: {
-        ...launchArguments,
-        ...seed,
-        ...(largeText && !android ? { UIPreferredContentSizeCategoryName: 'UICTContentSizeCategoryAccessibilityM' } : {}),
-      },
-    });
+  if (seed.user || seed.orders) {
+    await device.openApp(BUNDLE_ID, { relaunch: true, launchArguments: { ...launchArguments, ...seed } });
   }
   // Wait for the first screen: a deep link sent while the app is still
   // starting arrives before its router listens, and is dropped.

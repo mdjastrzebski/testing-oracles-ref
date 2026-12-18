@@ -159,6 +159,7 @@ function SummaryRow({
       style={[
         styles.summaryRow,
         bug('summary-label-truncated') && { justifyContent: 'space-between' },
+        testID === 'cart-shipping' && bug('summary-uneven') && { marginTop: -6 },
         bug('large-text-clipped') && { height: 22, overflow: 'hidden' },
       ]}>
       <AppText
@@ -214,7 +215,7 @@ function CartRow({ line }: { line: CartLine }) {
             accessibilityRole="button"
             accessibilityLabel={t('cart.remove', { name: product.name })}
             onPress={() => dispatch({ type: 'cart/remove', key: line.key })}
-            style={styles.remove}>
+            style={[styles.remove, bug('remove-slipped') && { marginTop: 12 }]}>
             <AppText variant="title" color={colors.danger}>
               ✕
             </AppText>

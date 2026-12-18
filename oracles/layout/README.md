@@ -53,6 +53,25 @@ screen was checked. Both list what they could **not** check, such as an id that
 never appeared or a screen that never stopped moving. Those are never counted as
 passes.
 
+### Waivers
+
+A finding the team accepts for now goes in [`waivers.yaml`](waivers.yaml):
+
+```yaml
+- rule: cart/summary-column       # or one check of it: "cart/summary-column (gap)"
+  on: cart-line-*-price           # an element of the finding; * is any text
+  why: the summary is redesigned in #123
+  until: 2027-03-01               # at most 180 days ahead
+```
+
+All four fields are needed, and a bare `*` in `on` is refused. The rule still
+runs. `check` and `report` list waived findings under "waived" and don't fail on
+them. After `until`, the finding counts again and the waiver is listed as
+expired. A waiver that matched no finding fails `check`, as it would hide the
+next finding of its rule. `validate` checks the file and that each rule exists.
+`detection` ignores waivers: a waived finding still counts as a false alarm
+there, and the page lists it under "waived".
+
 ## Generic rules
 
 `src/rules/generic.ts`. They hold for any app, so they never name an element.
@@ -82,6 +101,11 @@ that was never saved without such a scroll is listed as not checked:
 ? not checked: under-keyboard (checkout-cvc): the test scrolled after typing in checkout-cvc
 ```
 
+On iOS, `ios-app-label` in `design.yaml` names the app as it appears on the
+root Application node. If the root names another app, the report lists a gap
+for that step. Captures without a root label are still checked. Omit the
+setting to check all iOS captures. Android uses each node's bundle id.
+
 The keyboard is not part of the app. Besides its letter keys, iOS has a globe
 and a microphone key (listed twice) that slide over the tab bar. They are
 Buttons in a branch next to the one that holds the `Keyboard`, and they carry
@@ -99,13 +123,28 @@ compares that with the height of the box. `design.yaml` says what it needs:
 
 | Fact | Where it comes from |
 |---|---|
-| Sizes, weights, line heights | The app's `tokens.ts`, so there is no copy |
+| Sizes, weights, line heights | `tokens.json`, which the app writes from its `tokens.ts` |
 | Fonts | `fonts/`, the width of every character. One table per font, size and weight |
-| The phone's text size | Android: saved with each screen. iOS: worked out from the line heights |
+| The phone's text size | Saved with each screen. iOS runs saved before capture version 2 don't have it, so it is worked out from the line heights |
 | Texts that may end with "…" | `may-shorten`, with the number of lines they keep |
 
 A capture does not say which style a text has. Every style whose lines fill the
 box is tried, and a text is reported only when it fits in none of them.
+
+The text size has to be saved. Working it out from the line heights goes wrong
+when many texts on a screen are cut off: their boxes fill no style, or the wrong
+one. At a large text size the cart's six cut summary rows outvoted its other
+texts, and their 22 pt passed for a smaller size, at which the text fits. The
+e2e tests therefore change the phone's own setting, also on iOS, and never start
+the app at a size of its own.
+
+### Findings carry data
+
+Each finding has a `message` for people and `data` with what the rule measured,
+such as `{ smallest: { between: [cart-subtotal, cart-shipping], measured: 2 } }`
+for a gap. `planted.yaml` matches on `data`, so a message can be reworded
+without changing which bugs count as found. Each rule documents its fields next
+to its code.
 
 After adding a style or a font, make its table again, on a Mac:
 
@@ -126,65 +165,33 @@ A spec's `background` leaves out what lies on top, such as the button on a bar.
 Only elements in full view are read. A text over a photo, under a bar or behind
 a sheet is skipped, and so is a disabled one, as in WCAG.
 
+## Design tokens
+
+`tokens.json` holds the app's colours for each scheme, its lengths and its text
+styles, in the [W3C Design Tokens](https://www.designtokens.org/tr/drafts/format/)
+format. The format gives a line height as a multiple of the font size, which is
+enough for `text-fit`. The shop writes the file from its `tokens.ts` with
+`apps/shop/scripts/export-tokens.ts`, one token per line, and CI fails when the
+committed file is behind. The message names each token with its old and new
+value.
+
+The oracle reads the copy, not the app's code. A token that changed in the app
+then shows as a change to review, where before the oracle took the new value
+and could not see it. Don't regenerate the file to make a check pass: stop and
+ask.
+
 ## Spec files
 
-`specs/<screen>.layout.yaml` says what is specific to one screen:
+`specs/*.layout.yaml` say what is specific to one screen. [The layout spec
+format](../../docs/layout-format.md) explains how to read and write them.
+Check them without a run or a simulator:
 
-```yaml
-screen: cart
-when: cart-summary        # the spec applies when this element is on-screen
-rules:
-  - align-right: [cart-subtotal, cart-discount?, cart-total]
-each:
-  cart-line-*:            # for every cart line
-    - min-size: [quantity-decrease, remove]
-      width: 44
-      height: 44
-      why: Apple's minimum touch target
+```bash
+bun run validate
 ```
 
-| Relation | Meaning |
-|---|---|
-| `stacked` | Each below the one before, no overlap. Optional `gap` in points |
-| `in-row` | Each right of the one before, no overlap. Optional `gap` |
-| `align-left`, `align-right` | Edges line up |
-| `inside` | The first is completely inside the second |
-| `same-size` | Same width and height |
-| `same-height` | Same height. For one-line texts: the same text size, with nothing cut |
-| `min-size` | At least `width` × `height` |
-| `aspect-ratio` | Width divided by height is `ratio` |
-| `text-color`, `background` | The text in the box, or what fills it, has the colour `is` |
-
-`is` names a colour in the app's `tokens.ts`. The screenshot shows whether the
-screen is in light or dark mode, so one rule covers both:
-
-```yaml
-- background: [cart-checkout]
-  is: primary
-```
-
-A control can have a colour for each state:
-
-```yaml
-- background: [$self]
-  is: { default: surface, selected: primary }
-```
-
-The states are `selected`, `checked` and `disabled`, as the phone tells them to
-screen readers. `default` is for every other state. A disabled control is only
-checked when `disabled` has a colour, as apps often fade it.
-
-- Elements are test ids. `name?` may be missing. Inside `each`, `price` means
-  `cart-line-…-price`, `$self` the line itself, and `/cart-total` an element
-  outside the line.
-- `$screen`, `$header`, `$tab-bar` and `$keyboard` are areas of the system.
-- Numbers are points on iOS and dp on Android, which mean the same here.
-  Reports say "pt" for both.
-- Write relations, not positions, so one file works on iOS and Android, at
-  every screen size, in every language and at every text size. Ask of each
-  rule: would a designer call it a bug if this broke?
-- Write them from the design, not from `docs/bugs.md`, or the score only shows
-  that we can find bugs we already know.
+The screenshot shows whether the screen is in light or dark mode, so a rule
+with a colour covers both. Reports say "pt" for points on iOS and dp on Android.
 
 ## How it captures
 
@@ -202,6 +209,29 @@ leftovers of the previous screen until an animation ends.
 
 - Android captures are rewritten to look like iOS ones (`src/android.ts`): only
   the app's own nodes, boxes in dp, the same kinds.
+
+### What a capture shows of each element
+
+`src/screen.ts` works out once per screen what the capture shows of every
+element, so each rule judges it the same way:
+
+| Field | Values |
+|---|---|
+| `state` | `whole`, `clipped` (a scroll view, its card or the screen cuts it), `scrolled-away`, `covered` (a bar, the keyboard, a sheet or another element), `absent` |
+| `trusted` | Which of its left, right, top and bottom are real edges |
+| `cause` | The scroll view, bar, screen or element behind it |
+
+Each check says what it needs: `inside`, `min-size`, `aspect-ratio` and `same`
+all four edges, `align` the edge it compares, `column`, `row` and `gap` the
+edges where neighbours meet, the colour checks, `contrast` and `text-fit` a
+whole element. A need that is not met gives "not checked", with the cause. What
+is seen of an element can already be wrong: one that sticks out of its
+container, or a start or end edge that a sideways cut moved past the others.
+Such a finding stands, and a pass is not complete. Reports group what was not
+checked by cause.
+
+All that the oracle knows about how a platform reports boxes is in this step.
+Rules never ask which platform a screen is from.
 
 ### Android trims boxes
 
@@ -223,10 +253,11 @@ e2e 0.26 and `@e2e-dev/mobile` 0.13. Check it when upgrading either.
 | To | Change |
 |---|---|
 | Add a check for all screens | `src/rules/generic.ts` |
-| Add a relation for spec files | `src/rules/relations.ts` |
-| Change text styles, fonts, colours or what may be shortened | `design.yaml` |
+| Add a check for spec files | `src/rules/relations.ts`, then `src/spec.ts` to read it and `src/spec-rules.ts` to run it |
+| Change text styles, colours or lengths | The app's tokens, then `bun run --cwd apps/shop export-tokens` |
+| Change fonts or what may be shortened | `design.yaml` |
 | Plant another bug | `planted.yaml`, next to the steps in [`docs/bugs.md`](../../docs/bugs.md) |
-| Read more from a capture | `src/screen.ts`, or `src/android.ts` for what Android does differently |
+| Read more from a capture, or change what counts as visible | `src/screen.ts`, or `src/android.ts` for what Android does differently |
 
 `samples/` holds a few saved screens for the rule tests. They are not a
 baseline: the app is never compared with them. Add one for every false alarm

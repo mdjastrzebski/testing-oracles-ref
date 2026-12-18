@@ -2,254 +2,331 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parse } from 'yaml';
 
-import type { Rect } from './capture/format.ts';
-import { colorsIn, schemeOf, withoutEdges } from './colors.ts';
 import type { Design } from './design.ts';
-import { checkColor, colorRelations, relations, type Named } from './rules/relations.ts';
-import type { Rule } from './rules/rule.ts';
-import { drawnOn, isControl, isDisabled, isEmpty, overlap, whyNotSeen, type Element, type Screen } from './screen.ts';
+import { genericRules } from './rules/generic.ts';
+import { readable } from './rules/contrast.ts';
+import { textFit } from './rules/text-fit.ts';
+import { EDGES_OF, edges, same, type Arrangement, type Edge, type Gap } from './rules/relations.ts';
 
 /** The states of a control that can have a colour of their own. `default` is for all the others. */
 const STATES = ['default', 'selected', 'checked', 'disabled'] as const;
-type ColorByState = Partial<Record<(typeof STATES)[number], string>>;
+export type State = (typeof STATES)[number];
+export type ColorByState = { default: string } & Partial<Record<(typeof STATES)[number], string>>;
 
-/** One line of a spec: a relation, the elements it is about, and its settings. */
-interface SpecRule {
-  relation: string;
+/** Parts of the phone's own UI. */
+export const SYSTEM = ['$system.screen', '$system.header', '$system.tab-bar', '$system.keyboard'] as const;
+
+/** An element of the app, as a spec declares it. */
+export interface Declared {
+  /** With its `$`, such as `$line.name`. */
+  name: string;
+  /** `{key}` in it stands for the part that differs between repeated elements. */
+  testId: string;
+  optional: boolean;
+  /** Whether its content can be scrolled out of view. */
+  scrolls: boolean;
+  /** For a part of a repeated element, such as `$line` for `$line.name`. */
+  owner?: string;
+  /** For a part: what follows the owner's id and a dash, such as `name` in `cart-line-{key}-name`. */
+  suffix?: string;
+}
+
+/** One thing that a rule asks for. */
+export type Expectation =
+  | { check: 'order'; arrangement: Arrangement }
+  | { check: 'gap'; arrangement: Arrangement; gap: Gap }
+  | { check: 'presence'; mode: 'one' | 'together' }
+  | { check: 'align'; edge: Edge }
+  | { check: 'inside'; container: string }
+  | { check: 'same'; what: keyof typeof same }
+  | { check: 'min-size'; width: number; height: number }
+  | { check: 'aspect-ratio'; ratio: number }
+  | { check: 'color'; part: 'text' | 'background'; is: ColorByState }
+  | { check: 'differs'; part: 'text' | 'background'; states: [State, State] }
+  | { check: 'scales-with-text' };
+
+export interface SpecRule {
+  id: string;
+  /** Names of elements, in the order the file lists them. */
   elements: string[];
-  settings: Record<string, number>;
-  /** For a rule about a colour: its name in the design tokens, or one for each state. */
-  is?: string | ColorByState;
+  expectations: Expectation[];
   why?: string;
 }
 
-/** `*.layout.yaml`, checked. `each` holds the rules for repeated elements, by the pattern of their ids. */
+/** `*.layout.yaml`, checked. See docs/layout-format.md for what each part means. */
 export interface Spec {
-  screen: string;
-  when: string;
+  name: string;
+  /** The elements that must all be visible for the spec to apply. */
+  visible: string[];
+  /** The elements of which none may be visible for it to apply. */
+  absent: string[];
+  /** For a spec of one state of a screen: the spec of the screen, which applies in every state. */
+  stateOf?: string;
+  elements: Map<string, Declared>;
   rules: SpecRule[];
-  each: Record<string, SpecRule[]>;
 }
 
-export function loadSpecs(dir: string): Spec[] {
-  return readdirSync(dir)
-    .filter((file) => file.endsWith('.layout.yaml'))
-    .sort()
-    .map((file) => parseSpec(readFileSync(join(dir, file), 'utf8'), basename(file)));
+export const isRepeated = ({ testId }: Declared) => testId.includes('{key}');
+
+export function loadSpecs(dir: string, design: Design): Spec[] {
+  const specs = specFiles(dir).map((file) => parseSpec(readFileSync(join(dir, file), 'utf8'), basename(file), design));
+  const twice = specs.find(({ name }, i) => specs.findIndex((other) => other.name === name) !== i);
+  if (twice) throw new Error(`two spec files have the name "${twice.name}"`);
+  for (const { name, stateOf } of specs) {
+    if (stateOf === undefined) continue;
+    const base = specs.find((other) => other.name === stateOf);
+    if (!base) throw new Error(`${name}: state-of names "${stateOf}", and no spec has that name`);
+    if (base.stateOf) throw new Error(`${name}: state-of names "${stateOf}", which is a state of "${base.stateOf}" itself`);
+  }
+  return specs;
 }
+
+export const specFiles = (dir: string) => readdirSync(dir).filter((file) => file.endsWith('.layout.yaml')).sort();
+
+type Fields = Record<string, unknown>;
+const isRecord = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Parses a spec and refuses anything it does not know, so a typo is an error and not a rule that never runs. */
-export function parseSpec(text: string, file: string): Spec {
-  const fail = (message: string): never => {
-    throw new Error(`${file}: ${message}`);
+export function parseSpec(text: string, file: string, design: Design): Spec {
+  const failIn = (where: string) => (message: string): never => {
+    throw new Error(`${file}: ${where}${message}`);
   };
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
+  const fail = failIn('');
 
-  function rule(value: unknown): SpecRule {
-    if (!isRecord(value)) return fail(`a rule must look like "- stacked: [a, b]", got ${JSON.stringify(value)}`);
-    const { why, ...rest } = value;
-    const known = { ...relations, ...colorRelations };
-    const names = Object.keys(rest).filter((key) => Object.hasOwn(known, key));
-    const name = names[0];
-    if (!name || names.length > 1) {
-      return fail(`a rule needs exactly one of ${Object.keys(known).join(', ')}, got ${JSON.stringify(value)}`);
+  const only = (value: Fields, known: readonly string[], complain: (message: string) => never) => {
+    const unknown = Object.keys(value).filter((key) => !known.includes(key));
+    if (unknown.length) complain(`does not know "${unknown.join('", "')}", only ${known.join(', ')}`);
+  };
+
+  let spec: unknown;
+  try {
+    spec = parse(text);
+  } catch (error) {
+    return fail((error as Error).message);
+  }
+  if (!isRecord(spec)) return fail('must be a map');
+  only(spec, ['version', 'name', 'state-of', 'precondition', 'elements', 'rules'], fail);
+  if (spec.version !== 0) fail(`needs "version: 0", got ${JSON.stringify(spec.version)}`);
+  if (typeof spec.name !== 'string' || !spec.name) return fail('needs a "name"');
+  // A spec is listed as not checked under its name, as the generic rules are.
+  if ([...genericRules, readable, textFit(design)].some(({ name }) => name === spec.name)) fail(`"${spec.name}" is the name of a generic rule, pick another name`);
+
+  const elements = new Map<string, Declared>();
+  if (!isRecord(spec.elements)) return fail('needs "elements"');
+  for (const [key, value] of Object.entries(spec.elements)) {
+    const complain = failIn(`${key}: `);
+    const name = key.replace(/\?$/, '');
+    if (!/^\$[a-z][\w-]*(\.[a-z][\w-]*)?$/i.test(name)) complain('an element is written as $name, or $name.part for a part of a repeated one');
+    if (name.startsWith('$system.') || name === '$system') complain('$system is for parts of the phone');
+    if (elements.has(name)) complain('is declared twice');
+    const owner = name.includes('.') ? name.split('.')[0]! : undefined;
+    if (owner) {
+      // A part's test id is its owner's, a dash and the suffix.
+      if (!isRecord(value) || 'test-id' in value) return complain('a part is declared by the end of its test id, as { test-id-suffix: "name" } for the owner\'s test id, a dash and "name"');
+      only(value, ['test-id-suffix'], complain);
+      const { 'test-id-suffix': suffix } = value;
+      if (typeof suffix !== 'string' || !/^[\w-]+$/.test(suffix) || suffix.startsWith('-') || suffix.endsWith('-')) return complain('"test-id-suffix" must be letters, digits and dashes, as "quantity-value"');
+      elements.set(name, { name, testId: '', optional: key.endsWith('?'), scrolls: false, owner, suffix });
+      continue;
     }
-    const { [name]: elements, ...settings } = rest;
-    const relation = known[name]!;
-    if (!Array.isArray(elements) || !elements.every((element) => typeof element === 'string')) {
-      return fail(`${name} needs a list of elements`);
-    }
-    const least = relation.elements === 'one or more' ? 1 : 2;
-    if (elements.length < least || (relation.elements === 'two' && elements.length > 2)) {
-      return fail(`${name} takes ${relation.elements} elements, got ${elements.length}`);
-    }
-    if (why !== undefined && typeof why !== 'string') fail(`why must be text`);
-    const reason = why ? { why: why as string } : {};
-    if ('color' in relation) {
-      const { is, ...others } = settings;
-      if (Object.keys(others).length) fail(`${name} does not know "${Object.keys(others).join('", "')}"`);
-      if (isRecord(is)) {
-        const states = Object.keys(is).filter((state) => !(STATES as readonly string[]).includes(state));
-        if (states.length) fail(`${name} does not know the state "${states.join('", "')}", only ${STATES.join(', ')}`);
-        if (!is.default) fail(`${name} needs a "default" colour`);
-      }
-      if (typeof is !== 'string' && !(isRecord(is) && Object.values(is).every((color) => typeof color === 'string'))) {
-        return fail(`${name} needs "is", the name of a colour, or one for each state`);
-      }
-      return { relation: name, elements, settings: {}, is: is as string | ColorByState, ...reason };
-    }
-    const allowed = [...(relation.settings ?? []), ...(relation.optional ?? [])];
-    for (const [key, setting] of Object.entries(settings)) {
-      if (!allowed.includes(key)) fail(`${name} does not know "${key}"`);
-      if (typeof setting !== 'number') fail(`${key} of ${name} must be a number of points`);
-    }
-    for (const key of relation.settings ?? []) if (!(key in settings)) fail(`${name} needs "${key}"`);
-    return { relation: name, elements, settings: settings as Record<string, number>, ...reason };
+    if (!isRecord(value)) return complain('needs { test-id: "…" }');
+    only(value, ['test-id', 'scrolls'], complain);
+    const { 'test-id': testId, scrolls = false } = value;
+    if (typeof testId !== 'string' || !testId) return complain('needs a "test-id"');
+    if (typeof scrolls !== 'boolean') return complain('"scrolls" must be true or false');
+    if (testId.split('{key}').length > 2) complain('a test-id can have {key} only once');
+    if (scrolls && testId.includes('{key}')) complain('"scrolls" is not supported for a repeated element, its test-id has {key}');
+    const other = [...elements.values()].find((element) => element.testId === testId);
+    if (other) complain(`has the same test-id as ${other.name}`);
+    elements.set(name, { name, testId, optional: key.endsWith('?'), scrolls });
+  }
+  for (const part of elements.values()) {
+    const { name, owner, suffix } = part;
+    if (!owner || suffix === undefined) continue;
+    const parent = elements.get(owner);
+    if (!parent || parent.owner || !isRepeated(parent)) failIn(`${name}: `)(`needs ${owner} to be declared, with {key} in its test-id`);
+    part.testId = `${parent!.testId}-${suffix}`;
+    const other = [...elements.values()].find((element) => element !== part && element.testId === part.testId);
+    if (other) failIn(`${name}: `)(`has the same test-id as ${other.name}`);
+    // Otherwise "cart-line-p01-quantity-value" could be the part "value" of a line "p01-quantity".
+    const clash = [...elements.values()].find((sibling) => sibling !== part && sibling.owner === owner && sibling.suffix!.endsWith(suffix));
+    if (clash) failIn(`${name}: `)(`the test-id-suffix "${suffix}" ends the test-id-suffix "${clash.suffix}" of ${clash.name}, so an id could be a part of either`);
   }
 
-  const list = (value: unknown, where: string) => (Array.isArray(value) ? value.map(rule) : fail(`${where} must be a list`));
+  const stateOf = spec['state-of'];
+  if (stateOf !== undefined && (typeof stateOf !== 'string' || !stateOf || stateOf === spec.name)) fail('"state-of" must be the name of another spec');
 
-  const spec: unknown = parse(text);
-  if (!isRecord(spec)) return fail('must be a map with screen, when and rules');
-  const { screen, when, rules = [], each = {}, ...unknown } = spec;
-  if (Object.keys(unknown).length) fail(`does not know "${Object.keys(unknown).join('", "')}"`);
-  if (typeof screen !== 'string' || typeof when !== 'string') return fail('needs "screen" and "when"');
-  if (!isRecord(each)) return fail('"each" must map id patterns to rules');
-  return {
-    screen,
-    when,
-    rules: list(rules, 'rules'),
-    each: Object.fromEntries(Object.entries(each).map(([pattern, value]) => [pattern, list(value, pattern)])),
+  const { precondition } = spec;
+  if (!isRecord(precondition) || !('visible' in precondition)) return fail('needs "precondition: { visible: $element }"');
+  only(precondition, ['visible', 'absent'], failIn('precondition: '));
+  const markers = (key: 'visible' | 'absent') => {
+    const listed = [precondition[key] ?? []].flat();
+    if (key === 'visible' && !listed.length) fail('precondition: visible needs at least one element');
+    return listed.map((name) => {
+      if (typeof name !== 'string') return fail(`precondition: ${key} takes an element or a list of them`);
+      const marker = elements.get(name) ?? fail(`precondition: ${name} is not declared under elements`);
+      if (isRepeated(marker)) fail(`precondition: ${marker.name} is a repeated element`);
+      return marker.name;
+    });
   };
+  const visible = markers('visible');
+  const absent = markers('absent');
+  const both = visible.find((name) => absent.includes(name));
+  if (both) fail(`precondition: ${both} can't be both visible and absent`);
+
+  if (!isRecord(spec.rules)) return fail('"rules" must be a map of ids to rules');
+  const rules = Object.entries(spec.rules).map(([id, value]) => parseRule(id, value, elements, design, failIn(`${id}: `), only));
+  return { name: spec.name, visible, absent, ...(typeof stateOf === 'string' ? { stateOf } : {}), elements, rules };
 }
 
-/** Whether a screen is the one the spec is about: its `when` element is there, and on-screen. */
-export function appliesTo(spec: Spec, screen: Screen): boolean {
-  return screen.elements.some(({ id, box }) => id === spec.when && !isEmpty(box) && overlap(box, screen.box) > 0);
-}
+const EXPECTS = ['align', 'inside', 'same', 'min-size', 'aspect-ratio', 'background', 'text-color', 'presence', 'scales-with-text'] as const;
 
-/** The rules of a spec, ready to check like the generic ones. */
-export function specRules(spec: Spec, design: Design): Rule[] {
-  const toRule = (scope: string, rule: SpecRule, owners: (screen: Screen) => string[]) =>
-    rule.is ? toColorRule(scope, rule, rule.is, owners, design) : toLayoutRule(scope, rule, owners);
-  return [
-    ...spec.rules.map((rule) => toRule(spec.screen, rule, () => [''])),
-    ...Object.entries(spec.each).flatMap(([pattern, rules]) =>
-      rules.map((rule) => toRule(`${spec.screen}: ${pattern}`, rule, (screen) => instances(screen, pattern))),
-    ),
-  ];
-}
+function parseRule(
+  id: string,
+  value: unknown,
+  elements: Map<string, Declared>,
+  design: Design,
+  fail: (message: string) => never,
+  only: (value: Fields, known: readonly string[], complain: (message: string) => never) => void,
+): SpecRule {
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) fail('a rule id is written as words-with-dashes');
+  if (!isRecord(value)) return fail('must look like { expect: $element, inside: $other }');
+  const { why } = value;
+  if (why !== undefined && typeof why !== 'string') fail('"why" must be text');
 
-/**
- * The repeated elements a pattern such as `cart-line-*` stands for. The ids of
- * their parts match it too (`cart-line-p13-name`), so only ids that do not
- * extend another match count.
- */
-function instances(screen: Screen, pattern: string): string[] {
-  const regex = new RegExp(`^${pattern.split('*').map((part) => part.replace(/[^\w-]/g, '\\$&')).join('.+')}$`);
-  const ids = [...new Set(screen.elements.flatMap(({ id }) => (id && regex.test(id) ? [id] : [])))];
-  return ids.filter((id) => !ids.some((other) => other !== id && id.startsWith(`${other}-`)));
-}
+  const subjects = ['expect', 'column', 'row'].filter((key) => key in value);
+  if (subjects.length !== 1) fail('needs exactly one of expect, column, row');
+  const subject = subjects[0] as 'expect' | Arrangement;
 
-/** The colour a spec wants in the state an element is in, if any. What is disabled is often faded, so it needs a colour of its own. */
-function colorFor(is: string | ColorByState, element: Element | undefined): { token: string; state?: string } | undefined {
-  const byState = typeof is === 'string' ? { default: is } : is;
-  if (element && isDisabled(element)) return byState.disabled ? { token: byState.disabled, state: 'disabled' } : undefined;
-  for (const state of ['checked', 'selected'] as const) if (element?.[state] && byState[state]) return { token: byState[state], state };
-  return { token: byState.default! };
-}
+  const reference = (name: unknown): string => {
+    if (typeof name !== 'string' || !name.startsWith('$')) return fail(`${JSON.stringify(name)} is not an element; those start with $`);
+    if (name.startsWith('$system.')) return (SYSTEM as readonly string[]).includes(name) ? name : fail(`there is no ${name}, only ${SYSTEM.join(', ')}`);
+    return elements.has(name) ? name : fail(`${name} is not declared under elements`);
+  };
+  const list = [value[subject]].flat().map(reference);
+  if (!list.length) fail(`${subject} needs at least one element`);
+  if (new Set(list).size < list.length) fail('lists an element twice');
+  const atLeast = (count: number, what: string) => {
+    if (list.length < count) fail(`${what} needs at least ${count} elements`);
+  };
 
-function toColorRule(scope: string, rule: SpecRule, is: string | ColorByState, owners: (screen: Screen) => string[], { colors }: Design): Rule {
-  const name = `${scope}: ${rule.relation} [${rule.elements.join(', ')}] is ${typeof is === 'string' ? is : Object.entries(is).map(([state, token]) => `${token} (${state})`).join(', ')}`;
-  const { color: part } = colorRelations[rule.relation]!;
-  for (const [scheme, tokens] of Object.entries(colors)) {
-    for (const token of typeof is === 'string' ? [is] : Object.values(is)) {
-      if (tokens[token] === undefined) throw new Error(`${name}: ${scheme} has no colour "${token}"`);
+  const size = (length: unknown, what: string): number => {
+    if (typeof length === 'number' && Number.isFinite(length) && length >= 0) return length;
+    if (typeof length === 'string') return (Object.hasOwn(design.sizes, length) ? design.sizes[length] : undefined) ?? fail(`the design has no size "${length}", only ${Object.keys(design.sizes).join(', ')}`);
+    return fail(`${what} must be a number of points or a size such as space.sm`);
+  };
+  const gap = (asked: unknown): Gap => {
+    if (asked === 'equal') asked = { equal: true };
+    if (!isRecord(asked)) {
+      const exact = size(asked, 'gap');
+      return { min: exact, max: exact };
     }
-  }
-  return {
-    name,
-    check(screen) {
-      const { pixels } = screen;
-      if (!pixels) return { findings: [], notChecked: 'the capture has no screenshot' };
-      const palette = colors[schemeOf(pixels, screen.box, colors)]!;
-      const reasons = new Set<string>();
-      let checked = 0;
-      const findings = owners(screen).flatMap((owner) =>
-        rule.elements.flatMap((written) => {
-          const target = resolve(screen, written.replace(/\?$/, ''), owner);
-          if (!('box' in target)) {
-            if (target.hidden || !written.endsWith('?')) reasons.add(target.missing ?? `${target.hidden} is scrolled away`);
-            return [];
-          }
-          // Only controls have states. `size-*` also finds the text `size-error`, for example.
-          if (typeof is !== 'string' && target.element && !isControl(target.element)) return [];
-          const wanted = colorFor(is, target.element);
-          if (!wanted) {
-            reasons.add(`${target.name} is disabled`);
-            return [];
-          }
-          const hidden = target.element && whyNotSeen(screen, target.element);
-          const box = target.element && isControl(target.element) ? withoutEdges(target.box) : target.box;
-          // A button can fill more of a bar than the bar itself does.
-          const onTop = part === 'background' && target.element ? drawnOn(screen, target.element).map((other) => other.box) : [];
-          const actual = hidden ? undefined : colorsIn(pixels, box, onTop)?.[part];
-          if (actual === undefined) {
-            reasons.add(`${target.name}: ${hidden ?? 'it has no plain background'}`);
-            return [];
-          }
-          checked++;
-          const called = wanted.state ? `${target.name} (${wanted.state})` : target.name;
-          const message = checkColor(called, part, actual, palette[wanted.token]!, wanted.token);
-          return message ? [{ rule: name, elements: { [target.name]: target.box }, message: rule.why ? `${message} (${rule.why})` : message }] : [];
-        }),
-      );
-      return checked ? { findings } : { findings, notChecked: [...reasons].join(', ') || 'none of its elements were on the screen' };
-    },
+    only(asked, ['min', 'max', 'equal'], fail);
+    if (!Object.keys(asked).length) fail('gap needs min, max or equal');
+    const result: Gap = {};
+    if ('min' in asked) result.min = size(asked.min, 'gap.min');
+    if ('max' in asked) result.max = size(asked.max, 'gap.max');
+    if (result.min !== undefined && result.max !== undefined && result.min > result.max) fail('gap.min cannot exceed gap.max');
+    if ('equal' in asked) {
+      if (asked.equal !== true) fail('gap.equal must be true');
+      atLeast(3, 'equal gap');
+      result.equal = true;
+    }
+    return result;
   };
-}
+  const edge = (allowed: readonly string[]): Edge => {
+    const { align } = value;
+    if (align === 'baseline') fail('"align: baseline" is not supported yet');
+    return allowed.includes(align as string) ? (align as Edge) : fail(`align must be ${allowed.join(', ')}, got ${JSON.stringify(align)}`);
+  };
+  const color = (is: unknown, what: string): ColorByState => {
+    const states = isRecord(is) ? is : { default: is };
+    const unknown = Object.keys(states).filter((state) => !(STATES as readonly string[]).includes(state));
+    if (unknown.length) fail(`${what} does not know the state "${unknown.join('", "')}", only ${STATES.join(', ')}`);
+    if (states.default === undefined) fail(`${what} needs a "default" colour`);
+    return Object.fromEntries(
+      Object.entries(states).map(([state, token]) => {
+        if (typeof token !== 'string' || !token.startsWith('color.')) return fail(`${what} must be a colour such as color.primary, got ${JSON.stringify(token)}`);
+        const name = token.slice('color.'.length);
+        for (const [scheme, colors] of Object.entries(design.colors)) if (!Object.hasOwn(colors, name)) fail(`${scheme} has no colour "${name}"`);
+        return [state, name];
+      }),
+    ) as ColorByState;
+  };
 
-function toLayoutRule(scope: string, rule: SpecRule, owners: (screen: Screen) => string[]): Rule {
-  const name = `${scope}: ${rule.relation} [${rule.elements.join(', ')}]`;
-  return {
-    name,
-    check(screen) {
-      const relation = relations[rule.relation]!;
-      const missing = new Set<string>();
-      const hidden = new Set<string>();
-      let checked = 0;
-      const findings = owners(screen).flatMap((owner) => {
-        const found: Named[] = [];
-        let complete = true;
-        for (const element of rule.elements) {
-          const optional = element.endsWith('?');
-          const target = resolve(screen, optional ? element.slice(0, -1) : element, owner);
-          if ('box' in target && !(relation.sizes && target.cut)) found.push(target);
-          else if ('box' in target || target.hidden) {
-            hidden.add(`${'box' in target ? target.name : target.hidden} is scrolled away`);
-            complete = false;
-          } else if (!optional) {
-            missing.add(target.missing!);
-            complete = false;
-          }
+  const expectations: Expectation[] = [];
+  if (subject !== 'expect') {
+    only(value, [subject, 'align', 'gap', 'why'], fail);
+    atLeast(2, subject);
+    expectations.push({ check: 'order', arrangement: subject });
+    if ('align' in value) expectations.push({ check: 'align', edge: edge(EDGES_OF[subject]) });
+    if ('gap' in value) expectations.push({ check: 'gap', arrangement: subject, gap: gap(value.gap) });
+  } else {
+    only(value, ['expect', ...EXPECTS, 'why'], fail);
+    const asked = EXPECTS.filter((key) => key in value);
+    if (!asked.length) fail(`needs at least one of ${EXPECTS.join(', ')}`);
+    for (const what of asked) {
+      const asks = value[what];
+      switch (what) {
+        case 'presence':
+          atLeast(2, what);
+          if (asks !== 'one' && asks !== 'together') return fail('presence must be one or together');
+          expectations.push({ check: what, mode: asks });
+          break;
+        case 'align':
+          atLeast(2, what);
+          expectations.push({ check: what, edge: edge(Object.keys(edges)) });
+          break;
+        case 'inside': {
+          const container = reference(asks);
+          if (list.includes(container)) fail(`${container} can't be inside itself`);
+          expectations.push({ check: what, container });
+          break;
         }
-        const least = relation.elements === 'one or more' ? 1 : 2;
-        if (!complete || found.length < least) return [];
-        checked++;
-        return relation.check(found, rule.settings).map((message) => ({
-          rule: name,
-          elements: Object.fromEntries(found.map((element) => [element.name, element.box])),
-          message: rule.why ? `${message} (${rule.why})` : message,
-        }));
-      });
-      if (missing.size) return { findings, notChecked: [...missing].join(', ') };
-      // Of a long list, only some rows are in view. The others are checked on another screen, or never existed.
-      if (!checked) return { findings, notChecked: [...hidden].join(', ') || 'none of its elements were on the screen' };
-      return { findings };
-    },
-  };
+        case 'same':
+          atLeast(2, what);
+          if (!Object.hasOwn(same, asks as string)) fail(`same must be ${Object.keys(same).join(' or ')}`);
+          expectations.push({ check: what, what: asks as keyof typeof same });
+          break;
+        case 'min-size': {
+          const sides = isRecord(asks) ? asks : { width: asks, height: asks };
+          only(sides, ['width', 'height'], fail);
+          if (!('width' in sides || 'height' in sides)) fail('min-size needs a width or a height, or one size for both');
+          // A side that is left out has no minimum; one that is written must be a real length, so `null` is an error.
+          const side = (key: 'width' | 'height') => (key in sides ? size(sides[key], key) : 0);
+          expectations.push({ check: what, width: side('width'), height: side('height') });
+          break;
+        }
+        case 'scales-with-text':
+          if (asks !== true) return fail('scales-with-text must be true');
+          if (list.some((name) => name.startsWith('$system.'))) fail(`${what} can't be checked on parts of the phone`);
+          expectations.push({ check: what });
+          break;
+        case 'aspect-ratio':
+          if (typeof asks !== 'number' || !Number.isFinite(asks) || asks <= 0) return fail('aspect-ratio must be width divided by height, such as 1');
+          expectations.push({ check: what, ratio: asks });
+          break;
+        default: {
+          const part = what === 'background' ? what : 'text';
+          if (isRecord(asks) && 'differs-by-state' in asks) {
+            only(asks, ['differs-by-state'], fail);
+            const states = asks['differs-by-state'];
+            if (!Array.isArray(states) || states.length !== 2 || states[0] === states[1] || !states.every((state) => (STATES as readonly unknown[]).includes(state))) {
+              fail(`${what}: differs-by-state needs two of ${STATES.join(', ')}`);
+            }
+            expectations.push({ check: 'differs', part, states: states as [State, State] });
+          } else expectations.push({ check: 'color', part, is: color(asks, what) });
+          if (list.some((name) => name.startsWith('$system.'))) fail(`${what} can't be checked on parts of the phone`);
+        }
+      }
+    }
+  }
+
+  const container = expectations.flatMap((expectation) => (expectation.check === 'inside' ? [expectation.container] : []));
+  const repeated = new Set([...list, ...container].flatMap((name) => repeatedOf(elements.get(name)) ?? []));
+  if (repeated.size > 1) fail(`can't mix the repeated elements ${[...repeated].join(' and ')}`);
+  return { id, elements: list, expectations, ...(why ? { why } : {}) };
 }
 
-/** Finds an element by what the spec calls it, or says why it can't. `owner` is the repeated element, if any. */
-function resolve(screen: Screen, name: string, owner: string): (Named & { cut?: boolean; element?: Element }) | { missing?: string; hidden?: string } {
-  const regions: Record<string, Rect | undefined> = {
-    $screen: screen.box,
-    $header: screen.header,
-    '$tab-bar': screen.tabBar,
-    $keyboard: screen.keyboard,
-  };
-  if (name.startsWith('$') && name !== '$self') {
-    if (!(name in regions)) throw new Error(`there is no area called ${name}; use ${Object.keys(regions).join(', ')} or $self`);
-    const box = regions[name];
-    return box ? { name, box } : { missing: `no ${name}` };
-  }
-  // Inside `each`, `/name` is an element of the screen and not a part of the repeated one.
-  const id = name.startsWith('/') ? name.slice(1) : name === '$self' ? owner : owner ? `${owner}-${name}` : name;
-  const matches = screen.elements.filter((element) => element.id === id);
-  if (matches.length > 1) return { missing: `${matches.length} elements are called ${id}` };
-  const match = matches[0];
-  if (!match) return { missing: `no ${id}` };
-  if (isEmpty(match.box)) return { hidden: id };
-  return { name: id, box: match.box, cut: Boolean(match.cut?.width || match.cut?.height), element: match };
-}
+/** The repeated element that a name is about: itself, or the one it is a part of. */
+export const repeatedOf = (element: Declared | undefined) => element?.owner ?? (element && isRepeated(element) ? element.name : undefined);

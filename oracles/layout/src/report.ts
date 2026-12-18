@@ -1,5 +1,6 @@
 import type { RunInfo } from './capture/format.ts';
 import type { ReportedFinding, RunReport } from './check.ts';
+import type { Waivers } from './waivers.ts';
 
 /** Findings of one rule on elements of one kind, such as the prices of all product cards. */
 interface Problem {
@@ -50,6 +51,7 @@ export function renderReport(info: RunInfo, report: RunReport): string {
       details(`All ${report.findings.length} findings`, report.findings.map((finding) => `- ${message(finding)} (${text(finding.rule)})`).join('\n')),
     unchecked.length &&
       details(`${count(unchecked.length, 'rule')} not checked`, unchecked.map(([rule, why]) => `- **${text(rule)}**: ${text(why.join('; '))}`).join('\n')),
+    report.waivers && waiverSection(report.waivers),
     byCause(report),
     report.gaps.length && details(count(report.gaps.length, 'gap'), report.gaps.map((gap) => `- ${text(gap)}`).join('\n')),
   ]
@@ -105,6 +107,20 @@ export function splitPriority(title: string): { priority: string; name: string }
 /** Texts come from the app and from errors, so nothing in them may act as Markdown or HTML, or end a table cell. */
 export const text = (value: string) =>
   value.replace(/\s+/g, ' ').replace(/[&<>|*_`~[\]\\@#]/g, (character) => `&#${character.charCodeAt(0)};`);
+
+/** What waivers took out, and the waivers to look at again: those past their date and those that matched nothing. */
+export function waiverSection({ waived, expired, unused }: Omit<Waivers, 'findings'>, note = ''): string | undefined {
+  const lines = [
+    ...waived.map(({ finding, waiver }) => `- ${message(finding)} (${text(finding.rule)}): ${text(waiver.why)}, until ${waiver.until}`),
+    ...expired.map(({ rule, on, until }) => `- ⏰ The waiver for ${text(rule)} on ${text(on)} expired on ${until}. What it covered counts again.`),
+    ...unused.map(({ rule, on }) => `- ❌ The waiver for ${text(rule)} on ${text(on)} matched no finding. Remove it.`),
+  ];
+  if (!lines.length) return undefined;
+  const title = [waived.length && `${count(waived.length, 'waived finding')}`, expired.length && `${count(expired.length, 'expired waiver')}`, unused.length && `${count(unused.length, 'unused waiver')}`]
+    .filter(Boolean)
+    .join(', ');
+  return details(`Waived: ${title}${note ? ` (${note})` : ''}`, lines.join('\n'));
+}
 
 /** Rules that were not checked, by what hid the elements they need. */
 export function byCause({ uncheckedBy = {} }: RunReport): string | undefined {

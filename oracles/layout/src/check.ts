@@ -11,6 +11,7 @@ import { toScreen, transition } from './screen.ts';
 import { appliesTo, scrolledIn, specRules } from './spec-rules.ts';
 import type { Spec } from './spec.ts';
 import type { Design } from './design.ts';
+import type { Waivers } from './waivers.ts';
 
 /** A finding, and where it was first seen. The same one on later screens only adds to `seenOn` and `variants`. */
 export interface ReportedFinding extends Finding {
@@ -47,6 +48,8 @@ export interface RunReport {
   uncheckedBy?: Record<string, string[]>;
   /** Screens and tests this run says nothing about. */
   gaps: string[];
+  /** What waivers.yaml took out of `findings`, once applied. `detection` does not apply them. */
+  waivers?: Omit<Waivers, 'findings'>;
 }
 
 /** Checks every saved screen of a run. The same captures and rules always give the same report. */

@@ -72,6 +72,8 @@ Fix each finding in the app. Don't change the oracle's rules or spec files to
 make a finding go away. If a rule looks wrong, stop and ask.
 Don't regenerate `oracles/layout/tokens.json` to make a check pass: a token
 that changed is a design decision. Stop and ask.
+Never add or change a waiver in `oracles/layout/waivers.yaml` unless you were
+asked to.
 Report what is listed as "not checked".
 ```
 

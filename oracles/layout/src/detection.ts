@@ -1,7 +1,8 @@
 import type { RunInfo } from './capture/format.ts';
 import type { RunReport } from './check.ts';
 import { detect, type Detection, type PlantedBugs } from './planted.ts';
-import { count, details, message, minutes, seconds, splitPriority, text } from './report.ts';
+import { count, details, message, minutes, seconds, splitPriority, text, waiverSection } from './report.ts';
+import { applyWaivers, type Waiver } from './waivers.ts';
 
 /** A run of the suite and what the oracle says about it. Without one, the run did not finish. */
 export interface CheckedRun {
@@ -14,7 +15,13 @@ export interface CheckedRun {
  * pass with every planted bug on, and the oracle finds the bugs. A second run
  * without the bugs shows its false alarms.
  */
-export function renderDetection(withBugs: CheckedRun | undefined, withoutBugs: CheckedRun | undefined, planted: PlantedBugs): { page: string; ok: boolean } {
+export function renderDetection(
+  withBugs: CheckedRun | undefined,
+  withoutBugs: CheckedRun | undefined,
+  planted: PlantedBugs,
+  waivers: Waiver[] = [],
+  today = new Date(),
+): { page: string; ok: boolean } {
   if (!withBugs || !withoutBugs) {
     const missing = [!withBugs && 'with the planted bugs', !withoutBugs && 'without bugs'].filter(Boolean).join(' and the run ');
     return { ok: false, page: `## 🔴 No score: an e2e run did not finish\n\nThe run ${missing} wrote no results. See the log of its e2e job.` };
@@ -49,6 +56,8 @@ export function renderDetection(withBugs: CheckedRun | undefined, withoutBugs: C
     control.problems,
     falseAlarms.length && falseAlarms.map((finding) => `- ${message(finding)} (${text(finding.rule)}; ${where(finding)})`).join('\n'),
 
+    // Waivers decide what fails `check`, not the score: a waived false alarm is still a false alarm here.
+    waiverSection(applyWaivers(withoutBugs.report.findings, waivers, today), 'in the run without bugs, still counted here'),
     notChecked(withBugs, withoutBugs),
     `<sub>${[withBugs.info.run?.target, `with bugs: ${summary(withBugs)}`, `without: ${summary(withoutBugs)}`].filter(Boolean).join(' · ')}</sub>`,
   ];

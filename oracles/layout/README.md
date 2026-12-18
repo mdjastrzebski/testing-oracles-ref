@@ -53,6 +53,25 @@ screen was checked. Both list what they could **not** check, such as an id that
 never appeared or a screen that never stopped moving. Those are never counted as
 passes.
 
+### Waivers
+
+A finding the team accepts for now goes in [`waivers.yaml`](waivers.yaml):
+
+```yaml
+- rule: cart/summary-column       # or one check of it: "cart/summary-column (gap)"
+  on: cart-line-*-price           # an element of the finding; * is any text
+  why: the summary is redesigned in #123
+  until: 2027-03-01               # at most 180 days ahead
+```
+
+All four fields are needed, and a bare `*` in `on` is refused. The rule still
+runs. `check` and `report` list waived findings under "waived" and don't fail on
+them. After `until`, the finding counts again and the waiver is listed as
+expired. A waiver that matched no finding fails `check`, as it would hide the
+next finding of its rule. `validate` checks the file and that each rule exists.
+`detection` ignores waivers: a waived finding still counts as a false alarm
+there, and the page lists it under "waived".
+
 ## Generic rules
 
 `src/rules/generic.ts`. They hold for any app, so they never name an element.

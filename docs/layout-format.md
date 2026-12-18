@@ -115,7 +115,8 @@ Declare alternatives with `?`. A required element still fails its own declaratio
 when absent. Presence counts that absence separately. A duplicate id, a box
 scrolled out of view, a missing part of a clipped item or an unavailable
 system region leaves the presence check unjudged. The same applies when
-another capture shows the missing element inside a scrolling container.
+another capture shows the missing element inside a scrolling container, unless
+elements that were above and below it there are in full view.
 
 Colours can differ by state: `background: { default: color.surface, selected: color.primary }`.
 The states are `selected`, `checked` and `disabled`. A disabled element is only
@@ -150,8 +151,10 @@ name, such as `cart/remove-is-tappable (min-size) (cart-line-p13)`. If that is a
 only the assertion is listed.
 
 A missing element is "not checked" when other screens of the same run show it
-inside a container with `scrolls: true`. If it was never there in the whole run,
-it fails: it is gone, or its test id is wrong.
+inside a container with `scrolls: true`, as it may be scrolled out of view. If it
+was never there in the whole run, it fails: it is gone, or its test id is wrong.
+It also fails when an element that was above it in the container and one that
+was below it are both in full view, as it can't be scrolled away between them.
 
 ## Check a file
 

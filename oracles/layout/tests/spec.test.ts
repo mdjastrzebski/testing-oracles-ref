@@ -211,6 +211,31 @@ test('a missing element that other screens show in a container that scrolls is n
   assert.deepEqual(check(undefined, without, [screen(A)]).presence.findings, ['b is missing'], 'elsewhere it is outside of the list');
 });
 
+test('a missing element is not scrolled away when what was on both sides of it is in full view', () => {
+  // A row of controls in a list that scrolls, such as a stepper, with the middle one gone.
+  const row = { list: A.list, 'list>a': [0, 100, 44, 44], 'list>c': [44, 110, 30, 24], 'list>b': [74, 100, 44, 44] } satisfies Parameters<typeof screen>[0];
+  const { 'list>c': _, ...rest } = row;
+  const inList = (boxes: Parameters<typeof screen>[0]) => {
+    const shown = screen(boxes);
+    const list = shown.elements.find(({ id }) => id === 'list')!;
+    for (const element of shown.elements) if (element !== list) element.scroller = list;
+    return shown;
+  };
+  const together = '{ expect: [$b, $c], presence: together }';
+  assert.deepEqual(check(together, inList(rest), [inList(row)]).rule, { findings: ['expected all or none of b, c, found 1'], notChecked: [] });
+
+  const cut = inList(rest);
+  cut.elements.find(({ id }) => id === 'b')!.cut = { width: false, height: true };
+  assert.deepEqual(check(together, cut, [inList(row)]).rule, { findings: [], notChecked: ['c may be scrolled away'] }, 'c may go on past the edge with b');
+  const past = inList({ ...rest, 'list>b': [74, 480, 44, 44] });
+  assert.deepEqual(check(together, past, [inList(row)]).rule, { findings: [], notChecked: ['c may be scrolled away'] }, 'b runs past the bottom of the list');
+
+  // A required element too, such as a price between the name and the description.
+  const column = inList({ list: A.list, 'list>a': [0, 100, 100, 20], 'list>c': [0, 160, 100, 20] });
+  const withB = inList({ list: A.list, 'list>a': [0, 100, 100, 20], 'list>b': [0, 130, 100, 20], 'list>c': [0, 160, 100, 20] });
+  assert.deepEqual(check(undefined, column, [withB]).presence.findings, ['b is missing']);
+});
+
 test('there can be no repeated elements, but each one needs its parts', () => {
   const rows = { ...A, 'row-1': [0, 100, 400, 50], 'row-1-name': [0, 100, 50, 20], 'row-2': [0, 160, 400, 50] } satisfies Parameters<typeof screen>[0];
   assert.deepEqual(check(undefined, screen(rows)).presence.findings, ['row-2-name is missing']);

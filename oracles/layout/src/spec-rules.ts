@@ -3,7 +3,7 @@ import { colorsIn, schemeOf, withoutEdges } from './colors.ts';
 import type { Design } from './design.ts';
 import { aligned, aspectRatio, checkColor, checkGap, edges, inOrder, inside, minSize, same, type Check, type Named } from './rules/relations.ts';
 import type { Finding, Result, Rule } from './rules/rule.ts';
-import { drawnOn, isAncestor, isControl, isDisabled, isEmpty, overlap, whyNotSeen, type Element, type Screen } from './screen.ts';
+import { bottom, drawnOn, isAncestor, isControl, isDisabled, isEmpty, overlap, right, scrollsSideways, whyNotSeen, type Element, type Screen } from './screen.ts';
 import { isRepeated, repeatedOf, type ColorByState, type Declared, type Expectation, type Spec, type SpecRule } from './spec.ts';
 
 /** Whether a screen is one the spec is about: the element of its precondition is there, and on-screen. */
@@ -12,24 +12,52 @@ export function appliesTo(spec: Spec, screen: Screen): boolean {
   return screen.elements.some(({ id, box }) => id === testId && !isEmpty(box) && overlap(box, screen.box) > 0);
 }
 
-/** The elements of a spec that these screens show inside a container with `scrolls`. One that is missing elsewhere may be scrolled away. */
-export function scrolledIn(spec: Spec, screens: Screen[]): Set<string> {
+/** Where a screen showed an element in a container that scrolls: the test ids of the elements above it there, and of those below it. */
+interface Placement {
+  before: string[];
+  after: string[];
+}
+
+/**
+ * The elements of a spec that these screens show inside a container with `scrolls`, by name, with where they were.
+ * One that is missing elsewhere may be scrolled away, unless elements that were above and below it are in full view.
+ */
+export type Scrolled = Map<string, Placement[]>;
+
+export function scrolledIn(spec: Spec, screens: Screen[]): Scrolled {
   const containers = new Set([...spec.elements.values()].filter(({ scrolls }) => scrolls).map(({ testId }) => testId));
-  const found = new Set<string>();
+  const found: Scrolled = new Map();
   if (!containers.size) return found;
+  const fixed = [...spec.elements.values()].filter((declared) => !isRepeated(declared));
   for (const screen of screens.filter((candidate) => appliesTo(spec, candidate))) {
     const around = screen.elements.filter(({ id }) => id && containers.has(id));
+    const inside = (element: Element) => around.some((container) => isAncestor(container, element));
+    const shown = (testId: string) => screen.elements.filter((element) => element.id === testId && inside(element));
     for (const declared of spec.elements.values()) {
-      if (found.has(declared.name)) continue;
       const ids = isRepeated(declared) ? keysOf(spec, screen, declared).map((key) => fill(declared, key)) : [declared.testId];
-      if (screen.elements.some((element) => element.id && ids.includes(element.id) && around.some((container) => isAncestor(container, element)))) found.add(declared.name);
+      const seen = screen.elements.filter((element) => element.id && ids.includes(element.id) && inside(element));
+      if (!seen.length) continue;
+      const placements = found.get(declared.name) ?? [];
+      found.set(declared.name, placements);
+      // Content that scrolls sideways can be away while what is above and below it is in view.
+      const [element, ...more] = seen;
+      if (isRepeated(declared) || more.length || isEmpty(element!.box) || scrollsSideways(element!)) continue;
+      const others = fixed.flatMap((other) => {
+        const [match, ...extra] = other === declared ? [] : shown(other.testId);
+        return match && !extra.length && !isEmpty(match.box) ? [match] : [];
+      });
+      const at = screen.elements.indexOf(element!);
+      // Allows a point of rounding, so the other ends of a row of controls count.
+      const before = others.filter((other) => screen.elements.indexOf(other) < at && other.box.y <= element!.box.y + 1);
+      const after = others.filter((other) => screen.elements.indexOf(other) > at && bottom(other.box) >= bottom(element!.box) - 1);
+      if (before.length && after.length) placements.push({ before: before.map(({ id }) => id!), after: after.map(({ id }) => id!) });
     }
   }
   return found;
 }
 
 /** The rules of a spec, ready to check like the generic ones. `scrolled` are the elements that can be scrolled out of view. */
-export function specRules(spec: Spec, design: Design, scrolled = new Set<string>()): Rule[] {
+export function specRules(spec: Spec, design: Design, scrolled: Scrolled = new Map()): Rule[] {
   return [
     ...[...spec.elements.values()].map((element) => presence(spec, element, scrolled)),
     ...spec.rules.flatMap((rule) =>
@@ -94,8 +122,25 @@ function find(spec: Spec, screen: Screen, name: string, key: string): Found {
   return { state: 'found', target: { name: id, box: element.box, element } };
 }
 
-function mayBeAway(spec: Spec, screen: Screen, declared: Declared, key: string, scrolled: Set<string>): boolean {
-  if (!declared.owner) return scrolled.has(declared.name);
+/** Whether the whole element is on the screen and in its scroll views, so that nothing is scrolled away right next to it. */
+function inFullView(screen: Screen, testId: string): boolean {
+  const [element, ...more] = screen.elements.filter(({ id }) => id === testId);
+  if (!element || more.length || isEmpty(element.box) || element.cut?.height || element.cut?.width) return false;
+  const { box } = element;
+  const within = (outer: Rect) => box.x >= outer.x - 1 && box.y >= outer.y - 1 && right(box) <= right(outer) + 1 && bottom(box) <= bottom(outer) + 1;
+  for (let view = element.scroller; view; view = view.scroller) if (!within(view.box)) return false;
+  return within(screen.box);
+}
+
+/**
+ * Whether a missing element may only be scrolled out of view. That is when another screen showed it in a container
+ * that scrolls, and no element that was above it there and none that was below it are both in full view now.
+ */
+function mayBeAway(spec: Spec, screen: Screen, declared: Declared, key: string, scrolled: Scrolled): boolean {
+  if (!declared.owner) {
+    const placements = scrolled.get(declared.name);
+    return Boolean(placements && !placements.some(({ before, after }) => before.some((id) => inFullView(screen, id)) && after.some((id) => inFullView(screen, id))));
+  }
   const owner = find(spec, screen, declared.owner, key);
   if (owner.state !== 'found') return true;
   const cut = owner.target.element?.cut;
@@ -103,7 +148,7 @@ function mayBeAway(spec: Spec, screen: Screen, declared: Declared, key: string, 
 }
 
 /** An element without `?` must be on the screen, unless it may be scrolled out of view. */
-function presence(spec: Spec, declared: Declared, scrolled: Set<string>): Rule {
+function presence(spec: Spec, declared: Declared, scrolled: Scrolled): Rule {
   const name = `${spec.name}: ${declared.name}`;
   return {
     name,
@@ -173,7 +218,7 @@ function checkEach(spec: Spec, screen: Screen, names: string[], check: (key: str
 }
 
 /** Presence counts missing elements, even optional ones. Unknowns prevent a verdict. */
-function toPresenceRule(spec: Spec, rule: SpecRule, name: string, mode: 'one' | 'together', scrolled: Set<string>): Rule {
+function toPresenceRule(spec: Spec, rule: SpecRule, name: string, mode: 'one' | 'together', scrolled: Scrolled): Rule {
   return {
     name,
     check(screen) {
@@ -242,7 +287,7 @@ function layoutCheck(expectation: LayoutExpectation): LayoutCheck {
   }
 }
 
-function toLayoutRule(spec: Spec, rule: SpecRule, name: string, expectation: LayoutExpectation, scrolled: Set<string>): Rule {
+function toLayoutRule(spec: Spec, rule: SpecRule, name: string, expectation: LayoutExpectation, scrolled: Scrolled): Rule {
   const { check, each, least, sizes, trims: watched } = layoutCheck(expectation);
   const container = expectation.check === 'inside' ? expectation.container : undefined;
   return {

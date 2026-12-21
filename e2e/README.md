@@ -154,7 +154,7 @@ Try removing them with each `@e2e-dev/mobile` update.
 
 | Name | Problem | Workaround | Remove when |
 |---|---|---|---|
-| `clipped-bounds` | On Android a partly visible node reports only its visible part as its size, so it looks fully in view. | The sold-out test scrolls to the label at the bottom of the card. | Android reports full bounds, or says that they are clipped |
+| `clipped-bounds` | On Android a partly visible node reports only its visible part as its size, so it looks fully in view. | The sold-out test scrolls to the label at the bottom of the card. | e2e scrolls to a node that ends at its scroll view's edge: [e2e-inc/e2e#3754](https://github.com/e2e-inc/e2e/issues/3754) |
 | `slow-app-close` | When a test restarts the app on Android, agent-device 0.22.6 gives it a fixed 2 s to leave the screen. On a busy machine the app closes later than that, and the test fails with "remained foreground after close". | `patches/` raises the limit to 10 s. The wait still ends as soon as the app is gone. | `@e2e-dev/mobile` pins agent-device 0.22.7 or later, which waits up to 10 s ([callstack/agent-device#5635](https://github.com/callstack/agent-device/pull/5635)) |
 
 A running agent-device daemon keeps its old code: after a change to its patch,

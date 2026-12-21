@@ -138,7 +138,6 @@ this. The helpers work around these gaps in e2e and agent-device on iOS:
 |---|---|
 | A screen-level scroll starts its drag at a fixed point near the bottom of the screen. On the product page that point is on the sticky "Add to cart" bar, and with the keyboard up it is on the keyboard, so nothing moves (yet it reports "Scrolled down"). | `within` swipes inside the screen's scroll view. |
 | A node that shows only a sliver past an edge counts as visible: under the sticky bar, or under the status bar and the translucent header. A tap at its centre lands on what covers it. | `within` drags the target fully into the uncovered part of the view with one slow drag. A quick swipe flings the content several times its length, and a drag's first ~10 points move nothing. |
-| The first screen read after a launch can take longer than an expect's default 5 s. | `start` waits up to 20 s for the catalog (60 s on CI). |
 | iOS asks things a user answers: "Save Password?" after signing in or up, "Use Strong Password?" on a new-password field, "Open in “Shop”?" on the first link into the app. | `submitCredentials` answers "Not Now", `closeStrongPasswordSheet` closes the other, `openLink` taps Open. |
 
 The December 17 nightly checks for keyboard changes before acting on a
@@ -156,7 +155,7 @@ Try removing them with each `@e2e-dev/mobile` update.
 | Name | Problem | Workaround | Remove when |
 |---|---|---|---|
 | `clipped-bounds` | On Android a partly visible node reports only its visible part as its size, so it looks fully in view. | The sold-out test scrolls to the label at the bottom of the card. | Android reports full bounds, or says that they are clipped |
-| `slow-app-close` | When a test restarts the app on Android, agent-device 0.22.4 gives it a fixed 2 s to leave the screen. On a busy machine the app closes later than that, and the test fails with "remained foreground after close". | `patches/` raises the limit to 10 s. The wait still ends as soon as the app is gone. | agent-device has a longer or configurable limit: [callstack/agent-device#5630](https://github.com/callstack/agent-device/issues/5630) |
+| `slow-app-close` | When a test restarts the app on Android, agent-device 0.22.6 gives it a fixed 2 s to leave the screen. On a busy machine the app closes later than that, and the test fails with "remained foreground after close". | `patches/` raises the limit to 10 s. The wait still ends as soon as the app is gone. | `@e2e-dev/mobile` pins agent-device 0.22.7 or later, which waits up to 10 s ([callstack/agent-device#5635](https://github.com/callstack/agent-device/pull/5635)) |
 
 A running agent-device daemon keeps its old code: after a change to its patch,
 stop the daemon, or the change has no effect.
@@ -164,7 +163,7 @@ stop the daemon, or the change has no effect.
 ## agent-device version
 
 Keep the direct `agent-device` dependency at the version pinned by
-`@e2e-dev/mobile` (0.22.4 for the December 17 nightly). The engine starts
+`@e2e-dev/mobile` (0.22.6 for the December 19 nightly). The engine starts
 the daemon. If another workspace has a busy daemon on an older version,
 set `AGENT_DEVICE_STATE_DIR` to a separate directory for the run and use
 a free simulator.

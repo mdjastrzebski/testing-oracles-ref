@@ -13,6 +13,6 @@
     "ios:install": "bun run --cwd e2e install-app"
   },
   "patchedDependencies": {
-    "agent-device@0.22.4": "patches/agent-device@0.22.4.patch"
+    "agent-device@0.22.6": "patches/agent-device@0.22.6.patch"
   }
 }

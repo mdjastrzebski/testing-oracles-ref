@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "e2e": "0.27.0-nightly-20261217143832",
+    "e2e": "0.27.0-nightly-20261219031729",
     "typescript": "^7.0.2"
   },
   "dependencies": {

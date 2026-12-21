@@ -4,8 +4,12 @@ import { basename, join } from 'node:path';
 /**
  * Bump when the meaning of a capture changes. Captures keep agent-device's
  * answer as it came, so a better screen model can be run on old ones.
+ *
+ * 2: on iOS, `textSize` is the size the app runs at. Before, the large text
+ * test started the app at a size of its own, and `textSize` said `large`.
  */
-export const CAPTURE_VERSION = 1;
+export const CAPTURE_VERSION = 2;
+const READABLE = [1, 2];
 
 export interface Rect {
   x: number;
@@ -45,7 +49,7 @@ export interface RawSnapshot {
   appBundleId?: string;
   /** Only Android captures have it. Their boxes are in pixels. */
   androidSnapshot?: { pixelDensity?: number };
-  /** The phone's text size setting, which the capture adds: a factor on Android, a category on iOS. */
+  /** The phone's text size setting, which the capture adds: a factor on Android, such as `1.5`, a category on iOS, such as `accessibility-medium`. */
   textSize?: string;
 }
 
@@ -104,8 +108,16 @@ export function readRun(dir: string): { info: RunInfo; records: CaptureRecord[] 
     .sort()
     .flatMap((file) => readFileSync(join(dir, file), 'utf8').split('\n').filter(Boolean))
     .map((line) => JSON.parse(line) as CaptureRecord);
-  for (const { version } of records) {
-    if (version !== CAPTURE_VERSION) throw new Error(`${dir}: capture version ${version}, expected ${CAPTURE_VERSION}`);
+  for (const record of records) {
+    if (!READABLE.includes(record.version)) throw new Error(`${dir}: capture version ${record.version}, expected one of ${READABLE.join(', ')}`);
+    if ('snapshot' in record) record.snapshot = trustedTextSize(record.snapshot, record.version);
   }
   return { info, records };
+}
+
+/** Leaves out a text size that may not be the one the app ran at: iOS captures before version 2. */
+export function trustedTextSize(snapshot: RawSnapshot, version: number | undefined): RawSnapshot {
+  if (snapshot.androidSnapshot || (version ?? 1) >= 2 || snapshot.textSize === undefined) return snapshot;
+  const { textSize: _untrusted, ...rest } = snapshot;
+  return rest;
 }

@@ -1,6 +1,6 @@
 # Seeded layout and colour bugs
 
-24 bugs, 16 in layout and 8 in colours, that the e2e tests do not catch. They are off by default, and
+27 bugs, 19 in layout and 8 in colours, that the e2e tests do not catch. They are off by default, and
 each turns on with a launch argument. The code is behind `bug('<id>')` calls;
 the ids are in `apps/shop/src/bugs/index.ts`.
 
@@ -47,6 +47,9 @@ uses, from `e2e/bugs.json`; others may pass the same screen.
 | `bar-covers-review` | Occlusion | Product | The sticky bar covers "Write a review", even at the end of the page. | Sold-out product | sold-out product offers |
 | `keyboard-covers-promo` | Occlusion | Cart | The keyboard covers the promo field while typing. | Full cart | full cart |
 | `large-text-clipped` | Clipping | Cart | Summary rows are cut off. | Large system text | large system text |
+| `remove-slipped` | Alignment | Cart | Remove sits lower than the quantity controls. | Nonempty cart | change quantity |
+| `summary-uneven` | Spacing | Cart | The gap above Shipping is 6 pt smaller than the other gaps. | Nonempty cart | change quantity |
+| `heart-slipped` | Alignment | Product | The wishlist heart starts below the top of the product name. | Always | a product link |
 | `description-faint` | Contrast | Product | The description is light grey on white. | Light mode | guests are asked |
 | `placeholder-faint` | Contrast | Cart | The hint in the empty promo field is hard to read. | Light mode | promo codes |
 | `button-label-faint` | Contrast | Every screen | The labels of blue buttons are pale blue. | Always | change quantity |
@@ -67,17 +70,21 @@ To plant another bug, add its id to `apps/shop/src/bugs/index.ts`, its test to
 
 ## Verified
 
-On 2026-12-15, on iPhone 17e and iPhone 17 (iOS 27.2), each bug was visible in
-a recording of its test, and that test passed. The whole suite has not been run
-per bug yet.
+On 2026-12-17, we enabled `remove-slipped`, `summary-uneven` and
+`heart-slipped` one at a time on an iPhone 17 (iOS 27.2) and an Android 16
+emulator. In all six runs the selected test passed and the oracle found the bug.
 
-On 2026-12-16, the test of each of the 8 colour bugs passed with the bug on,
-on iPhone 17e and an Android emulator. The whole suite was not run with them.
+With all bugs enabled, the [full suite](layout-oracle.md#results) passed
+on both platforms and the oracle found all 27 bugs on iOS and all 24
+applicable bugs on Android.
+
+Earlier runs verified each of the original 16 layout bugs individually on
+iOS (2026-12-15) and each of the 8 colour bugs on both platforms (2026-12-16).
 
 ## Screenshots
 
-[PR #2](https://github.com/mdjastrzebski/testing-oracles-ref/pull/2) shows each
-bug. They are not in the repo, as they go stale. To see a bug in the current
+[PR #2](https://github.com/mdjastrzebski/testing-oracles-ref/pull/2) shows the original
+bugs. They are not in the repo, as they go stale. To see a bug in the current
 app, record its test from `e2e/`:
 
 ```bash

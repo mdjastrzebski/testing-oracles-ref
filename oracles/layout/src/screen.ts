@@ -1,6 +1,33 @@
 import { fromAndroid, isAndroid, SIDEWAYS } from './android.ts';
 import type { RawNode, RawSnapshot, Rect } from './capture/format.ts';
 import type { Pixels } from './colors.ts';
+import { factorOf } from './text-size.ts';
+import type { Platform } from './text.ts';
+
+export type Side = 'left' | 'right' | 'top' | 'bottom';
+export const SIDES: readonly Side[] = ['left', 'right', 'top', 'bottom'];
+
+/**
+ * What a capture shows of an element, worked out once per screen so that
+ * every rule judges it the same way.
+ *
+ * | state | means |
+ * |---|---|
+ * | whole | all of it is on the screen, and nothing covers it |
+ * | clipped | a scroll view, its card or the screen cuts it |
+ * | scrolled-away | none of it is in view |
+ * | covered | a bar, the keyboard, a sheet or another element lies over it |
+ * | absent | the capture does not have it (only for elements a spec looks for) |
+ */
+export interface Visibility {
+  state: 'whole' | 'clipped' | 'scrolled-away' | 'covered' | 'absent';
+  /** Which sides of its box are its real edges. A box that a platform trims to what is in view has false ones. */
+  trusted: Record<Side, boolean>;
+  /** What is behind a state other than whole, or an untrusted side, such as `the header` or `scroll view cart-list`. */
+  cause?: string;
+  /** For an element that reaches past the side of the screen, and does not scroll sideways: how far, when the box says. */
+  offScreen?: { past?: number };
+}
 
 /** One element of the app. Its box is the whole element, also off-screen or scrolled away, unless the screen is `trimmed`. */
 export interface Element {
@@ -19,8 +46,8 @@ export interface Element {
   sideways?: boolean;
   /** For a scroll view on a trimmed screen: whether content is scrolled away past its top or bottom. */
   hides?: { above: boolean; below: boolean };
-  /** On a trimmed screen: the sides that a scroll view may have cut, so their size says nothing. */
-  cut?: { width: boolean; height: boolean };
+  /** What the capture shows of it. */
+  seen: Visibility;
 }
 
 export interface Screen {
@@ -29,13 +56,17 @@ export interface Screen {
   header?: Rect;
   tabBar?: Rect;
   keyboard?: Rect;
+  platform: Platform;
   /**
    * Android reports only the visible part of each box. One that is completely
-   * hidden keeps its position and loses its width or height.
+   * hidden keeps its position and loses its width or height. Only the screen
+   * model reads this: rules read `Element.seen`.
    */
   trimmed: boolean;
   /** The phone's text size setting: `1.0` or `large` is the normal one. Old captures do not have it. */
   textSize?: string;
+  /** What the text size multiplies sizes by, when it is known. */
+  textFactor?: number;
   /** Whether a system sheet or alert was on top, which dims and covers the app. */
   interrupted: boolean;
   /** Whether the test scrolled since the focused field got the focus or text. Old captures do not say. */
@@ -98,6 +129,7 @@ export function toScreen(snapshot: RawSnapshot, scrolled = false): Screen {
       ...(parent ? { parent } : {}),
       ...(kindOf(node) === SIDEWAYS ? { sideways: true } : {}),
       ...(trimmed ? { hides: { above: node.hiddenContentAbove === true, below: node.hiddenContentBelow === true } } : {}),
+      seen: WHOLE,
     };
     const scroller = parent?.kind === 'scroll-area' ? parent : parent?.scroller;
     if (scroller) element.scroller = scroller;
@@ -110,26 +142,41 @@ export function toScreen(snapshot: RawSnapshot, scrolled = false): Screen {
     const view = element.parent;
     if (view?.kind === 'scroll-area' && element.box.width > view.box.width + 1) view.sideways = true;
   }
-  if (trimmed) for (const element of elements) element.cut = cutOf(element);
 
   const header = elements.find((element) => element.kind === 'navigation-bar')?.box;
   // iOS keeps empty windows of the system around, and the keyboard is one too. Only a sheet has text above the keyboard.
   const free = keyboard?.frame?.y ?? bottom(box);
   const interrupted = foreignTexts.some((text) => !isEmpty(text) && overlap(text, box) > 0 && bottom(text) <= free);
   const tabBar = findTabBar(elements, box);
-  return {
+  const platform: Platform = trimmed ? 'android' : 'ios';
+  // Android captures from before the text size was saved were all at the normal size.
+  const textFactor = factorOf(snapshot.textSize, platform) ?? (trimmed ? 1 : undefined);
+  const screen: Screen = {
     box,
     elements,
+    platform,
     trimmed,
     interrupted,
     scrolled,
     ...(snapshot.textSize ? { textSize: snapshot.textSize } : {}),
+    ...(textFactor !== undefined ? { textFactor } : {}),
     ...(header ? { header } : {}),
     ...(tabBar ? { tabBar } : {}),
     // With a hardware keyboard, iOS keeps the one on screen below the bottom edge.
     ...(keyboard?.frame && keyboard.frame.y < bottom(box) ? { keyboard: withSuggestions(keyboard.frame, nodes) } : {}),
   };
+  classifyElements(screen);
+  return screen;
 }
+
+/** Works out what the capture shows of each element. Run it again after changing a box. */
+export function classifyElements(screen: Screen): Screen {
+  for (const element of screen.elements) element.seen = classify(screen, element);
+  return screen;
+}
+
+/** What a new element shows until `classifyElements` runs. */
+export const WHOLE: Visibility = { state: 'whole', trusted: { left: true, right: true, top: true, bottom: true } };
 
 /** Why a screen can't be at rest, if its boxes show so. */
 export function transition(snapshot: RawSnapshot): string | undefined {
@@ -146,16 +193,46 @@ export function transition(snapshot: RawSnapshot): string | undefined {
   return parked ? 'a screen was still being pushed' : undefined;
 }
 
-/** An element that ends exactly where its scroll view does may go on behind that edge, if there is more to scroll to. */
-function cutOf({ box, scroller }: Element): { width: boolean; height: boolean } {
-  const cut = { width: false, height: false };
+/**
+ * The sides of a box that are its real edges, with what may have cut the others. iOS reports whole boxes.
+ * Android trims a box to what its parents show: one that ends exactly where its scroll view does may go on
+ * behind that edge, if there is more to scroll to, and one that ends exactly at the right side of the screen
+ * may go on past it.
+ */
+function trustedSides(screen: Screen, element: Element): { trusted: Record<Side, boolean>; cause?: string } {
+  const trusted = { left: true, right: true, top: true, bottom: true };
+  if (!screen.trimmed) return { trusted };
+  const { box } = element;
+  let cause: string | undefined;
+  const untrust = (side: Side, by: string) => {
+    trusted[side] = false;
+    cause ??= by;
+  };
   const touches = (a: number, b: number) => Math.abs(a - b) < 0.5;
-  for (let view = scroller; view; view = view.scroller) {
-    if (view.hides?.above && touches(box.y, view.box.y)) cut.height = true;
-    if (view.hides?.below && touches(bottom(box), bottom(view.box))) cut.height = true;
-    if (view.sideways && (touches(box.x, view.box.x) || touches(right(box), right(view.box)))) cut.width = true;
+  for (let view = element.scroller; view; view = view.scroller) {
+    const by = scrollViewName(view);
+    if (view.hides?.above && touches(box.y, view.box.y)) untrust('top', by);
+    if (view.hides?.below && touches(bottom(box), bottom(view.box))) untrust('bottom', by);
+    if (view.sideways && touches(box.x, view.box.x)) untrust('left', by);
+    if (view.sideways && touches(right(box), right(view.box))) untrust('right', by);
   }
-  return cut;
+  if (!scrollsSideways(element) && endsAtTheEdge(screen, element)) untrust('right', 'the screen');
+  return cause ? { trusted, cause } : { trusted };
+}
+
+/**
+ * Whether a trimmed box ends at the right side of the screen because the screen cut it. Bars have buttons at
+ * the very edge, and so do rows of controls that share the whole width. What runs past the left side is
+ * reported at 0, so it is not seen.
+ */
+function endsAtTheEdge(screen: Screen, element: Element): boolean {
+  const { box } = element;
+  if (isEmpty(box) || right(box) < right(screen.box) - 0.5 || box.x <= 1) return false;
+  const inBar = [screen.header, screen.tabBar].some((bar) => bar && overlap(bar, box) > 0);
+  const fillsRow = screen.elements.some(
+    (other) => other.parent === element.parent && isControl(other) && Math.abs(right(other.box) - box.x) <= 1 && overlap(other.box, box) > -1,
+  );
+  return !inBar && !fillsRow;
 }
 
 export function scrollsSideways(element: Element): boolean {
@@ -279,10 +356,10 @@ export function drawnOn(screen: Screen, element: Element): Element[] {
   );
 }
 
-/** Whether an element starts in a view with a test id, such as a card, and goes on past its side. */
-function sticksOut(screen: Screen, element: Element): boolean {
+/** The view with a test id, such as a card, that an element starts in and goes on past the side of. */
+function cardItSticksOutOf(screen: Screen, element: Element): Element | undefined {
   const { box } = element;
-  return screen.elements.slice(0, screen.elements.indexOf(element)).some(
+  return screen.elements.slice(0, screen.elements.indexOf(element)).find(
     ({ id, kind, box: card, scroller }) =>
       id && kind !== 'scroll-area' && scroller === element.scroller &&
       box.y >= card.y - 1 && bottom(box) <= bottom(card) + 1 &&
@@ -290,35 +367,91 @@ function sticksOut(screen: Screen, element: Element): boolean {
   );
 }
 
-/** Why a screenshot does not show all of an element, or nothing when it does. */
-export function whyNotSeen(screen: Screen, element: Element): string | undefined {
+/** What the capture shows of an element. See `Visibility`. */
+function classify(screen: Screen, element: Element): Visibility {
   const { box } = element;
+  const { trusted, cause: trimmedBy } = trustedSides(screen, element);
+  const offScreen = pastTheSide(screen, element);
+  const as = (state: Visibility['state'], cause?: string): Visibility => ({ state, trusted, ...(cause ? { cause } : {}), ...(offScreen ? { offScreen } : {}) });
   const within = (outer: Rect) =>
     box.x >= outer.x - 1 && box.y >= outer.y - 1 && right(box) <= right(outer) + 1 && bottom(box) <= bottom(outer) + 1;
-  if (isEmpty(box) || !within(screen.box)) return 'it is off-screen';
-  if (screen.interrupted) return 'a system sheet was on the screen';
-  for (let view = element.scroller; view; view = view.scroller) if (!within(view.box)) return 'it is scrolled away';
-  if (element.cut?.height || element.cut?.width) return 'it may be partly scrolled away';
+
+  // A trimmed box past the right side keeps its position and loses its width.
+  if (offScreen && isEmpty(box)) {
+    trusted.left = trusted.right = false;
+    return as('clipped', 'the screen');
+  }
+  if (isEmpty(box)) return as('scrolled-away', element.scroller ? scrollViewName(element.scroller) : 'the screen');
+  for (let view = element.scroller; view; view = view.scroller) {
+    if (!within(view.box)) return as(overlap(box, view.box) > 0 ? 'clipped' : 'scrolled-away', scrollViewName(view));
+  }
+  if (!within(screen.box)) return as(overlap(box, screen.box) > 0 ? 'clipped' : 'scrolled-away', 'the screen');
+  if (trimmedBy) return as('clipped', trimmedBy);
+  if (screen.interrupted) return as('covered', 'a system sheet');
   // What is behind the card would be read as a colour of the text. On Android the box ends at the side of the screen, so it looks in view.
-  if (sticksOut(screen, element)) return 'it sticks out of its card';
+  const card = cardItSticksOutOf(screen, element);
+  if (card) return as('clipped', `its card ${nameOf(card)}`);
 
   // Behind a modal sheet is another page, with a header of its own. The one on top comes last.
   const headers = screen.elements.filter(({ kind }) => kind === 'navigation-bar');
-  const top = headers.at(-1);
-  if (headers.length > 1 && headerOf(screen, element) !== top!.box) return 'another page covers it';
+  const header = headerOf(screen, element);
+  if (headers.length > 1 && header !== headers.at(-1)!.box) return as('covered', 'another page');
 
   // A header's box starts below the status bar, but content that scrolls behind the header goes on behind that too.
-  const header = headerOf(screen, element);
   const upToHeader = header && { ...header, y: screen.box.y, height: bottom(header) - screen.box.y };
-  const bars = [screen.keyboard, ...(element.scroller ? [upToHeader, screen.tabBar] : [])];
+  const bars: [string, Rect | undefined][] = [['the keyboard', screen.keyboard], ...(element.scroller ? [['the header', upToHeader], ['the tab bar', screen.tabBar]] as [string, Rect | undefined][] : [])];
   // Boxes that only touch can overlap by less than a thousandth of a point.
-  if (bars.some((bar) => bar && overlap(box, bar) > 0.1)) return 'a bar or the keyboard covers it';
+  const bar = bars.find(([, rect]) => rect && overlap(box, rect) > 0.1);
+  if (bar) return as('covered', bar[0]);
   // Anything drawn later over a part of it, such as a sticky bar.
   const later = screen.elements.slice(screen.elements.indexOf(element) + 1);
-  const covering = later.some(
+  const covering = later.find(
     (other) => other.scroller !== element.scroller && !isAncestor(element, other) && !isAncestor(other, element) && (other.id || isControl(other)) && other.kind !== 'scroll-area' && other.box.height < screen.box.height / 2 && overlap(box, other.box) > 0,
   );
-  return covering ? 'something covers it' : undefined;
+  return covering ? as('covered', nameOf(covering)) : as('whole');
+}
+
+/**
+ * Whether an element reaches past the left or right side of the screen, and how far when its box says. Content
+ * that scrolls sideways may. A trimmed box shows it by having no width past the right side, or by ending
+ * exactly there; then only the first says how far.
+ */
+function pastTheSide(screen: Screen, element: Element): Visibility['offScreen'] {
+  if (scrollsSideways(element)) return undefined;
+  const { box } = element;
+  const edge = right(screen.box);
+  if (screen.trimmed) {
+    if (box.width <= 0) return box.x >= edge ? { past: box.x - edge } : undefined;
+    return endsAtTheEdge(screen, element) ? {} : undefined;
+  }
+  if (isEmpty(box)) return undefined;
+  const past = Math.max(screen.box.x - box.x, right(box) - edge);
+  return past > 1 ? { past } : undefined;
+}
+
+const scrollViewName = (view: Element) => (view.id ? `scroll view ${view.id}` : 'a scroll view');
+
+/** A sentence part for reports: why a rule could not judge this element. */
+export function whyNot({ state, cause }: Visibility): string {
+  const by = cause ? ` by ${cause}` : '';
+  switch (state) {
+    case 'whole':
+      return cause ? `partly cut${by}` : 'in view';
+    case 'clipped':
+      return `cut${by}`;
+    case 'scrolled-away':
+      return `scrolled away${cause && cause !== 'the screen' ? ` in ${cause}` : ''}`;
+    case 'covered':
+      return `covered${by}`;
+    case 'absent':
+      return 'not on the screen';
+  }
+}
+
+/** The sides a rule needs, as a phrase, when some of them are not real edges; otherwise nothing. */
+export function untrusted(element: Element, sides: readonly Side[]): string | undefined {
+  const missing = sides.filter((side) => !element.seen.trusted[side]);
+  return missing.length ? `its ${missing.join(' and ')} ${missing.length === 1 ? 'edge is' : 'edges are'} cut${element.seen.cause ? ` by ${element.seen.cause}` : ''}` : undefined;
 }
 
 /** A name for reports: the test id, or what the element is and says. */

@@ -88,7 +88,7 @@ export default function ProductScreen() {
               accessibilityLabel={onWishlist ? t('wishlist.remove') : t('wishlist.add')}
               accessibilityState={{ selected: onWishlist }}
               onPress={() => dispatch({ type: 'wishlist/toggle', productId: product.id })}
-              style={styles.heart}>
+              style={[styles.heart, bug('heart-slipped') && { marginTop: 12 }]}>
               <AppText variant="title" color={onWishlist ? colors.badge : colors.textMuted}>
                 {onWishlist ? '♥' : '♡'}
               </AppText>

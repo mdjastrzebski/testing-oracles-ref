@@ -101,5 +101,12 @@ const channels = (color: Color) => [color >> 16, (color >> 8) & 255, color & 255
 /** Whether two colours look the same: each channel is at most 3 of 255 apart. */
 export const sameColor = (a: Color, b: Color) => channels(a).every((value, i) => Math.abs(value - channels(b)[i]!) <= 3);
 
+/**
+ * Whether two colours can be told apart, as a selected chip and the others must be: a contrast of at least
+ * 1.25:1, or a channel that differs by a quarter of its range, so two hues of one lightness count too.
+ */
+export const toldApart = (a: Color, b: Color) =>
+  contrast(a, b) >= 1.25 || channels(a).some((value, i) => Math.abs(value - channels(b)[i]!) >= 64);
+
 export const hex = (color: Color) => `#${color.toString(16).padStart(6, '0').toUpperCase()}`;
 export const parseHex = (text: string): Color => Number.parseInt(text.slice(1), 16);

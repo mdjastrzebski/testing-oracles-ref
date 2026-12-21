@@ -81,11 +81,10 @@ tests reach.
 More will follow. [About oracles](oracles/README.md) compares them with other
 checks, and lists what each one has to prove.
 
-To measure an oracle, we plant bugs in the app that keep the tests green. The
-layout oracle finds all 24 of them on iOS, and all 21 that show on Android. It
-also found bugs that nobody planted, such as a sign-in sheet that opened partly
-under its header. See the [results](docs/layout-oracle.md#results), including
-the false alarms.
+With all [planted bugs](docs/bugs.md) enabled, all 30 e2e tests passed on
+both platforms. The layout oracle found all 27 bugs on iOS and all 24 that
+show on Android. It reported no findings in either clean run.
+[See the results](docs/layout-oracle.md#results).
 
 ## Try it
 

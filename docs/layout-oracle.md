@@ -70,6 +70,10 @@ After a UI change, run the e2e tests that visit the screen with
 `E2E_LAYOUT_DIR` set to a new folder, then run the layout oracle on that folder.
 Fix each finding in the app. Don't change the oracle's rules or spec files to
 make a finding go away. If a rule looks wrong, stop and ask.
+Don't regenerate `oracles/layout/tokens.json` to make a check pass: a token
+that changed is a design decision. Stop and ask.
+Never add or change a waiver in `oracles/layout/waivers.yaml` unless you were
+asked to.
 Report what is listed as "not checked".
 ```
 
@@ -124,26 +128,30 @@ No general rule knows that your Checkout button is blue, or that product photos
 are square. A short spec file for a screen says so:
 
 ```yaml
-screen: cart
-when: cart-summary        # applies whenever this element is on the screen
+version: 0
+name: cart
+precondition: { visible: $summary }   # applies whenever this element is on the screen
+
+elements:
+  $summary: { test-id: "cart-summary" }
+  $discount?: { test-id: "cart-discount" }   # may be missing
+  $total: { test-id: "cart-total" }
+  $checkout: { test-id: "cart-checkout" }
+
 rules:
-  - align-right: [cart-subtotal, cart-discount?, cart-total]
-  - background: [cart-checkout]
-    is: primary           # a colour from the app's design tokens
-each:
-  cart-line-*:            # every product in the cart
-    - min-size: [quantity-decrease, remove]
-      width: 44
-      height: 44
+  amounts-line-up: { column: [$discount, $total], align: end }
+  checkout: { expect: $checkout, inside: $summary, background: color.primary, min-size: size.touch }
 ```
 
-The names are the app's `testID`s. Specs describe how elements relate, never
+Elements are found by the app's `testID`s. Specs describe how elements relate, never
 where they are. The same file therefore works on iOS and Android, on any phone
 size, in German and at large text sizes.
 
 The shop has specs for its [cart](../oracles/layout/specs/cart.layout.yaml),
 [catalog](../oracles/layout/specs/catalog.layout.yaml) and
-[product page](../oracles/layout/specs/product.layout.yaml). To decide if a
+[product page](../oracles/layout/specs/product.layout.yaml), which is
+[in stock](../oracles/layout/specs/product-in-stock.layout.yaml) or
+[sold out](../oracles/layout/specs/product-sold-out.layout.yaml). To decide if a
 rule belongs in a spec, ask: would a designer call it a bug if this broke?
 
 ### How it finds text that is cut off
@@ -158,17 +166,22 @@ on purpose, such as a long product name, can be listed as an exception.
 
 ## Results
 
-Measured on 2026-12-16, with saved runs from an iPhone 17 and an iPhone 17e
-(iOS 27.2) and from an Android 16 emulator.
+On 2026-12-17, all 30 e2e tests passed with all [planted bugs](bugs.md)
+enabled and again with none enabled. We ran both suites on an iPhone 17e
+(iOS 27.2) and the `shop_e2e_api36` emulator (Android 16).
 
 | | iOS | Android |
 |---|---|---|
-| Planted layout bugs found | 16 of 16 | 13 of 13 |
+| Planted layout bugs found | 19 of 19 | 16 of 16 |
 | Planted colour bugs found | 8 of 8 | 8 of 8 |
-| Findings with no bugs planted, whole suite | 0 on 241 screens | 0 on 238 screens |
+| Findings with no bugs planted, whole suite | 0 on 238 screens | 0 on 240 screens |
 
-Three of the 16 layout bugs don't show on Android, so they are not counted
-there. A bug counts as found only when a finding is about that bug.
+Three layout bugs don't show on Android and are excluded from its score.
+Each counted bug had a matching finding. Neither run with planted bugs had
+unexplained findings.
+
+In each iOS run, three captures showed Safari's password prompt. The oracle
+listed them as gaps and counted only Shop screens.
 
 iOS had six false alarms before we fixed the rules behind them. Four were about
 parts that belong to iOS, such as the keys of its keyboard. The other two were
@@ -202,8 +215,12 @@ and adapt it, if your app has e2e mobile tests:
 
 1. Wrap the engine and add the reporter, as in
    [`e2e.config.ts`](../e2e/e2e.config.ts).
-2. Point [`design.yaml`](../oracles/layout/design.yaml) at your own text
-   styles, colours and fonts.
+2. Write your design tokens to `tokens.json` in the W3C Design Tokens format,
+   with a script like the shop's
+   [`export-tokens.ts`](../apps/shop/scripts/export-tokens.ts): colours for
+   each scheme, lengths, and text styles. Commit the file, and have CI run the
+   script with `--check`. Name your fonts in
+   [`design.yaml`](../oracles/layout/design.yaml).
 3. Replace the files in `specs/` with your own. Begin with none: the generic
    rules already run.
 
@@ -214,5 +231,5 @@ parts](../oracles/layout/README.md#how-it-captures).
 ## Next
 
 - [Switch on a planted bug](bugs.md) and see if the oracle finds it
-- [Write a spec file](../oracles/layout/README.md#spec-files)
+- [Write a spec file](layout-format.md)
 - [Read what other oracles must prove](../oracles/README.md)

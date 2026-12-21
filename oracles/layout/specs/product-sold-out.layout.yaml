@@ -1,0 +1,17 @@
+# A product that can't be bought: a sold-out label and "Notify me".
+# See product.layout.yaml for what every product page has.
+version: 0
+name: product-sold-out
+state-of: product
+precondition: { visible: [$bar, $notify-me], absent: $add-to-cart }
+
+elements:
+  $page: { test-id: "product-scroll", scrolls: true }
+  $sold-out: { test-id: "product-sold-out" }
+  $bar: { test-id: "product-bar" }
+  $notify-me: { test-id: "notify-me" }
+  $add-to-cart?: { test-id: "add-to-cart" }
+
+rules:
+  sold-out-looks-like-error: { expect: $sold-out, text-color: color.danger }
+  notify-action: { expect: $notify-me, inside: $bar }

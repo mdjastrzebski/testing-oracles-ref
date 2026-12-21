@@ -6,17 +6,19 @@ import type { Rect } from '../src/capture/format.ts';
 import { genericRules } from '../src/rules/generic.ts';
 import { textFit } from '../src/rules/text-fit.ts';
 import { loadSample } from '../src/sample.ts';
-import { overlap, toScreen, type Element, type Screen } from '../src/screen.ts';
-import { appliesTo, loadSpecs, specRules } from '../src/spec.ts';
+import { classifyElements, overlap, toScreen, WHOLE, type Element, type Screen } from '../src/screen.ts';
+import { appliesTo, specRules } from '../src/spec-rules.ts';
+import { loadSpecs } from '../src/spec.ts';
 import { loadDesign } from '../src/design.ts';
 
 const root = new URL('..', import.meta.url).pathname;
-const specs = loadSpecs(`${root}specs`);
 const design = await loadDesign(`${root}design.yaml`);
+const specs = loadSpecs(`${root}specs`, design);
 const samples = readdirSync(`${root}samples`).map((file) => file.replace('.json', ''));
 
-/** Every finding on a screen, as `rule: elements`. */
+/** Every finding on a screen, as `rule: elements`. Boxes may have changed, so it works out visibility again. */
 function findings(screen: Screen) {
+  classifyElements(screen);
   const rules = [...genericRules, textFit(design), ...specs.filter((spec) => appliesTo(spec, screen)).flatMap((spec) => specRules(spec, design))];
   return rules.flatMap((rule) => rule.check(screen).findings.map((f) => `${f.rule}: ${Object.keys(f.elements).join(', ')}`));
 }
@@ -65,7 +67,7 @@ test('generic: the clear button iOS draws in a text field is not the app\'s to s
   const screen = toScreen(loadSample('cart-full-keyboard').snapshot);
   const field = screen.elements.find((e) => e.id === 'promo-input')!;
   const box = { x: field.box.x + 5, y: field.box.y + 5, width: 18, height: 18 };
-  const clear: Element = { kind: 'button', label: 'Clear text', box, focused: false, disabled: false, selected: false, checked: false, parent: field };
+  const clear: Element = { kind: 'button', label: 'Clear text', box, focused: false, disabled: false, selected: false, checked: false, parent: field, seen: WHOLE };
   screen.elements.push(clear);
   const touch = () => findings(screen).filter((f) => f.startsWith('touch-target'));
   assert.deepEqual(touch(), []);
@@ -81,21 +83,37 @@ test('generic: the keyboard over the field being typed in', () => {
 });
 
 test('spec: amounts that are not aligned', () => {
-  includes(broken('cart-full-discount', 'cart-shipping', (box) => ({ x: box.x - 40 })), 'cart: align-right');
+  includes(broken('cart-full-discount', 'cart-shipping', (box) => ({ x: box.x - 40 })), 'cart/summary-column (align)');
 });
 
+const moved = (dx: number, dy: number) => (box: Rect) => ({ x: box.x + dx, y: box.y + dy });
+for (const [what, sample, id, change, rule] of [
+  ['uneven gaps in the summary', 'cart-full-discount', 'cart-shipping', moved(0, 4), 'cart/summary-column (gap)'],
+  ['a checkout button that is off centre', 'cart-full-discount', 'cart-checkout', moved(6, 0), 'cart/checkout-is-centred (align)'],
+  ['a promo button that is lower than its field', 'cart-full-keyboard', 'promo-apply', moved(0, 5), 'cart/promo-row (align)'],
+  ['a Remove button that has slipped down', 'cart-full-discount', 'cart-line-p13-remove', moved(0, 5), 'cart/line-controls (align)'],
+  ['a heart that is lower than the name', 'product-sold-out-end', 'wishlist-toggle', moved(0, 8), 'product/title-row (align)'],
+  ['a quantity that is not level with its buttons', 'android-product-all-bugs', 'product-quantity-value', moved(0, 6), 'product-in-stock/stepper-row (align)'],
+] as const) {
+  test(`spec: ${what}`, () => {
+    assert.ok(!findings(toScreen(loadSample(sample).snapshot)).some((finding) => finding.startsWith(rule)), 'the sample itself is right');
+    includes(broken(sample, id, change), `${rule}: `);
+  });
+}
+
 test('spec: uneven stepper buttons that are still big enough', () => {
-  includes(broken('cart-full-discount', 'cart-line-p01-M-quantity-decrease', () => ({ width: 48 })), 'same-size');
+  includes(broken('cart-full-discount', 'cart-line-p01-M-quantity-decrease', () => ({ width: 48 })), 'cart/stepper-buttons-match');
 });
 
 test('spec: the cart list running under the summary', () => {
-  includes(broken('cart-large-text', 'cart-list', (box) => ({ height: box.height + 60 })), 'cart: stacked [cart-list, cart-summary, $tab-bar]');
+  includes(broken('cart-large-text', 'cart-list', (box) => ({ height: box.height + 60 })), 'cart/summary-between-list-and-tabs (column): cart-list, cart-summary, $system.tab-bar');
 });
 
-test('a missing element is reported as not checked, not as fine', () => {
+test('spec: a missing amount is found, and the rule about it is not checked', () => {
   const screen = toScreen(loadSample('cart-full-discount').snapshot);
   screen.elements = screen.elements.filter((e) => e.id !== 'cart-shipping');
-  const rule = specs.flatMap((spec) => specRules(spec, design)).find((r) => r.name.includes('align-right'))!;
+  assert.deepEqual(findings(screen), ['cart: $shipping: cart-shipping']);
+  const rule = specs.flatMap((spec) => specRules(spec, design)).find((r) => r.name === 'cart/summary-column (align)')!;
   assert.deepEqual(rule.check(screen), { findings: [], notChecked: 'no cart-shipping' });
 });
 
@@ -180,7 +198,11 @@ test('android: a control that is partly scrolled away is not too small', () => {
   button.box = { ...button.box, height: 10 };
   const touch = (found: string[]) => found.filter((finding) => finding.startsWith('touch-target') || finding.includes('-size'));
   assert.notDeepEqual(touch(findings(screen)), []);
-  button.cut = { width: false, height: true };
+  // Partly scrolled away at the bottom of the list, so its height says nothing.
+  const list = screen.elements.find((e) => e.id === 'cart-list')!;
+  button.scroller = list;
+  list.hides = { above: false, below: true };
+  button.box = { ...button.box, y: list.box.y + list.box.height - 10 };
   assert.deepEqual(touch(findings(screen)), []);
 });
 
@@ -191,7 +213,7 @@ test('a row with a missing element does not hide problems in the rows after it',
   screen.elements = screen.elements.filter((e) => e !== first);
   const last = others.at(-1)!;
   last.box = { ...last.box, x: 380 };
-  includes(findings(screen), `inside [remove, $self]: ${last.id}`);
+  includes(findings(screen), `cart/line-holds-content (inside): ${last.id}`);
 });
 
 test('generic: content that is too short to scroll out from under the header', () => {
@@ -218,7 +240,7 @@ test('generic: a title and the title of the sheet over it are on two screens', (
   const bar = screen.elements.find((e) => e.kind === 'navigation-bar')!;
   const title = screen.elements.find((e) => e.parent === bar && e.kind === 'text')!;
   const add = (parent: Element, kind: string, box: Rect): Element => {
-    const element: Element = { kind, label: 'Sheet', box, focused: false, disabled: false, selected: false, checked: false, parent };
+    const element: Element = { kind, label: 'Sheet', box, focused: false, disabled: false, selected: false, checked: false, parent, seen: WHOLE };
     screen.elements.push(element);
     return element;
   };
@@ -230,8 +252,22 @@ test('generic: a title and the title of the sheet over it are on two screens', (
   assert.notDeepEqual(overlaps(), []);
 });
 
-test('spec: amounts cut off at a large text size', () => {
-  includes(findings(toScreen(loadSample('android-cart-large-text-clipped').snapshot)), 'same-height');
+test('generic: summary rows cut off at a large text size, on Android', () => {
+  // The rows are 22 dp. Captions need 23 at this size, which the other rows pass within the tolerance.
+  includes(findings(toScreen(loadSample('android-cart-large-text-clipped').snapshot)), 'text-fit: cart-total');
+});
+
+test('generic: summary rows cut off at a large text size, on iOS, with the saved text size', () => {
+  // The bug's rows are 22 pt high, and iOS reports the texts cut to that.
+  const clipped = (textSize?: string) => {
+    const { snapshot } = loadSample('cart-large-text');
+    const screen = toScreen(textSize ? { ...snapshot, textSize } : snapshot);
+    for (const element of screen.elements) if (element.kind === 'text' && element.box.y > 580 && element.box.y < 720) element.box = { ...element.box, height: 22 };
+    return findings(screen).filter((finding) => finding.startsWith('text-fit'));
+  };
+  includes(clipped('accessibility-medium'), 'text-fit: cart-subtotal');
+  // Without it, the six cut rows outvote the rest, and their height passes for another text size.
+  assert.deepEqual(clipped(), []);
 });
 
 test('generic: a text that is wider than its box', () => {
@@ -243,18 +279,10 @@ test('generic: the same at a large text size', () => {
 });
 
 test('spec: a product name cut by the box around it', () => {
-  includes(findings(toScreen(loadSample('catalog-names-clipped').snapshot)), 'inside [name, name-box]');
+  includes(findings(toScreen(loadSample('catalog-names-clipped').snapshot)), 'catalog/name-fits-its-box');
 });
 
 test('spec: a stretched photo', () => {
-  includes(findings(toScreen(loadSample('android-product-all-bugs').snapshot)), 'aspect-ratio [product-image]: product-image');
-  includes(broken('product-sold-out-end', 'product-image', (box) => ({ height: box.height / 1.5 })), 'aspect-ratio');
-});
-
-test('android: an element at the top of a page is only cut when the page is scrolled', () => {
-  const { snapshot } = loadSample('android-product-all-bugs');
-  const cut = (hiddenContentAbove: boolean) =>
-    toScreen({ ...snapshot, nodes: snapshot.nodes.map((node) => (node.identifier === 'product-scroll' ? { ...node, hiddenContentAbove } : node)) }).elements.find((e) => e.id === 'product-image')!.cut!.height;
-  assert.equal(cut(false), false);
-  assert.equal(cut(true), true);
+  includes(findings(toScreen(loadSample('android-product-all-bugs').snapshot)), 'product/photo-is-square (aspect-ratio): product-image');
+  includes(broken('product-sold-out-end', 'product-image', (box) => ({ height: box.height / 1.5 })), 'product/photo-is-square');
 });

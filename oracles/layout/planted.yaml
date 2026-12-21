@@ -5,7 +5,10 @@
 # not-on    Platforms where the bug does not show, so it is not counted there.
 # found-by  A bug counts as found when one of these rules has a finding on one of these
 #           elements. `rule` is the start of a rule's name. `*` in `on` is any text.
-#           `saying` is a part of the message, for a bug that can be on any element.
+#           `data` picks findings by what the rule measured, as in the finding's `data`:
+#           a map needs only the fields it names, a list must be equal, `*` in a text is
+#           any text. What any screen with the finding measured counts. Messages are for
+#           people and are never matched, so they can be reworded.
 # explains  Other findings that the bug causes. They do not prove it, and are not unexpected either.
 
 card-name-clipped:
@@ -13,14 +16,14 @@ card-name-clipped:
   kind: Clipping
   found-by:
     - { rule: text-fit, on: product-card-*-name }
-    - { rule: "catalog: product-card-*: inside", on: product-card-*-name-box }
+    - { rule: catalog/name-fits-its-box (inside), on: product-card-*-name-box }
 card-price-overlap:
   what: Prices are drawn over product names
   kind: Overlap
   found-by:
     - { rule: overlap, on: product-card-*-price }
   explains:
-    - { rule: "catalog: product-card-*: stacked", on: product-card-*-price }
+    - { rule: catalog/card-text (column), on: product-card-*-price }
 card-price-truncated:
   what: Prices in PLN end in "…"
   kind: Truncation
@@ -37,7 +40,7 @@ image-stretched:
   what: The product photo is squashed
   kind: Distortion
   found-by:
-    - { rule: "product: aspect-ratio", on: product-image }
+    - { rule: product/photo-is-square (aspect-ratio), on: product-image }
 cart-row-overflow:
   what: A long name pushes Remove off-screen
   kind: Off-screen
@@ -49,15 +52,16 @@ cart-row-overflow:
     - { rule: off-screen, on: 'text "✕"' }
     - { rule: touch-target, on: cart-line-*-remove }
     - { rule: text-fit, on: cart-line-*-name }
-    - { rule: "cart: cart-line-*: inside", on: cart-line-* }
+    - { rule: cart/line-holds-content (inside), on: cart-line-* }
+    - { rule: cart/line-buttons-are-tappable (min-size), on: cart-line-*-remove }
 tiny-decrease:
   what: The "−" button is too small to tap
   kind: Touch target
   found-by:
     - { rule: touch-target, on: "*-quantity-decrease" }
   explains:
-    - { rule: "cart: cart-line-*: same-size", on: "*-quantity-decrease" }
-    - { rule: "cart: cart-line-*: min-size", on: "*-quantity-decrease" }
+    - { rule: cart/stepper-buttons-match (same), on: "*-quantity-decrease" }
+    - { rule: cart/line-buttons-are-tappable (min-size), on: "*-quantity-decrease" }
 summary-label-truncated:
   what: German summary labels end in "…"
   kind: Truncation
@@ -111,7 +115,35 @@ large-text-clipped:
   what: Summary rows are cut off at large text sizes
   kind: Clipping
   found-by:
-    - { rule: "cart: cart-line-*: same-height", on: cart-subtotal }
+    - { rule: text-fit, on: cart-subtotal }
+    - { rule: text-fit, on: cart-shipping }
+    - { rule: text-fit, on: cart-total }
+  explains:
+    - { rule: text-fit, on: 'text "Subtotal"' }
+    - { rule: text-fit, on: 'text "Shipping"' }
+    - { rule: text-fit, on: 'text "Total"' }
+    # Rows of a fixed height leave uneven gaps, at any text size.
+    - { rule: cart/summary-column (gap), on: cart-subtotal }
+    # The rows keep their height at every text size.
+    - { rule: cart/summary-grows-with-text (scales-with-text), on: cart-* }
+remove-slipped:
+  what: Remove sits below the quantity controls
+  kind: Alignment
+  found-by:
+    - { rule: cart/line-controls (align), on: cart-line-*-remove }
+summary-uneven:
+  what: Shipping sits too close to the subtotal
+  kind: Spacing
+  found-by:
+    # The smallest gap. Fixed-height rows alone can make this the largest.
+    - { rule: cart/summary-column (gap), on: cart-shipping, data: { smallest: { between: [cart-subtotal, cart-shipping] } } }
+    # With a promo code the discount row sits between the two.
+    - { rule: cart/summary-column (gap), on: cart-shipping, data: { smallest: { between: [cart-discount, cart-shipping] } } }
+heart-slipped:
+  what: The wishlist heart sits below the top of the product name
+  kind: Alignment
+  found-by:
+    - { rule: product/title-row (align), on: wishlist-toggle }
 description-faint:
   what: The product description is too pale
   kind: Contrast
@@ -130,34 +162,35 @@ button-label-faint:
     - { rule: contrast, on: add-to-cart }
   explains:
     # The bug shows on every blue button, each with a text of its own.
-    - { rule: contrast, on: "*", saying: "is #8FB0FF on" }
+    - { rule: contrast, on: "*", data: { text: "#8FB0FF" } }
 dark-bar-light:
   what: The product bar stays white in dark mode
   kind: Wrong colour
   found-by:
-    - { rule: "product: background", on: product-bar }
+    - { rule: product/bar-is-surface (background), on: product-bar }
   explains:
     - { rule: contrast, on: product-added }
 checkout-wrong-color:
   what: The checkout button is green, not blue
   kind: Wrong colour
   found-by:
-    - { rule: "cart: background", on: cart-checkout }
+    - { rule: cart/checkout (background), on: cart-checkout }
 low-stock-wrong-color:
   what: The low-stock warning is green
   kind: Wrong colour
   found-by:
-    - { rule: "product: text-color", on: product-low-stock }
+    - { rule: product/low-stock-looks-like-warning (text-color), on: product-low-stock }
 promo-error-gray:
   what: The promo code error is grey, not red
   kind: Wrong colour
   found-by:
-    - { rule: "cart: text-color", on: promo-error }
+    - { rule: cart/promo-error-looks-like-error (text-color), on: promo-error }
 chip-selection-hidden:
   what: The selected category looks like the others
   kind: Wrong colour
   found-by:
-    - { rule: "catalog: category-*: background", on: category-* }
+    - { rule: catalog/category-shows-selection (background), on: category-* }
   explains:
-    - { rule: "catalog: category-*: text-color", on: category-* }
-    - { rule: "product: size-*:", on: size-* }
+    - { rule: catalog/category-shows-selection (text-color), on: category-* }
+    - { rule: product/size-shows-selection (background), on: size-* }
+    - { rule: product/size-shows-selection (text-color), on: size-* }

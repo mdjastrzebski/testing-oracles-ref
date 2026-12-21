@@ -25,7 +25,7 @@ export function saveSample(dir: string, title: string, step: number, name: strin
   const { info, records } = readRun(dir);
   const record = records.find((r) => r.step === step && info.tests[r.attemptId]!.title.includes(title));
   if (!record || !('snapshot' in record)) throw new Error(`${dir} has no screen at step ${step} of "${title}"`);
-  const { nodes, viewport, keyboard, appBundleId, androidSnapshot, textSize } = record.snapshot;
+  const { nodes, viewport, keyboard, appBundleId, androidSnapshot, coordinates, textSize } = record.snapshot;
   const fields = nodes.map((node) => {
     const { ref: _ref, pid: _pid, ...rest } = node as typeof node & { ref?: string; pid?: number };
     return JSON.stringify(rest);
@@ -36,6 +36,7 @@ export function saveSample(dir: string, title: string, step: number, name: strin
     keyboard,
     ...(textSize ? { textSize } : {}),
     ...(androidSnapshot ? { appBundleId, androidSnapshot: { pixelDensity: androidSnapshot.pixelDensity } } : {}),
+    ...(coordinates?.unit ? { coordinates: { unit: coordinates.unit } } : {}),
   }).slice(1, -1);
   // One node per line, so a diff shows which elements changed.
   writeFileSync(path(name), `{${head},\n"snapshot":{${around ? `${around},` : ''}"nodes":[\n${fields.join(',\n')}\n]}}\n`);

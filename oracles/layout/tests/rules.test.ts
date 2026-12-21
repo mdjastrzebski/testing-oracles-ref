@@ -178,6 +178,27 @@ test('android: boxes are in dp and only the app counts', () => {
   assert.ok(screen.header && screen.tabBar, 'the app bar and the tab bar are found');
 });
 
+test('android: a capture already in dp is not scaled again', () => {
+  const { snapshot } = loadSample('android-cart');
+  const density = snapshot.androidSnapshot!.pixelDensity!;
+  const dp = (rect: Rect): Rect => ({ x: rect.x / density, y: rect.y / density, width: rect.width / density, height: rect.height / density });
+  const inDp = {
+    ...snapshot,
+    coordinates: { unit: 'dp', pixelDensity: density },
+    nodes: snapshot.nodes.map((node) => (node.rect ? { ...node, rect: dp(node.rect) } : node)),
+    ...(snapshot.keyboard?.frame ? { keyboard: { ...snapshot.keyboard, frame: dp(snapshot.keyboard.frame) } } : {}),
+  };
+  assert.deepEqual(toScreen(inDp).box, toScreen(snapshot).box);
+  assert.deepEqual(findings(toScreen(inDp)), findings(toScreen(snapshot)));
+});
+
+test('android: a clean catalog from agent-device 0.22.6, with boxes in dp and `tab` kinds', () => {
+  const screen = toScreen(loadSample('android-catalog-dp').snapshot);
+  assert.equal(Math.round(screen.box.width), 411);
+  assert.ok(screen.header && screen.tabBar, 'the app bar and the tab bar are found');
+  assert.deepEqual(findings(screen), []);
+});
+
 test('android: controls past the side of the screen, cut or completely hidden', () => {
   const found = findings(toScreen(loadSample('android-product-all-bugs').snapshot));
   includes(found, 'off-screen: size-44');

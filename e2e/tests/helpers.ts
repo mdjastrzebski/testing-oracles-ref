@@ -112,7 +112,7 @@ async function clearView(screen: Screen, view: Locator, target: Locator, barId?:
     const bar = barId ? await boxOf(screen.getByTestId(barId)) : null;
     const top = Math.max(area.y, header ? header.y + header.height : 0);
     const bottom = Math.min(area.y + area.height, bar ? bar.y : Infinity);
-    // Boxes are in points on iOS and in pixels on Android.
+    // Boxes are in points on iOS and in dp on Android (pixels before the December 19 nightly).
     const unit = area.width / 390;
     const margin = 12 * unit;
     let shift = 0; // content moves this much; negative is up

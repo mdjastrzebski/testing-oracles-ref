@@ -9,7 +9,8 @@ import type { RawNode, RawSnapshot, Rect } from './capture/format.ts';
  * show, so a box may be smaller than its element; see `Screen.trimmed`.
  */
 export function fromAndroid(snapshot: RawSnapshot): RawSnapshot {
-  const density = snapshot.androidSnapshot?.pixelDensity;
+  // agent-device can send boxes in dp already, and still says the density.
+  const density = snapshot.coordinates?.unit === 'dp' ? 1 : snapshot.androidSnapshot?.pixelDensity;
   if (!density) throw new Error('the Android capture does not say its pixel density');
   const scale = (rect: Rect): Rect => ({
     x: rect.x / density,
@@ -41,6 +42,9 @@ export const SIDEWAYS = 'horizontalscrollview';
 
 function kindOf(node: RawNode, window: RawNode): string {
   const kind = node.kind ?? 'other';
+  // agent-device 0.22.6 calls these `tab` and `scroll-area`; earlier ones, a group with the Tab role and `horizontalscrollview`.
+  if (kind === 'tab') return 'button';
+  if (node.type === 'android.widget.HorizontalScrollView') return SIDEWAYS;
   // Icon fonts draw icons as text, with characters from Unicode's private use area.
   if (kind === 'text' && node.label && /^\p{Co}+$/u.test(node.label)) return 'image';
   if (kind !== 'group') return kind;

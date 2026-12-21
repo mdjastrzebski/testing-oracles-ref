@@ -47,8 +47,10 @@ export interface RawSnapshot {
   viewport?: { width: number; height: number };
   keyboard?: { kind: string; frame?: Rect };
   appBundleId?: string;
-  /** Only Android captures have it. Their boxes are in pixels. */
+  /** Only Android captures have it. Their boxes are in pixels, unless `coordinates` says dp. */
   androidSnapshot?: { pixelDensity?: number };
+  /** The unit of the boxes, when agent-device converted them: `dp` on Android from 0.22.6. */
+  coordinates?: { unit?: string; pixelDensity?: number };
   /** The phone's text size setting, which the capture adds: a factor on Android, such as `1.5`, a category on iOS, such as `accessibility-medium`. */
   textSize?: string;
 }

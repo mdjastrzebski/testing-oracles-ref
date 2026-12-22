@@ -32,6 +32,11 @@ test('[P2] write a review and see it on the product', P2, async ({ context, scre
   await review.fill('review-body', 'Light, comfy and they look great with jeans.');
   await review.tap('review-submit');
 
+  // WORKAROUND (scroll-during-transition): e2e does not wait for a closing
+  // screen. A scroll that starts too early misses the summary, swipes away
+  // from it, and never turns back. See e2e-inc/e2e#3212.
+  await expect(screen.getByTestId('review-form')).toBeHidden();
+  await expect(screen.getByTestId('product-scroll')).toBeVisible();
   await product.scrollTo('reviews-summary', 'up');
   await expect(screen.getByTestId('reviews-summary')).toHaveText('4.5 out of 5 · 4 reviews');
   // New reviews get ids from r100 plus the number of reviews (6 seeded).

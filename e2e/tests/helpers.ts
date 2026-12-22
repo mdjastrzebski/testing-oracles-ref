@@ -95,6 +95,43 @@ async function boxOf(target: Locator) {
 }
 
 /**
+ * Screens with a fill since the last settled action, so the keyboard may
+ * still be opening and moving the content.
+ */
+const filled = new WeakSet<Screen>();
+
+/**
+ * WORKAROUND (settle-after-fill): after a fill, e2e waits at most 500 ms for
+ * the screen, and the iOS keyboard can start to open later than that. It can
+ * still be sliding over the next target, or shifting it, when that target is
+ * read. Waits until the box holds for three reads in a row; false if the node
+ * went off screen, for example under the keyboard.
+ * Remove when e2e waits for the keyboard after a fill (e2e-inc/e2e#3219).
+ */
+async function untilStill(target: Locator) {
+  let last: string | null = null;
+  let same = 0;
+  for (let i = 0; i < 20 && same < 2; i++) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, 150));
+    const box = await boxOf(target);
+    // Compare the numbers: agent-device returns the keys in a random order.
+    const now = box && [box.x, box.y, box.width, box.height].join();
+    same = i > 0 && now === last ? same + 1 : 0;
+    last = now;
+  }
+  return last !== null;
+}
+
+/**
+ * Taps a node right after a fill outside `within`, once the keyboard has
+ * stopped moving it. WORKAROUND (settle-after-fill), see `untilStill`.
+ */
+export async function tapAfterFill(target: Locator) {
+  await untilStill(target);
+  await target.tap();
+}
+
+/**
  * Moves a node fully into the part of the scroll view that nothing covers:
  * below the navigation header (translucent on iOS 26+, content scrolls under
  * it) and above a sticky bar or the view's bottom. e2e counts a node that
@@ -138,7 +175,9 @@ async function clearView(screen: Screen, view: Locator, target: Locator, barId?:
 /**
  * Actions on one screen that scroll its scroll view to the node first:
  * `within(screen, 'checkout').fill('checkout-card', '4242…')`. Taps work
- * while the keyboard is up, so nothing dismisses it.
+ * while the keyboard is up, so nothing dismisses it. Nothing here waits for a
+ * scroll to end: e2e does that before it acts on a node. Only the first action
+ * after a fill waits, for the keyboard.
  */
 export function within(screen: Screen, name: ScreenName) {
   const view = screen.getByTestId(scrollViews[name]);
@@ -146,8 +185,17 @@ export function within(screen: Screen, name: ScreenName) {
 
   async function scrollTo(testId: string, direction: 'up' | 'down' = 'down') {
     const target = screen.getByTestId(testId);
-    await view.scrollUntilVisible(target, { direction });
-    if (await clearView(screen, view, target, bar)) return target;
+    // WORKAROUND (settle-after-fill): the keyboard may still cover a node that
+    // just read as visible; then scroll on to it.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await view.scrollUntilVisible(target, { direction });
+      if (!(await clearView(screen, view, target, bar))) continue;
+      if (!filled.has(screen)) return target;
+      if (!(await untilStill(target))) continue;
+      filled.delete(screen);
+      // The keyboard may have moved the node partly under an edge.
+      if (await clearView(screen, view, target, bar)) return target;
+    }
     throw new Error(`${testId} does not stay in view in ${scrollViews[name]}`);
   }
 
@@ -157,7 +205,17 @@ export function within(screen: Screen, name: ScreenName) {
       await (await scrollTo(testId, direction)).tap();
     },
     async fill(testId: string, value: string) {
-      await (await scrollTo(testId)).fill(value);
+      try {
+        await (await scrollTo(testId)).fill(value);
+      } catch (error) {
+        // Moving focus to a field with another keyboard type (text to number
+        // pad) re-lays out the form, and the focusing tap now and then lands
+        // where the field just was. agent-device then reads the field back
+        // empty; like a user, tap it again.
+        if (!String(error).includes('read-back did not match')) throw error;
+        await (await scrollTo(testId)).fill(value);
+      }
+      filled.add(screen);
     },
   };
 }

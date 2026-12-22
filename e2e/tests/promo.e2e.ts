@@ -1,12 +1,12 @@
 import { test } from '@e2e-dev/mobile';
 import { expect, type Screen } from 'e2e';
 
-import { addProductToCart, fillPayment, goToCheckout, placeOrder, products, start } from './helpers.ts';
+import { addProductToCart, fillPayment, goToCheckout, placeOrder, products, start, tapAfterFill } from './helpers.ts';
 import { P2 } from './priority.ts';
 
 async function applyCode(screen: Screen, code: string) {
   await screen.getByTestId('promo-input').fill(code);
-  await screen.getByTestId('promo-apply').tap();
+  await tapAfterFill(screen.getByTestId('promo-apply'));
 }
 
 test('[P2] promo codes: invalid, expired, minimum spend, then a valid code', P2, async ({ context, screen }) => {

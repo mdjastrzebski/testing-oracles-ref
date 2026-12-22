@@ -34,7 +34,7 @@ const POLL_MS = 100;
  * the next action captures the screen anyway. Tests also scroll again while
  * the content still glides, so there would be nothing at rest to capture.
  */
-const SCROLLS = new Set(['swipe', 'scrollTo', 'swipeTo']);
+const SCROLLS = new Set(['swipe', 'scrollTo', 'swipeTo', 'scrollIntoView']);
 
 /** Actions that put the focus or text in a field, so where the field is right after them is where the user types. */
 const TYPES = new Set(['fill', 'clear', 'focus', 'type']);
@@ -211,7 +211,10 @@ function captureHandle(base: MobileHandle, id: string, dir: string): MobileHandl
       }
     },
     async perform(ref, action, operation) {
-      if (!SCROLLS.has(action.kind) && (await capture(action.kind)) && ref.id !== ROOT_ID) {
+      // e2e ends every `scrollUntilVisible` with a `scrollIntoView`, also when nothing has to move. The screen
+      // is still at rest then, unless a swipe came first, and it is the last look at the field before it may move.
+      const atRest = !SCROLLS.has(action.kind) || (action.kind === 'scrollIntoView' && !attempt.scrolledSinceAction);
+      if (atRest && (await capture(action.kind)) && ref.id !== ROOT_ID) {
         // Our capture made agent-device forget the element e2e had found. This
         // is how an engine asks e2e to find it again; it then calls us back.
         throw new EngineError('NODE_STALE', 'the layout oracle captured the screen', { retryable: true });

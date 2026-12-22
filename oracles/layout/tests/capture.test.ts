@@ -205,6 +205,37 @@ describe('the keyboard over a field, after', { concurrency: true }, () => {
     assert.ok(!unchecked['under-keyboard (card)'] && !unchecked['under-keyboard'], 'card was checked before the scroll');
   });
 
+  // e2e ends every `scrollUntilVisible` with a `scrollIntoView`, also when nothing has to move.
+  test('typing, then a scrollIntoView that moves the field: not a finding', async () => {
+    const { covered, scrolled } = await run(async ({ perform }) => {
+      await perform('fill', { focus: 'expiry', expiry: 310 });
+      await perform('scrollIntoView', { expiry: COVERED });
+      await perform('tap');
+    });
+    assert.deepEqual(scrolled, ['fill: false', 'scrollIntoView: false', 'tap: true']);
+    assert.deepEqual(covered, []);
+  });
+
+  test('typing, then a scrollIntoView: found on the screen before it', async () => {
+    const { covered } = await run(async ({ perform }) => {
+      await perform('fill', { focus: 'expiry', expiry: COVERED });
+      await perform('scrollIntoView', { expiry: 500 });
+      await perform('tap');
+    });
+    assert.deepEqual(covered, ['scrollIntoView: the keyboard covers 42 pt of expiry while it is being typed in']);
+  });
+
+  test('a scrollIntoView that ends a swipe: part of the same scroll', async () => {
+    const { covered, scrolled } = await run(async ({ perform }) => {
+      await perform('fill', { focus: 'expiry' });
+      await perform('swipe', { expiry: 500 });
+      await perform('scrollIntoView', { expiry: COVERED });
+      await perform('tap');
+    });
+    assert.deepEqual(scrolled, ['fill: false', 'tap: true']);
+    assert.deepEqual(covered, []);
+  });
+
   test('a scroll, then typing again on the very same screen: found', async () => {
     const { covered, scrolled } = await run(async ({ perform, type }) => {
       await perform('fill', { focus: 'expiry' });

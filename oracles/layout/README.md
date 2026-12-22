@@ -196,7 +196,9 @@ with a colour covers both. Reports say "pt" for points on iOS and dp on Android.
 ## How it captures
 
 `withLayoutCapture` wraps the e2e engine in `e2e.config.ts`. It reads the
-screen before every action except scrolling, and at the end of each test. It
+screen before every action except scrolling, and at the end of each test. The
+one scroll it does read the screen before is e2e's `scrollIntoView`, when no
+swipe came first: e2e sends it even when nothing has to move. It
 first waits until the screen has held still for half a second, as iOS reports
 leftovers of the previous screen until an animation ends.
 

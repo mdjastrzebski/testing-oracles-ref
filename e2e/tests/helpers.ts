@@ -168,6 +168,9 @@ async function clearView(screen: Screen, view: Locator, target: Locator, barId?:
       to: { x, y: Math.round(mid + drag / 2) },
       duration: 800,
     });
+    // The content can glide on after the drag, and e2e waits for that only
+    // before it acts on a node, not before it reads a box.
+    await untilStill(target);
   }
   return (await boxOf(target)) !== null;
 }
@@ -175,9 +178,9 @@ async function clearView(screen: Screen, view: Locator, target: Locator, barId?:
 /**
  * Actions on one screen that scroll its scroll view to the node first:
  * `within(screen, 'checkout').fill('checkout-card', '4242…')`. Taps work
- * while the keyboard is up, so nothing dismisses it. Nothing here waits for a
- * scroll to end: e2e does that before it acts on a node. Only the first action
- * after a fill waits, for the keyboard.
+ * while the keyboard is up, so nothing dismisses it. `clearView` waits for its
+ * own drags to end; e2e does that for other scrolls before it acts on a node.
+ * The first action after a fill also waits, for the keyboard.
  */
 export function within(screen: Screen, name: ScreenName) {
   const view = screen.getByTestId(scrollViews[name]);

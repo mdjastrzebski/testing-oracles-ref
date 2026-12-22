@@ -1,9 +1,7 @@
-import type { Device } from '@e2e-dev/mobile';
+import type { MobileContext } from '@e2e-dev/mobile';
 import { expect, type Screen } from 'e2e';
 
 import { launchArguments } from '../launch-arguments.ts';
-
-export const BUNDLE_ID = 'dev.testingoracles.shop';
 
 /** Seeded products used across journeys. Prices are USD. */
 export const products = {
@@ -32,33 +30,26 @@ export const cards = {
   insufficientFunds: '4000000000009995',
 } as const;
 
-export function isAndroid(device: Device) {
-  return device.unstable_raw.platform === 'android';
-}
-
 /**
  * Starts the app on fresh seed data. The app reads `-user` and `-orders`
- * when it builds its seed, so a test that needs them relaunches right after
- * the reset, before anything is saved. `largeText` sets the phone's text size
- * to its first accessibility size. Every test sets it, so none inherits it
- * from the one before. It is the phone's own setting, and not a launch
- * argument for this app, so the layout oracle can read it with each screen.
+ * when it builds its seed, so it clears saved data before the launch.
+ * `largeText` sets the phone's text size to its first accessibility size.
+ * Every test sets it, so none inherits it from the one before. It is the
+ * phone's own setting, and not a launch argument for this app, so the layout
+ * oracle can read it with each screen.
  */
 export async function start(
-  { app, device, screen }: { app: { clearState(): Promise<void> }; device: Device; screen: Screen },
+  context: MobileContext,
   { largeText, ...seed }: { user?: 'alex' | 'sam'; orders?: 'none'; largeText?: boolean } = {},
 ) {
-  const { client, selection } = device.unstable_raw;
+  const { app, screen, unstable_raw } = context;
+  const { client, selection } = unstable_raw;
   await client.settings.update({ ...selection, setting: 'text-size', state: largeText ? 'accessibility-medium' : 'large' });
-  await app.clearState();
-  if (seed.user || seed.orders) {
-    await device.openApp(BUNDLE_ID, { relaunch: true, launchArguments: { ...launchArguments, ...seed } });
-  }
+  await context.storage.clear();
+  await app.open({ launchArguments: { ...launchArguments, ...seed } });
   // Wait for the first screen: a deep link sent while the app is still
   // starting arrives before its router listens, and is dropped.
-  // The first read after a launch can take longer than an expect's default,
-  // and on CI's slow simulators often longer than 20 s.
-  await expect(screen.getByTestId('catalog-list')).toBeVisible({ timeout: process.env.CI ? 60_000 : 20_000 });
+  await expect(screen.getByTestId('catalog-list')).toBeVisible();
 }
 
 /**
@@ -110,12 +101,12 @@ async function boxOf(target: Locator) {
 const filled = new WeakSet<Screen>();
 
 /**
- * WORKAROUND (settle-after-fill): e2e 0.13.1 checks that a target has stopped
- * moving only after a swipe, not after a fill. The keyboard that a fill opens
- * can still be sliding over the next target, or shifting it, when that target
- * is read. Waits until the box holds for three reads in a row; false if the
- * node went off screen, for example under the keyboard.
- * Remove when e2e waits for the screen to settle after a fill.
+ * WORKAROUND (settle-after-fill): after a fill, e2e waits at most 500 ms for
+ * the screen, and the iOS keyboard can start to open later than that. It can
+ * still be sliding over the next target, or shifting it, when that target is
+ * read. Waits until the box holds for three reads in a row; false if the node
+ * went off screen, for example under the keyboard.
+ * Remove when e2e waits for the keyboard after a fill (e2e-inc/e2e#3219).
  */
 async function untilStill(target: Locator) {
   let last: string | null = null;
@@ -158,7 +149,7 @@ async function clearView(screen: Screen, view: Locator, target: Locator, barId?:
     const bar = barId ? await boxOf(screen.getByTestId(barId)) : null;
     const top = Math.max(area.y, header ? header.y + header.height : 0);
     const bottom = Math.min(area.y + area.height, bar ? bar.y : Infinity);
-    // Boxes are in points on iOS and in pixels on Android.
+    // Boxes are in points on iOS and in dp on Android (pixels before the December 19 nightly).
     const unit = area.width / 390;
     const margin = 12 * unit;
     let shift = 0; // content moves this much; negative is up
@@ -177,6 +168,9 @@ async function clearView(screen: Screen, view: Locator, target: Locator, barId?:
       to: { x, y: Math.round(mid + drag / 2) },
       duration: 800,
     });
+    // The content can glide on after the drag, and e2e waits for that only
+    // before it acts on a node, not before it reads a box.
+    await untilStill(target);
   }
   return (await boxOf(target)) !== null;
 }
@@ -184,9 +178,9 @@ async function clearView(screen: Screen, view: Locator, target: Locator, barId?:
 /**
  * Actions on one screen that scroll its scroll view to the node first:
  * `within(screen, 'checkout').fill('checkout-card', '4242…')`. Taps work
- * while the keyboard is up, so nothing dismisses it. Nothing here waits for a
- * scroll to end: patches/ makes e2e do that. Only the first action after a
- * fill waits, for the keyboard.
+ * while the keyboard is up, so nothing dismisses it. `clearView` waits for its
+ * own drags to end; e2e does that for other scrolls before it acts on a node.
+ * The first action after a fill also waits, for the keyboard.
  */
 export function within(screen: Screen, name: ScreenName) {
   const view = screen.getByTestId(scrollViews[name]);
@@ -233,9 +227,9 @@ export function within(screen: Screen, name: ScreenName) {
  * Opens a deep link. The first link into the app on a simulator makes iOS ask
  * "Open in “Shop”?"; like a user, the test taps Open.
  */
-export async function openLink({ device, screen }: { device: Device; screen: Screen }, url: string) {
-  await device.openLink(url);
-  if (isAndroid(device)) return;
+export async function openLink({ screen, unstable_raw }: MobileContext, url: string) {
+  await screen.navigate(url);
+  if (unstable_raw.platform === 'android') return;
   const open = screen.getByRole('button', 'Open');
   const asksBy = Date.now() + 2000;
   while (Date.now() < asksBy) {

@@ -4,8 +4,8 @@ import { expect } from 'e2e';
 import { addProductToCart, fillPayment, goToCheckout, openSettings, placeOrder, products, start } from './helpers.ts';
 import { P2 } from './priority.ts';
 
-test('[P2] switch to German, then browse and check out', P2, async ({ app, device, screen }) => {
-  await start({ app, device, screen }, { user: 'alex' });
+test('[P2] switch to German, then browse and check out', P2, async ({ context, screen }) => {
+  await start(context, { user: 'alex' });
   await openSettings(screen);
   await screen.getByTestId('settings-language-de').tap();
   await expect(screen.getByTestId('tab-cart')).toContainText('Warenkorb');
@@ -22,8 +22,8 @@ test('[P2] switch to German, then browse and check out', P2, async ({ app, devic
   await expect(screen.getByTestId('confirmation-heading')).toHaveText('Vielen Dank für Ihre Bestellung!');
 });
 
-test('[P2] dark mode with PLN prices in the cart', P2, async ({ app, device, screen }) => {
-  await start({ app, device, screen });
+test('[P2] dark mode with PLN prices in the cart', P2, async ({ context, screen }) => {
+  await start(context);
   await openSettings(screen);
   await screen.getByTestId('settings-appearance-dark').tap();
   await screen.getByTestId('settings-currency-PLN').tap();

@@ -4,8 +4,8 @@ import { expect } from 'e2e';
 import { openProduct, pickSize, products, start, within } from './helpers.ts';
 import { P0 } from './priority.ts';
 
-test('[P0] add to cart needs a size and keeps the chosen quantity', P0, async ({ app, device, screen }) => {
-  await start({ app, device, screen });
+test('[P0] add to cart needs a size and keeps the chosen quantity', P0, async ({ context, screen }) => {
+  await start(context);
   await openProduct(screen, products.tee.id);
 
   await screen.getByTestId('add-to-cart').tap();

@@ -4,11 +4,11 @@ import { expect } from 'e2e';
 import { addProductToCart, products, start } from './helpers.ts';
 import { P1 } from './priority.ts';
 
-test('[P1] the cart and the session survive an app restart', P1, async ({ app, device, screen }) => {
-  await start({ app, device, screen }, { user: 'alex' });
+test('[P1] the cart and the session survive an app restart', P1, async ({ context, screen }) => {
+  await start(context, { user: 'alex' });
   await addProductToCart(screen, products.mug.id);
 
-  await app.restart();
+  await context.app.open({ restart: true });
 
   await expect(screen.getByTestId('tab-cart')).toHaveAccessibleName(/Cart, 1 item\b/);
   await screen.getByTestId('tab-cart').tap();

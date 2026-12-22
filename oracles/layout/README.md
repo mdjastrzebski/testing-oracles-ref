@@ -196,7 +196,9 @@ with a colour covers both. Reports say "pt" for points on iOS and dp on Android.
 ## How it captures
 
 `withLayoutCapture` wraps the e2e engine in `e2e.config.ts`. It reads the
-screen before every action except scrolling, and at the end of each test. It
+screen before every action except scrolling, and at the end of each test. The
+one scroll it does read the screen before is e2e's `scrollIntoView`, when no
+swipe came first: e2e sends it even when nothing has to move. It
 first waits until the screen has held still for half a second, as iOS reports
 leftovers of the previous screen until an animation ends.
 
@@ -245,8 +247,8 @@ past the screen. What gives it away instead:
 | Cut by its card | A sliver, which `touch-target` finds when under 24 |
 | Partly scrolled away | It ends where the scroll view does, which says it has more to scroll to. Its size is then not checked |
 
-This depends on `device.unstable_raw` and on how engines are put together in
-e2e 0.26 and `@e2e-dev/mobile` 0.13. Check it when upgrading either.
+This depends on `context.unstable_raw` and on how engines are put together in
+e2e 0.27 and `@e2e-dev/mobile` 0.14. Check it when upgrading either.
 
 ## Changing it
 

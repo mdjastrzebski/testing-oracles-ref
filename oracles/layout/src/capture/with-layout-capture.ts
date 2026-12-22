@@ -34,7 +34,7 @@ const POLL_MS = 100;
  * the next action captures the screen anyway. Tests also scroll again while
  * the content still glides, so there would be nothing at rest to capture.
  */
-const SCROLLS = new Set(['swipe', 'scrollTo', 'swipeTo']);
+const SCROLLS = new Set(['swipe', 'scrollTo', 'swipeTo', 'scrollIntoView']);
 
 /** Actions that put the focus or text in a field, so where the field is right after them is where the user types. */
 const TYPES = new Set(['fill', 'clear', 'focus', 'type']);
@@ -44,14 +44,20 @@ type Snapshot = (options: { raw: true }) => Promise<RawSnapshot>;
 
 /** The parts of an e2e engine this wraps. e2e does not export the type of `mobile()`'s members. */
 interface WrappedEngine {
-  startAttempt(context: { attemptId: string }): Promise<void>;
-  endAttempt(context: unknown): Promise<void>;
+  start(options: unknown): Promise<{
+    launch(options: { id: string }): Promise<MobileHandle>;
+  }>;
+}
+
+interface MobileHandle {
+  dispose(options: unknown): Promise<void>;
   perform(ref: { id: string }, action: { kind: string }, operation: unknown): Promise<unknown>;
   /** Acts on a point instead of an element, such as `screen.swipe({ from, to })`. */
   performAt(point: unknown, action: { kind: string }, operation: unknown): Promise<unknown>;
   keyboard: Record<string, (...args: unknown[]) => Promise<unknown>>;
-  session: Record<string, (...args: unknown[]) => Promise<unknown>>;
-  fixtures: { device(context: unknown): unknown };
+  back(...args: unknown[]): Promise<unknown>;
+  openApp(...args: unknown[]): Promise<unknown>;
+  extend(step: unknown): { context: DeviceFixture };
 }
 
 interface DeviceFixture {
@@ -90,20 +96,33 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
   const base = engine as unknown as WrappedEngine;
   mkdirSync(dir, { recursive: true });
 
+  return {
+    ...base,
+    async start(options: unknown) {
+      const worker = await base.start(options);
+      const launch = worker.launch.bind(worker);
+      // Keep the worker instance and its prototype methods intact.
+      worker.launch = async (options) => captureHandle(await launch(options), options.id, dir);
+      return worker;
+    },
+  } as unknown as E;
+}
+
+function captureHandle(base: MobileHandle, id: string, dir: string): MobileHandle {
+  const attempt: Attempt = { id, step: 0, acted: false, fresh: false, last: '', lastScrolled: false, focus: '', scrolled: false, scrolledSinceAction: false };
   let snapshot: Snapshot | undefined;
   let screenshot: ((file: string) => Promise<unknown>) | undefined;
   let textSize: (() => Promise<string | undefined>) | undefined;
-  let attempt: Attempt | undefined;
 
   /** Captures the screen unless it was captured since the last action. */
   async function capture(before: string): Promise<boolean> {
-    if (!attempt || attempt.fresh) return false;
+    if (attempt.fresh) return false;
     const current = attempt;
     current.fresh = true;
     const common = { version: CAPTURE_VERSION, attemptId: current.id, step: current.step, before };
     let record: CaptureRecord;
     try {
-      if (!snapshot) throw new Error('the test does not use the `device` fixture, so there is no client to capture with');
+      if (!snapshot) throw new Error('mobile context was not initialized');
       let result = await snapshot({ raw: true });
       let seen = geometry(result);
       // The screen this test last saw at rest needs no second look.
@@ -160,7 +179,6 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
   }
 
   function acted(kind: string) {
-    if (!attempt) return;
     attempt.acted = true;
     attempt.fresh = false;
     if (SCROLLS.has(kind)) return;
@@ -170,22 +188,33 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
 
   /** Call it before the scroll, as one that fails may have moved the content too. */
   function scrolling(kind: string) {
-    if (attempt && SCROLLS.has(kind)) attempt.scrolled = attempt.scrolledSinceAction = true;
+    if (SCROLLS.has(kind)) attempt.scrolled = attempt.scrolledSinceAction = true;
   }
 
-  const wrapped: WrappedEngine = {
+  return {
     ...base,
-    async startAttempt(context) {
-      attempt = { id: context.attemptId, step: 0, acted: false, fresh: false, last: '', lastScrolled: false, focus: '', scrolled: false, scrolledSinceAction: false };
-      return base.startAttempt(context);
+    extend(step) {
+      const extension = base.extend(step);
+      const raw = extension.context.unstable_raw;
+      snapshot = (options) => raw.client.capture.snapshot(options);
+      // Match iOS display density so thin letters stay legible.
+      const size = raw.selection.platform === 'ios' ? { pixelDensity: 3 } : {};
+      screenshot = (file) => raw.client.capture.screenshot({ ...raw.selection, ...size, path: resolve(file), stabilize: false });
+      textSize = async () => (await raw.client.settings.update({ ...raw.selection, setting: 'text-size' })).platformValue;
+      return extension;
     },
-    async endAttempt(context) {
-      await capture('end');
-      attempt = undefined;
-      return base.endAttempt(context);
+    async dispose(options) {
+      try {
+        await capture('end');
+      } finally {
+        await base.dispose(options);
+      }
     },
     async perform(ref, action, operation) {
-      if (!SCROLLS.has(action.kind) && (await capture(action.kind)) && ref.id !== ROOT_ID) {
+      // e2e ends every `scrollUntilVisible` with a `scrollIntoView`, also when nothing has to move. The screen
+      // is still at rest then, unless a swipe came first, and it is the last look at the field before it may move.
+      const atRest = !SCROLLS.has(action.kind) || (action.kind === 'scrollIntoView' && !attempt.scrolledSinceAction);
+      if (atRest && (await capture(action.kind)) && ref.id !== ROOT_ID) {
         // Our capture made agent-device forget the element e2e had found. This
         // is how an engine asks e2e to find it again; it then calls us back.
         throw new EngineError('NODE_STALE', 'the layout oracle captured the screen', { retryable: true });
@@ -204,31 +233,10 @@ export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
       type: before('type', base.keyboard.type!),
       press: before('press', base.keyboard.press!),
     },
-    session: {
-      ...base.session,
-      back: before('back', base.session.back!),
-      // Until the test acts, the screen still belongs to the test before it.
-      restart: (...args) => (attempt?.acted ? before('restart', base.session.restart!)(...args) : base.session.restart!(...args)),
-    },
-    fixtures: {
-      ...base.fixtures,
-      device(context) {
-        const device = base.fixtures.device(context);
-        void Promise.resolve(device).then((value) => {
-          const { unstable_raw: raw } = value as DeviceFixture;
-          snapshot = (options) => raw.client.capture.snapshot(options);
-          // agent-device would wait for a still screen, which this already did.
-          // By default, iOS pictures have one pixel per point, which blurs thin letters into their background.
-          const size = raw.selection.platform === 'ios' ? { pixelDensity: 3 } : {};
-          screenshot = (file) => raw.client.capture.screenshot({ ...raw.selection, ...size, path: resolve(file), stabilize: false });
-          textSize = async () => (await raw.client.settings.update({ ...raw.selection, setting: 'text-size' })).platformValue;
-        });
-        // e2e only takes the very object the engine made.
-        return device;
-      },
-    },
+    back: before('back', base.back),
+    // Skip the initial launch, when the previous test may still be visible.
+    openApp: (...args) => attempt.acted ? before('restart', base.openApp)(...args) : base.openApp(...args),
   };
-  return wrapped as unknown as E;
 }
 
 /**

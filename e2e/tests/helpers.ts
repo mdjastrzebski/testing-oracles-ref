@@ -223,23 +223,6 @@ export function within(screen: Screen, name: ScreenName) {
   };
 }
 
-/**
- * Opens a deep link. The first link into the app on a simulator makes iOS ask
- * "Open in “Shop”?"; like a user, the test taps Open.
- */
-export async function openLink({ screen, unstable_raw }: MobileContext, url: string) {
-  await screen.navigate(url);
-  if (unstable_raw.platform === 'android') return;
-  const open = screen.getByRole('button', 'Open');
-  const asksBy = Date.now() + 2000;
-  while (Date.now() < asksBy) {
-    if (await open.isVisible()) {
-      await open.tap();
-      return;
-    }
-  }
-}
-
 /** From the catalog, opens a product, scrolling the grid when needed. */
 export async function openProduct(screen: Screen, id: string) {
   await within(screen, 'catalog').tap(`product-card-${id}`);

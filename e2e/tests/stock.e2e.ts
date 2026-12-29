@@ -7,10 +7,7 @@ import { P2 } from './priority.ts';
 test('[P2] a sold-out product offers a back-in-stock alert instead of add to cart', P2, async ({ context, screen }) => {
   await start(context);
   await screen.getByTestId('category-accessories').tap();
-  // WORKAROUND (clipped-bounds): on Android a card that only peeks in reports
-  // just its visible part as its size, so it counts as fully in view. Scroll
-  // to the label at the card's bottom instead.
-  await within(screen, 'catalog').scrollTo(`product-card-${products.watch.id}-sold-out`);
+  await within(screen, 'catalog').scrollTo(`product-card-${products.watch.id}`);
   await expect(screen.getByTestId(`product-card-${products.watch.id}-sold-out`)).toHaveText('Out of stock');
 
   await openProduct(screen, products.watch.id);

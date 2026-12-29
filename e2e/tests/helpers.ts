@@ -82,18 +82,25 @@ const stickyBars: Partial<Record<ScreenName, string>> = { product: 'product-bar'
 
 type Locator = ReturnType<Screen['getByTestId']>;
 
+/** How long to wait for a node's box to show up, or to hold still. */
+const BOX_TIMEOUT = 10_000;
+
+const pause = () => new Promise((resolve) => setTimeout(resolve, 150));
+
 /**
  * A node's box, or null when it is not on screen (it may have scrolled away).
- * While the iOS keyboard moves, e2e reads a node as visible but gives it no
- * box, so this reads again until the keyboard stops.
+ * WORKAROUND (no-box-while-keyboard-moves): while the iOS keyboard moves, e2e
+ * reads a node as visible but gives it no box, so this reads again until the
+ * keyboard stops or the deadline passes.
+ * Remove when e2e waits for the keyboard before it answers `boundingBox()`.
  */
-async function boxOf(target: Locator) {
+async function boxOf(target: Locator, deadline = Date.now() + BOX_TIMEOUT) {
   try {
-    for (let i = 0; i < 20; i++) {
-      if (i > 0) await new Promise((resolve) => setTimeout(resolve, 150));
-      if (!(await target.isVisible())) return null;
+    while (await target.isVisible()) {
       const box = await target.boundingBox();
       if (box) return box;
+      if (Date.now() >= deadline) return null;
+      await pause();
     }
     return null;
   } catch {
@@ -118,9 +125,11 @@ const filled = new WeakSet<Screen>();
 async function untilStill(target: Locator) {
   let last: string | null = null;
   let same = 0;
-  for (let i = 0; i < 20 && same < 2; i++) {
-    if (i > 0) await new Promise((resolve) => setTimeout(resolve, 150));
-    const box = await boxOf(target);
+  // One deadline for all the reads, so the waits in `boxOf` do not add up.
+  const deadline = Date.now() + BOX_TIMEOUT;
+  for (let i = 0; same < 2 && (i === 0 || Date.now() < deadline); i++) {
+    if (i > 0) await pause();
+    const box = await boxOf(target, deadline);
     // Compare the numbers: agent-device returns the keys in a random order.
     const now = box && [box.x, box.y, box.width, box.height].join();
     same = i > 0 && now === last ? same + 1 : 0;
@@ -151,9 +160,10 @@ export async function tapAfterFill(target: Locator) {
  */
 async function clearView(screen: Screen, view: Locator, target: Locator, barId?: string) {
   for (let i = 0; i < 3; i++) {
-    const area = await view.boundingBox();
+    // The target first: this waits for the keyboard, which can resize the view.
     const box = await boxOf(target);
-    if (!area || !box) return false;
+    const area = box && (await boxOf(view));
+    if (!area) return false;
     const header = await boxOf(screen.getByRole('navigation').first());
     const bar = barId ? await boxOf(screen.getByTestId(barId)) : null;
     const top = Math.max(area.y, header ? header.y + header.height : 0);

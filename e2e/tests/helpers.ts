@@ -82,11 +82,20 @@ const stickyBars: Partial<Record<ScreenName, string>> = { product: 'product-bar'
 
 type Locator = ReturnType<Screen['getByTestId']>;
 
-/** A node's box, or null when it is not on screen (it may have scrolled away). */
+/**
+ * A node's box, or null when it is not on screen (it may have scrolled away).
+ * While the iOS keyboard moves, e2e reads a node as visible but gives it no
+ * box, so this reads again until the keyboard stops.
+ */
 async function boxOf(target: Locator) {
   try {
-    if (!(await target.isVisible())) return null;
-    return await target.boundingBox();
+    for (let i = 0; i < 20; i++) {
+      if (i > 0) await new Promise((resolve) => setTimeout(resolve, 150));
+      if (!(await target.isVisible())) return null;
+      const box = await target.boundingBox();
+      if (box) return box;
+    }
+    return null;
   } catch {
     return null;
   }

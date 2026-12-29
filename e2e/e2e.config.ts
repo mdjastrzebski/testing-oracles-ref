@@ -39,15 +39,14 @@ export default {
           platform: 'ios',
           device: devices,
           session: process.env.E2E_SESSION,
+          app,
         }),
       ),
-      app,
     },
     {
       // Uses the booted emulator; `--device <serial>` picks one of several.
       name: 'android',
-      engine: observed(mobile({ platform: 'android', session: process.env.E2E_SESSION })),
-      app,
+      engine: observed(mobile({ platform: 'android', session: process.env.E2E_SESSION, app })),
     },
   ],
   workers: devices.length,

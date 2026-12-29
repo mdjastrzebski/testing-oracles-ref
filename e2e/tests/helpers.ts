@@ -53,11 +53,9 @@ export async function start(
 }
 
 /**
- * The scroll view of each screen. Tests scroll inside these rather than with
- * `screen.scrollUntilVisible`: agent-device starts a screen-level scroll at a
- * fixed point near the bottom of the screen, which can land on a sticky bar
- * or the keyboard, and then nothing moves. A swipe inside the scroll view's
- * own box always moves it.
+ * The scroll view of each screen. Tests scroll inside these with `within`,
+ * and not with `screen.scrollUntilVisible`, because `clearView` needs the
+ * view's box to tell which part of it nothing covers.
  */
 const scrollViews = {
   catalog: 'catalog-list',
@@ -84,11 +82,27 @@ const stickyBars: Partial<Record<ScreenName, string>> = { product: 'product-bar'
 
 type Locator = ReturnType<Screen['getByTestId']>;
 
-/** A node's box, or null when it is not on screen (it may have scrolled away). */
-async function boxOf(target: Locator) {
+/** How long to wait for a node's box to show up, or to hold still. */
+const BOX_TIMEOUT = 10_000;
+
+const pause = () => new Promise((resolve) => setTimeout(resolve, 150));
+
+/**
+ * A node's box, or null when it is not on screen (it may have scrolled away).
+ * WORKAROUND (no-box-while-keyboard-moves): while the iOS keyboard moves, e2e
+ * reads a node as visible but gives it no box, so this reads again until the
+ * keyboard stops or the deadline passes.
+ * Remove when e2e waits for the keyboard before it answers `boundingBox()`.
+ */
+async function boxOf(target: Locator, deadline = Date.now() + BOX_TIMEOUT) {
   try {
-    if (!(await target.isVisible())) return null;
-    return await target.boundingBox();
+    while (await target.isVisible()) {
+      const box = await target.boundingBox();
+      if (box) return box;
+      if (Date.now() >= deadline) return null;
+      await pause();
+    }
+    return null;
   } catch {
     return null;
   }
@@ -106,14 +120,16 @@ const filled = new WeakSet<Screen>();
  * still be sliding over the next target, or shifting it, when that target is
  * read. Waits until the box holds for three reads in a row; false if the node
  * went off screen, for example under the keyboard.
- * Remove when e2e waits for the keyboard after a fill (e2e-inc/e2e#3219).
+ * Remove when e2e pins agent-device 0.22.21 or later (e2e-inc/e2e#3219).
  */
 async function untilStill(target: Locator) {
   let last: string | null = null;
   let same = 0;
-  for (let i = 0; i < 20 && same < 2; i++) {
-    if (i > 0) await new Promise((resolve) => setTimeout(resolve, 150));
-    const box = await boxOf(target);
+  // One deadline for all the reads, so the waits in `boxOf` do not add up.
+  const deadline = Date.now() + BOX_TIMEOUT;
+  for (let i = 0; same < 2 && (i === 0 || Date.now() < deadline); i++) {
+    if (i > 0) await pause();
+    const box = await boxOf(target, deadline);
     // Compare the numbers: agent-device returns the keys in a random order.
     const now = box && [box.x, box.y, box.width, box.height].join();
     same = i > 0 && now === last ? same + 1 : 0;
@@ -132,24 +148,27 @@ export async function tapAfterFill(target: Locator) {
 }
 
 /**
- * Moves a node fully into the part of the scroll view that nothing covers:
+ * WORKAROUND (covered-node): moves a node fully into the part of the scroll
+ * view that nothing covers:
  * below the navigation header (translucent on iOS 26+, content scrolls under
  * it) and above a sticky bar or the view's bottom. e2e counts a node that
  * shows a sliver past those edges as visible, but a tap at its centre lands
  * on whatever covers it. A quick swipe flings the content several times its
  * length, so this drags slowly, which moves it by about the drag. Returns
  * false if the node is not on screen, for example under the keyboard.
+ * Remove when e2e scrolls a covered node clear (e2e-inc/e2e#1324).
  */
 async function clearView(screen: Screen, view: Locator, target: Locator, barId?: string) {
   for (let i = 0; i < 3; i++) {
-    const area = await view.boundingBox();
+    // The target first: this waits for the keyboard, which can resize the view.
     const box = await boxOf(target);
-    if (!area || !box) return false;
+    const area = box && (await boxOf(view));
+    if (!area) return false;
     const header = await boxOf(screen.getByRole('navigation').first());
     const bar = barId ? await boxOf(screen.getByTestId(barId)) : null;
     const top = Math.max(area.y, header ? header.y + header.height : 0);
     const bottom = Math.min(area.y + area.height, bar ? bar.y : Infinity);
-    // Boxes are in points on iOS and in dp on Android (pixels before the December 19 nightly).
+    // Boxes are in points on iOS and in dp on Android (pixels before agent-device 0.22.6).
     const unit = area.width / 390;
     const margin = 12 * unit;
     let shift = 0; // content moves this much; negative is up
@@ -221,23 +240,6 @@ export function within(screen: Screen, name: ScreenName) {
       filled.add(screen);
     },
   };
-}
-
-/**
- * Opens a deep link. The first link into the app on a simulator makes iOS ask
- * "Open in “Shop”?"; like a user, the test taps Open.
- */
-export async function openLink({ screen, unstable_raw }: MobileContext, url: string) {
-  await screen.navigate(url);
-  if (unstable_raw.platform === 'android') return;
-  const open = screen.getByRole('button', 'Open');
-  const asksBy = Date.now() + 2000;
-  while (Date.now() < asksBy) {
-    if (await open.isVisible()) {
-      await open.tap();
-      return;
-    }
-  }
 }
 
 /** From the catalog, opens a product, scrolling the grid when needed. */

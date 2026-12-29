@@ -53,11 +53,9 @@ export async function start(
 }
 
 /**
- * The scroll view of each screen. Tests scroll inside these rather than with
- * `screen.scrollUntilVisible`: agent-device starts a screen-level scroll at a
- * fixed point near the bottom of the screen, which can land on a sticky bar
- * or the keyboard, and then nothing moves. A swipe inside the scroll view's
- * own box always moves it.
+ * The scroll view of each screen. Tests scroll inside these with `within`,
+ * and not with `screen.scrollUntilVisible`, because `clearView` needs the
+ * view's box to tell which part of it nothing covers.
  */
 const scrollViews = {
   catalog: 'catalog-list',
@@ -106,7 +104,7 @@ const filled = new WeakSet<Screen>();
  * still be sliding over the next target, or shifting it, when that target is
  * read. Waits until the box holds for three reads in a row; false if the node
  * went off screen, for example under the keyboard.
- * Remove when e2e waits for the keyboard after a fill (e2e-inc/e2e#3219).
+ * Remove when e2e pins agent-device 0.22.21 or later (e2e-inc/e2e#3219).
  */
 async function untilStill(target: Locator) {
   let last: string | null = null;
@@ -132,13 +130,15 @@ export async function tapAfterFill(target: Locator) {
 }
 
 /**
- * Moves a node fully into the part of the scroll view that nothing covers:
+ * WORKAROUND (covered-node): moves a node fully into the part of the scroll
+ * view that nothing covers:
  * below the navigation header (translucent on iOS 26+, content scrolls under
  * it) and above a sticky bar or the view's bottom. e2e counts a node that
  * shows a sliver past those edges as visible, but a tap at its centre lands
  * on whatever covers it. A quick swipe flings the content several times its
  * length, so this drags slowly, which moves it by about the drag. Returns
  * false if the node is not on screen, for example under the keyboard.
+ * Remove when e2e scrolls a covered node clear (e2e-inc/e2e#1324).
  */
 async function clearView(screen: Screen, view: Locator, target: Locator, barId?: string) {
   for (let i = 0; i < 3; i++) {
@@ -149,7 +149,7 @@ async function clearView(screen: Screen, view: Locator, target: Locator, barId?:
     const bar = barId ? await boxOf(screen.getByTestId(barId)) : null;
     const top = Math.max(area.y, header ? header.y + header.height : 0);
     const bottom = Math.min(area.y + area.height, bar ? bar.y : Infinity);
-    // Boxes are in points on iOS and in dp on Android (pixels before the December 19 nightly).
+    // Boxes are in points on iOS and in dp on Android (pixels before agent-device 0.22.6).
     const unit = area.width / 390;
     const margin = 12 * unit;
     let shift = 0; // content moves this much; negative is up

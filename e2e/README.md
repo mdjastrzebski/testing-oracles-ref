@@ -132,12 +132,11 @@ await checkout.tap('checkout-place-order');
 ```
 
 Don't use `screen.scrollUntilVisible` or `screen.swipe({ direction })` for
-this. The helpers work around these gaps in e2e and agent-device on iOS:
+this: they can leave the target under the sticky bar or the header (see
+`covered-node` below). The helpers also handle these on iOS:
 
 | Gap | What the helper does |
 |---|---|
-| A screen-level scroll starts its drag at a fixed point near the bottom of the screen. On the product page that point is on the sticky "Add to cart" bar, and with the keyboard up it is on the keyboard, so nothing moves (yet it reports "Scrolled down"). | `within` swipes inside the screen's scroll view. |
-| A node that shows only a sliver past an edge counts as visible: under the sticky bar, or under the status bar and the translucent header. A tap at its centre lands on what covers it. | `within` drags the target fully into the uncovered part of the view with one slow drag. A quick swipe flings the content several times its length, and a drag's first ~10 points move nothing. |
 | Moving focus to a field with another keyboard (text to number pad) re-lays out the form, and the focusing tap now and then misses; the field reads back empty. | `within(...).fill` taps and fills once more. |
 | iOS asks things a user answers: "Save Password?" after signing in or up, and "Use Strong Password?" on a new-password field | `submitCredentials` answers "Not Now", `closeStrongPasswordSheet` closes the other. |
 
@@ -151,7 +150,8 @@ Try removing them with each `@e2e-dev/mobile` update.
 
 | Name | Problem | Workaround | Remove when |
 |---|---|---|---|
-| `settle-after-fill` | After a fill, e2e waits at most 500 ms for the screen, and the iOS keyboard can start to open later than that. It can then cover the next target or shift it, so the test fills a covered field or taps beside a button. | `within` waits for the target to hold still after a fill, and scrolls again if it got covered. Outside `within`, use `tapAfterFill`. | e2e waits for the keyboard after a fill: [e2e-inc/e2e#3219](https://github.com/e2e-inc/e2e/issues/3219) |
+| `settle-after-fill` | After a fill, e2e waits at most 500 ms for the screen, and the iOS keyboard can start to open later than that. It can then cover the next target or shift it, so the test fills a covered field or taps beside a button. | `within` waits for the target to hold still after a fill, and scrolls again if it got covered. Outside `within`, use `tapAfterFill`. | `@e2e-dev/mobile` pins agent-device 0.22.21 or later, which waits for the keyboard and reports a tap that missed the field ([callstack/agent-device#5658](https://github.com/callstack/agent-device/issues/5658), fixed in [#5731](https://github.com/callstack/agent-device/pull/5731) and [#6087](https://github.com/callstack/agent-device/pull/6087); on the e2e side, [e2e-inc/e2e#3219](https://github.com/e2e-inc/e2e/issues/3219)). Try the second fill in `within(...).fill` then too. |
+| `covered-node` | A node that shows only a sliver past an edge counts as visible: under the sticky bar, or under the status bar and the translucent header. A tap at its centre lands on what covers it, or fails as covered. | `within` drags the target fully into the uncovered part of the view with one slow drag. A quick swipe flings the content several times its length, and a drag's first ~10 points move nothing. | e2e scrolls a covered node clear before it acts: [e2e-inc/e2e#1324](https://github.com/e2e-inc/e2e/issues/1324), [callstack/agent-device#4347](https://github.com/callstack/agent-device/issues/4347) |
 | `scroll-during-transition` | `scrollUntilVisible` does not read the target again before it swipes. When a screen is still closing, it swipes away from a target that was about to appear, and never turns back. | The review test waits for the form to be gone and the product page to show before it scrolls. | e2e reads the target again before each swipe: [e2e-inc/e2e#3212](https://github.com/e2e-inc/e2e/issues/3212) |
 
 ## agent-device version

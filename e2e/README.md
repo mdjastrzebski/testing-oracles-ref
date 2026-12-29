@@ -146,7 +146,7 @@ Forms keep taps working while the keyboard is up, so tests don't dismiss it.
 ### Workarounds to remove
 
 These are not how tests should have to be written. Each is marked
-`WORKAROUND (<name>)` in the code; `grep -rn WORKAROUND tests ../patches` finds them all.
+`WORKAROUND (<name>)` in the code; `grep -rn WORKAROUND tests` finds them all.
 Try removing them with each `@e2e-dev/mobile` update.
 
 | Name | Problem | Workaround | Remove when |
@@ -154,15 +154,11 @@ Try removing them with each `@e2e-dev/mobile` update.
 | `settle-after-fill` | After a fill, e2e waits at most 500 ms for the screen, and the iOS keyboard can start to open later than that. It can then cover the next target or shift it, so the test fills a covered field or taps beside a button. | `within` waits for the target to hold still after a fill, and scrolls again if it got covered. Outside `within`, use `tapAfterFill`. | e2e waits for the keyboard after a fill: [e2e-inc/e2e#3219](https://github.com/e2e-inc/e2e/issues/3219) |
 | `scroll-during-transition` | `scrollUntilVisible` does not read the target again before it swipes. When a screen is still closing, it swipes away from a target that was about to appear, and never turns back. | The review test waits for the form to be gone and the product page to show before it scrolls. | e2e reads the target again before each swipe: [e2e-inc/e2e#3212](https://github.com/e2e-inc/e2e/issues/3212) |
 | `clipped-bounds` | On Android a partly visible node reports only its visible part as its size, so it looks fully in view. | The sold-out test scrolls to the label at the bottom of the card. | e2e scrolls to a node that ends at its scroll view's edge: [e2e-inc/e2e#3754](https://github.com/e2e-inc/e2e/issues/3754) |
-| `slow-app-close` | When a test restarts the app on Android, agent-device 0.22.6 gives it a fixed 2 s to leave the screen. On a busy machine the app closes later than that, and the test fails with "remained foreground after close". | `patches/` raises the limit to 10 s. The wait still ends as soon as the app is gone. | `@e2e-dev/mobile` pins agent-device 0.22.7 or later, which waits up to 10 s ([callstack/agent-device#5635](https://github.com/callstack/agent-device/pull/5635)) |
-
-A running agent-device daemon keeps its old code: after a change to its patch,
-stop the daemon, or the change has no effect.
 
 ## agent-device version
 
 Keep the direct `agent-device` dependency at the version pinned by
-`@e2e-dev/mobile` (0.22.6 for the December 19 nightly). The engine starts
+`@e2e-dev/mobile` (0.22.9 for the December 28 nightly). The engine starts
 the daemon. If another workspace has a busy daemon on an older version,
 set `AGENT_DEVICE_STATE_DIR` to a separate directory for the run and use
 a free simulator.

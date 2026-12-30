@@ -106,8 +106,9 @@ test('the core and the adapters name no file of the shop, and the core no raw no
   const shop = [
     ...readdirSync(SHOP, { withFileTypes: true }).filter((entry) => entry.isFile() && !['package.json', 'README.md'].includes(entry.name)).map(({ name }) => name),
     ...['specs', 'fonts', 'scripts'].flatMap((dir) => readdirSync(join(SHOP, dir)).map((file) => file.replace(/\..*$/, ''))).filter((name) => name.includes('-') || name === 'roboto'),
+    ...readdirSync(join(SHOP, 'specs')),
   ];
-  assert.ok(shop.includes('design.yaml') && shop.includes('product-in-stock') && shop.includes('san-francisco'));
+  assert.ok(shop.includes('design.yaml') && shop.includes('cart.layout.yaml') && shop.includes('product-in-stock') && shop.includes('san-francisco'));
   const named = (list: Source[], words: string[]) => list.flatMap(({ path, code }) => words.filter((word) => code.includes(word)).map((word) => `${path}: ${word}`));
   assert.deepEqual(named(sources.filter(({ path }) => !path.startsWith('cli/')), shop), []);
   assert.deepEqual(named(sources.filter(({ path }) => path.startsWith('core/')), ['RawNode', 'RawSnapshot']), []);

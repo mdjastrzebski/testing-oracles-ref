@@ -227,6 +227,25 @@ test('two specs that set one element differently are a spec error, whatever thei
   }
 });
 
+test('two specs that clash fail both reports, even with every bug found and no false alarm', () => {
+  const spec = (min: number, name: string) => parse(`{ touch-target: { on: $info, min: ${min}, why: a }, overlap: { enabled: false, why: a } }`, { name });
+  const tiny: typeof MAP = MAP.map((element) => (element[4] === 'info' ? ['button', 'Info', [300, 300, 8, 8], 1, 'info'] : element));
+  const info: RunInfo = { bugs: [], tests: { a: { title: 'map', file: 'map.ts', status: 'passed', durationMs: 1 } } };
+  const detection = (...specs: ReturnType<typeof parse>[]) =>
+    renderDetection({ info, report: { ...checkOn(tiny, ...specs), bugs: ['tiny'] } }, { info, report: check(...specs) }, {
+      tiny: { what: 'A tiny button', kind: 'Touch target', 'found-by': [{ rule: 'touch-target', on: 'info' }] },
+    });
+  assert.ok(detection(spec(16, 'map'), spec(16, 'twin')).ok, 'without the clash it passes');
+
+  const clash = [spec(16, 'map'), spec(12, 'twin')];
+  const { page, ok } = detection(...clash);
+  assert.ok(!ok);
+  assert.match(page, /1 of 1 bugs found · ❌ 1 spec error\n/);
+  assert.match(page, /### ✅ False alarms: 0/);
+  assert.match(page, /- touch-target is set differently for info by map and twin; keep one of them \(both runs\)/);
+  assert.match(renderReport(info, check(...clash)), /^## 🔴 Tests 1\/1 passed · Layout: 1 spec error\n/);
+});
+
 test('stuck-under-bar can be off for a header', () => {
   const page: typeof MAP = [
     ['other', '', [0, 0, 402, 874], 0, 'map'],

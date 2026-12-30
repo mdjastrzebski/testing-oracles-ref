@@ -13,6 +13,8 @@ interface Problem {
   screens: number;
 }
 
+export const SPEC_ERRORS = 'The screens show something a spec cannot be right about. Fix the spec.';
+
 /** The tests and the layout findings of a run as one Markdown page, for GitHub's job summary. */
 export function renderReport(info: RunInfo, report: RunReport): string {
   const problems = groupFindings(report.findings);
@@ -35,11 +37,13 @@ export function renderReport(info: RunInfo, report: RunReport): string {
   const table = (rows: string[]) => ['| Test | Priority | Result | Layout | Time |', '|---|---|---|---|---|', ...rows].join('\n');
 
   const passing = tests.length > 0 && !failed.length && !notRun.length && !errors.length;
-  const layout = problems.length ? count(problems.length, 'problem') : report.screens ? 'no problems' : 'not checked';
+  const specErrors = report.specErrors ?? [];
+  const wrong = [problems.length && count(problems.length, 'problem'), specErrors.length && count(specErrors.length, 'spec error')].filter(Boolean).join(', ');
+  const layout = wrong || (report.screens ? 'no problems' : 'not checked');
   const unchecked = Object.entries(report.unchecked);
 
   return [
-    `## ${passing && !problems.length && report.screens ? '🟢' : '🔴'} Tests ${tests.length - failed.length}/${tests.length + notRun.length} passed · Layout: ${layout}`,
+    `## ${passing && !wrong && report.screens ? '🟢' : '🔴'} Tests ${tests.length - failed.length}/${tests.length + notRun.length} passed · Layout: ${layout}`,
     [run?.target, count(report.screens, 'screen'), run && minutes(run.durationMs), info.bugs.length && `planted bugs: ${info.bugs.join(', ')}`].filter(Boolean).join(' · '),
     errors.length && `### Run errors\n\n${errors.map((error) => `- ${text(error)}`).join('\n')}`,
     bad.length && table(bad.map(row)),
@@ -52,7 +56,7 @@ export function renderReport(info: RunInfo, report: RunReport): string {
       details(`All ${report.findings.length} findings`, report.findings.map((finding) => `- ${message(finding)} (${text(finding.rule)})`).join('\n')),
     unchecked.length &&
       details(`${count(unchecked.length, 'rule')} not checked`, unchecked.map(([rule, why]) => `- **${text(rule)}**: ${text(why.join('; '))}`).join('\n')),
-    report.specErrors?.length && `### Spec errors\n\nThe screens show something a spec cannot be right about. Fix the spec.\n\n${report.specErrors.map((error) => `- ${text(error)}`).join('\n')}`,
+    specErrors.length && `### Spec errors\n\n${SPEC_ERRORS}\n\n${specErrors.map((error) => `- ${text(error)}`).join('\n')}`,
     report.waivers && waiverSection(report.waivers),
     adjustedSection(report),
     byCause(report),

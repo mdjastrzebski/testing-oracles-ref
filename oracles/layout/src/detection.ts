@@ -1,7 +1,7 @@
 import type { RunInfo } from './capture/format.ts';
 import type { RunReport } from './check.ts';
 import { detect, type Detection, type PlantedBugs } from './planted.ts';
-import { adjustedSection, count, details, message, minutes, seconds, splitPriority, text, waiverSection } from './report.ts';
+import { adjustedSection, count, details, message, minutes, seconds, SPEC_ERRORS, splitPriority, text, waiverSection } from './report.ts';
 import { applyWaivers, type Waiver } from './waivers.ts';
 
 /** A run of the suite and what the oracle says about it. Without one, the run did not finish. */
@@ -32,13 +32,14 @@ export function renderDetection(
   const tests = testsOf(withBugs.info);
   const control = testsOf(withoutBugs.info);
   const checked = withBugs.report.screens > 0 && withoutBugs.report.screens > 0;
-  const ok = tests.ok && control.ok && checked && bugs.length > 0 && !missed.length && !falseAlarms.length;
+  const errors = specErrors(withBugs.report, withoutBugs.report);
+  const ok = tests.ok && control.ok && checked && bugs.length > 0 && !missed.length && !falseAlarms.length && !errors.length;
 
   const notShownNote =
     notShown.length && `<sub>Not counted, as they don't show on ${text(withBugs.info.run?.target ?? 'this platform')}: ${notShown.map((id) => text(planted[id]!.what)).join(' · ')}.</sub>`;
 
   const page = [
-    `## ${tests.ok ? '✅' : '❌'} Tests: ${tests.passed} of ${tests.total} passed · ${missed.length || !bugs.length ? '❌' : '🎯'} Layout oracle: ${found} of ${bugs.length} bugs found`,
+    `## ${tests.ok ? '✅' : '❌'} Tests: ${tests.passed} of ${tests.total} passed · ${missed.length || !bugs.length ? '❌' : '🎯'} Layout oracle: ${found} of ${bugs.length} bugs found${errors.length ? ` · ❌ ${count(errors.length, 'spec error')}` : ''}`,
     `Both results come from the same run, with ${count(withBugs.report.bugs.length, 'bug')} planted in the app.${tests.ok ? ' The tests noticed none of them.' : ''}`,
 
     `### ${tests.ok ? '✅' : '❌'} Business scenarios: ${tests.passed} of ${tests.total} passed`,
@@ -55,6 +56,8 @@ export function renderDetection(
     `The same scenarios with no bugs planted: ${control.passed} of ${control.total} passed, ${count(withoutBugs.report.screens, 'screen')} checked.`,
     control.problems,
     falseAlarms.length && falseAlarms.map((finding) => `- ${message(finding)} (${text(finding.rule)}; ${where(finding)})`).join('\n'),
+
+    errors.length && `### ❌ Spec errors: ${errors.length}\n\n${SPEC_ERRORS}\n\n${errors.join('\n')}`,
 
     // Waivers decide what fails `check`, not the score: a waived false alarm is still a false alarm here.
     waiverSection(applyWaivers(withoutBugs.report.findings, waivers, today), 'in the run without bugs, still counted here'),
@@ -94,6 +97,14 @@ function scenarios({ tests }: RunInfo): string {
     return `| ${text(name)} | ${priority} | ${status === 'passed' ? '✅' : `❌ ${text(status)}`} | ${seconds(durationMs)} |`;
   });
   return ['| Scenario | Priority | Result | Time |', '|---|---|---|---|', ...rows].join('\n');
+}
+
+/** The spec errors of both runs, each once. A wrong spec makes the score wrong too, so they fail it. */
+function specErrors({ specErrors: withBugs = [] }: RunReport, { specErrors: withoutBugs = [] }: RunReport): string[] {
+  return [...new Set([...withBugs, ...withoutBugs])].map((error) => {
+    const seenIn = !withoutBugs.includes(error) ? 'with bugs' : !withBugs.includes(error) ? 'without bugs' : 'both runs';
+    return `- ${text(error)} (${seenIn})`;
+  });
 }
 
 /** What either run could not judge, as that is no pass. */

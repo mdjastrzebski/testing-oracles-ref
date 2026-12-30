@@ -58,6 +58,15 @@ test('a finding makes a green run red, and shows on each test that saw it', () =
   assert.match(page, /\| `cart-total` are wrong \| overlap \| buy, step 1 \| 2 \|/);
 });
 
+test('a spec error makes a green run red, and counts next to the problems', () => {
+  const page = renderReport(info(), report({ specErrors: ['cart: two rows cannot both be first'] }));
+  assert.equal(titleOf(page), '## 🔴 Tests 2/2 passed · Layout: 1 spec error');
+  assert.match(page, /### Spec errors\n\n.*\n\n- cart: two rows cannot both be first/);
+
+  const both = renderReport(info(), report({ findings: [finding('overlap', ['cart-total'], [['a', 1]])], specErrors: ['cart: one', 'cart: two'] }));
+  assert.equal(titleOf(both), '## 🔴 Tests 2/2 passed · Layout: 1 problem, 2 spec errors');
+});
+
 test('a failed test comes first, with its error', () => {
   const failed = info();
   failed.tests.b = { ...failed.tests.b!, status: 'failed', error: 'ASSERTION_FAILED: expected\n"a | b"' };

@@ -180,3 +180,40 @@ test('a saved text size is a factor on Android and a name on iOS', () => {
   assert.equal(textScaleOf('huge', 'ios'), undefined);
   assert.equal(textScaleOf(undefined, 'ios'), undefined);
 });
+
+test('android: a second window of the app does not have the header or the list of the page under it', () => {
+  type View = [kind: string, label: string, box: number[], parent?: number, id?: string];
+  const over = (...views: View[]) => {
+    const snapshot = structuredClone(loadSample('android-catalog-dp').snapshot);
+    const first = Math.max(...snapshot.nodes.map(({ index }) => index)) + 1;
+    for (const [i, [kind, label, [x, y, width, height], parent, identifier]] of views.entries()) {
+      snapshot.nodes.push({
+        index: first + i, kind, label, bundleId: snapshot.appBundleId, rect: { x: x!, y: y!, width: width!, height: height! },
+        ...(parent !== undefined ? { parentIndex: first + parent } : {}), ...(identifier ? { identifier } : {}),
+      });
+    }
+    return { snapshot, found: findings(snapshot, []) };
+  };
+  const dialog = over(['group', '', [0, 0, 411, 914]], ['scroll-area', '', [0, 0, 411, 914], 0], ['group', '', [0, 0, 411, 300], 1], ['text', 'A very long title that never fits here', [16, 60, 120, 22], 2, 'title']);
+  assert.deepEqual(toTree(dialog.snapshot).root.children!.at(-1)!.role, 'window');
+  assert.deepEqual(dialog.found, ['text-fit: title'], 'the header of the page covers nothing in it');
+  const popup = over(['group', '', [40, 300, 120, 48]], ['button', 'Undo', [40, 300, 120, 48], 0, 'undo']);
+  assert.deepEqual(popup.found, [], 'it is no floating button of the page');
+  assert.deepEqual(toTree(over(['button', 'Undo', [40, 300, 120, 48], undefined, 'undo']).snapshot).root.children!.at(-1)!.children![0]!.testId, 'undo', 'a control can be a window of its own');
+});
+
+test('ios: a partly open sheet can have a bar for its first view', () => {
+  const sheet = (bar: Drawn, ...views: Drawn[]) =>
+    checked(['window', '', [0, 0, 402, 874]], ['other', '', [0, 0, 402, 874], 1], ['other', '', [0, 0, 402, 874], 1], bar, ...views);
+  const [yes, no]: Drawn[] = [['button', 'Yes', [16, 850, 150, 48], 4, 'yes'], ['button', 'No', [200, 850, 150, 48], 4, 'no']];
+  assert.deepEqual(sheet(['other', '', [0, 700, 402, 174], 3], yes!, no!), [], 'it looks like a tab bar');
+  assert.deepEqual(sheet(['navigation-bar', '', [0, 500, 402, 374], 3], yes!), []);
+});
+
+test('ios: what is in the corner of a view or a sheet is drawn on it, also in a view of its own', () => {
+  const after = (...nodes: Drawn[]) => elementsOf(drawn(['window', '', [0, 0, 402, 874]], ['other', '', [0, 0, 402, 874], 1], ...nodes)).flatMap(({ testId }) => testId ?? []);
+  assert.deepEqual(after(['other', '', [40, 390, 282, 60], 2], ['button', 'OK', [40, 390, 282, 60], 3, 'ok'], ['other', '', [40, 390, 322, 300], 2, 'menu']), ['menu', 'ok']);
+  assert.deepEqual(after(['button', 'Close', [0, 440, 190, 90], 1, 'close'], ['other', '', [0, 440, 402, 434], 1, 'sheet']), ['sheet', 'close']);
+  // A page that is behind another one starts in its corner too.
+  assert.deepEqual(after(['other', '', [0, 0, 402, 874], 2, 'back'], ['button', 'Buy', [16, 100, 100, 48], 3, 'buy'], ['other', '', [0, 0, 402, 874], 2, 'front']), ['back', 'buy', 'front']);
+});

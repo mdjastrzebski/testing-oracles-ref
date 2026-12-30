@@ -96,7 +96,8 @@ export function toScreen({ platform, root, keyboard, textScale }: UiTree, scroll
       seen: WHOLE,
     };
     elements.push(element);
-    for (const child of children) add(child, element);
+    // A window lies over the page and belongs to no part of it, so it does not have the page's header either.
+    for (const child of children) add(child, child.role === 'window' ? undefined : element);
   };
   add(root);
   const header = elements.find(({ role }) => role === 'header')?.box;

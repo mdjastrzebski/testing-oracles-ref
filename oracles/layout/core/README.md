@@ -64,6 +64,9 @@ The types are in [`tree.ts`](src/ui-tree/tree.ts). Everything in them is
   the rows themselves are the direct children.
 - **An unknown element is a `group`.** A link, a switch or a slider is a
   `control`.
+- **A second window of the app is a `window`,** such as a dialog or a popup.
+  Put it under the root, after the page it lies over. The checks judge it apart
+  from the page, so the page's header does not count as its own.
 
 `validateTree` refuses anything else, also a field it does not know, and names
 the node: `root.children[2].rect`.

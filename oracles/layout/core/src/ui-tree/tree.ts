@@ -48,10 +48,12 @@ export interface UiScrollArea {
 
 /**
  * What an element is. `control` is one that is no button or field, such as a
- * switch or a link. `sheet` is a system sheet over the page. What an adapter
- * does not know is a `group`.
+ * switch or a link. `sheet` is a system sheet over the page. `window` is another
+ * window of the app over the page, such as a dialog: it does not share the
+ * header or the scroll views of the page. What an adapter does not know is a
+ * `group`.
  */
-export const ROLES = ['text', 'image', 'button', 'control', 'text-field', 'password-field', 'header', 'tab-bar', 'sheet', 'group'] as const;
+export const ROLES = ['text', 'image', 'button', 'control', 'text-field', 'password-field', 'header', 'tab-bar', 'sheet', 'window', 'group'] as const;
 export type UiRole = (typeof ROLES)[number];
 
 /** Physical directions: they do not change with the direction of the text. */

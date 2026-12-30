@@ -22,27 +22,38 @@ const mayImport = (name: string) => (name === 'core' ? [] : name === 'cli' ? NAM
 /** The folders in core/src that each one may import. The files next to them may import all. */
 const IN_CORE: Record<string, string[]> = { 'ui-tree': [], run: ['ui-tree'], layout: ['ui-tree', 'run'] };
 
+/** The packages that each one lists. The code in src can't count on those for development. */
+const DEPENDENCIES = Object.fromEntries(NAMES.map((name) => {
+  const { dependencies = {}, peerDependencies = {}, devDependencies = {} } = JSON.parse(readFileSync(join(SHOP, name, 'package.json'), 'utf8')) as Record<string, Record<string, string>>;
+  return [name, { src: Object.keys({ ...dependencies, ...peerDependencies }), all: Object.keys({ ...dependencies, ...peerDependencies, ...devDependencies }) }];
+}));
+
 /** Every module that a file names, also for types only, in `import()` and in `/// <reference>`. */
 const importsOf = (code: string) =>
-  [...code.matchAll(/\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]|<reference\s+path=["']([^"']+)["']/g)].map(([, module, path]) => (module ?? path)!);
+  [...code.replace(/\/\*[\s\S]*?\*\//g, ' ').matchAll(/^\s*(?:import|export)\b[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]|\bimport\s*\(?\s*['"]([^'"]+)['"]|<reference\s+path=["']([^"']+)["']/gm)].map(([, from, module, path]) => (from ?? module ?? path)!);
 
 /** What is wrong with the imports of a file. */
 function broken({ path, code }: Source): string[] {
   const [name, folder, area] = path.split('/') as [string, string, string];
-  return importsOf(code).flatMap((module) => {
+  const hidden = /\brequire\s*\(|\bimport\s*\(\s*[^'"\s]/.test(code) ? [`${path} loads a module that this test can't read: use import with a plain name`] : [];
+  return hidden.concat(importsOf(code).flatMap((module) => {
     const at = `${path} imports ${module}`;
     if (module.startsWith('@oracles/')) return [`${at}: the packages do not know the rest of the repo`];
     if (module.startsWith(SCOPE)) {
       const to = module.slice(SCOPE.length).split('/')[0]!;
       return mayImport(name).includes(to) ? [] : [`${at}: ${name} may not import ${to}`];
     }
-    if (!module.startsWith('.')) return [];
+    if (module.startsWith('node:')) return [];
+    if (!module.startsWith('.')) {
+      const known = DEPENDENCIES[name]?.[folder === 'src' ? 'src' : 'all'] ?? [];
+      return known.some((dependency) => module === dependency || module.startsWith(`${dependency}/`)) ? [] : [`${at}: it is not in the dependencies of ${name}`];
+    }
     const target = join(dirname(path), module);
     if (!target.startsWith(`${name}/`)) return [`${at}: another package is imported by its name`];
     if (name !== 'core' || folder !== 'src' || !IN_CORE[area]) return [];
     const [, , to] = target.split('/') as [string, string, string];
     return to === area || IN_CORE[area].includes(to) ? [] : [`${at}: ${area}/ may not import ${to}`];
-  });
+  }));
 }
 
 const files = (dir: string): Source[] =>
@@ -73,9 +84,23 @@ for (const [path, line] of [
   ['adapter-agent-device/src/translate.ts', "import { toScreen } from '../../core/src/layout/screen.ts';"],
   ['cli/src/cli.ts', "import { toScreen } from '../../core/src/layout/screen.ts';"],
   ['core/src/layout/check.ts', "import tokens from '@oracles/shop';"],
+  ['core/src/layout/check.ts', "import type { E2EConfig } from 'e2e';"],
+  ['core/src/layout/check.ts', "import { snapshot } from 'agent-device';"],
+  ['core/src/layout/check.ts', "const adapter = await import(`@layout-oracle/adapter-agent-device`);"],
+  ['core/src/layout/check.ts', "const adapter = require('@layout-oracle/adapter-agent-device');"],
+  ['core/src/layout/check.ts', "const adapter = await import(name);"],
+  ['core/src/layout/check.ts', "import { cli } from /* the commands */ '@layout-oracle/cli';"],
 ] as const) {
   test(`${path} may not say: ${line.replace(/\s+/g, ' ')}`, () => assert.equal(broken({ path, code: line }).length, 1));
 }
+
+test('the e2e tests import only the capture', () => {
+  const e2e = join(SHOP, '../../e2e');
+  const code = readdirSync(e2e, { recursive: true, encoding: 'utf8' })
+    .filter((file) => /\.(ts|mjs)$/.test(file) && !file.includes('node_modules'))
+    .flatMap((file) => importsOf(readFileSync(join(e2e, file), 'utf8')));
+  assert.deepEqual([...new Set(code.filter((module) => module.includes('layout-oracle') || module.includes('oracles/layout')))], ['@layout-oracle/adapter-agent-device/capture']);
+});
 
 test('the core and the adapters name no file of the shop, and the core no raw node', () => {
   const shop = [

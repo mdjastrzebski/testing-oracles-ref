@@ -43,9 +43,10 @@ test('a capture becomes a record of its step, with its screenshot', () => {
 
 test('a capture that shows no screen of the app at rest becomes a gap that says why', () => {
   const app = (label: string): RawSnapshot => ({ nodes: drawn(page).nodes.map((node, i) => (i ? node : { ...node, label })) });
+  const android = loadSample('android-cart').snapshot;
   const pushed = drawn(['other', '', [-120, 0, 402, 874]], ['other', '', [0, 0, 402, 874]]);
   const records = translate(
-    [{ error: 'Error: no device', settled: undefined }, { settled: false, snapshot: drawn(page) }, { snapshot: pushed }, { snapshot: app('Maps') }, { snapshot: app('Shop') }, { snapshot: { nodes: [{ index: 0, kind: 'application' }] } }],
+    [{ error: 'Error: no device', settled: undefined }, { settled: false, snapshot: drawn(page) }, { snapshot: pushed }, { snapshot: app('Maps') }, { snapshot: app('Shop') }, { snapshot: { nodes: [{ index: 0, kind: 'application' }] } }, { snapshot: { ...android, appBundleId: 'other.app' } }, { snapshot: { nodes: android.nodes, androidSnapshot: {} } as RawSnapshot }],
     { appName: 'Shop' },
   );
   assert.deepEqual(records.map((record) => ('gap' in record ? record.gap : 'a tree')), [
@@ -55,6 +56,8 @@ test('a capture that shows no screen of the app at rest becomes a gap that says 
     'the screen belongs to Maps, expected Shop',
     'a tree',
     'the capture has no application node with a box',
+    'the capture has no window of the app',
+    'the Android capture does not say its pixel density',
   ]);
   assert.ok(screen(translate([{ snapshot: app('Maps') }])[0]), 'without a name every app counts');
 });

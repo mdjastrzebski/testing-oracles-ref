@@ -41,7 +41,11 @@ function unusable(record: CaptureRecord, { appName }: AdapterOptions): string | 
   if (appName && !isAndroid(snapshot) && root?.kind === 'application' && root.label && root.label !== appName) {
     return `the screen belongs to ${root.label}, expected ${appName}`;
   }
-  if (!normalize(snapshot).nodes[0]?.rect) return 'the capture has no application node with a box';
+  try {
+    if (!normalize(snapshot).nodes[0]?.rect) return 'the capture has no application node with a box';
+  } catch (error) {
+    return (error as Error).message;
+  }
   return transition(snapshot);
 }
 
@@ -185,9 +189,11 @@ function appItems(nodes: RawNode[], screen: Rect): { items: Item[]; foreignTexts
     };
     // Another window of the app, such as a dialog on Android, has no parent. It is drawn over the first one.
     const holder = parent ?? items[0];
+    const ownWindow = holder !== undefined && !parent;
+    if (ownWindow && item.node.role === 'group') item.node.role = 'window';
     if (holder) {
       item.parent = holder;
-      holder.node.children.push(item.node);
+      holder.node.children.push(ownWindow && item.node.role !== 'window' ? { role: 'window', rect: item.node.rect, children: [item.node] } : item.node);
       const scroller = holder.node.scroll ? holder : holder.scroller;
       if (scroller) item.scroller = scroller;
       // iOS does not say which way a scroll view scrolls, but shows content wider than the view.
@@ -268,16 +274,18 @@ const isControl = ({ role }: Draft) => CONTROLS.has(role);
 
 /**
  * Marks the system sheets on iOS. It adds them to the window, after the branch of the page, in views that fill the
- * screen: the sheet is the first view in there that starts lower.
+ * screen: the sheet is the first view in there that starts lower. One that is a bar too gets a sheet around it.
  */
 function markSheets(items: Item[], screen: Rect) {
   for (const { kind, node } of items) {
     if (kind !== 'window') continue;
-    const mark = (view: Draft) => {
-      if (view.rect.y <= screen.y + 1) view.children.forEach(mark);
+    const mark = (view: Draft): Draft => {
+      if (view.rect.y <= screen.y + 1) view.children = view.children.map(mark);
       else if (view.role === 'group') view.role = 'sheet';
+      else if (view.role === 'tab-bar' || view.role === 'header') return { role: 'sheet', rect: view.rect, children: [view] };
+      return view;
     };
-    node.children.slice(1).forEach(mark);
+    node.children = node.children.map((child, i) => (i ? mark(child) : child));
   }
 }
 
@@ -286,9 +294,9 @@ function markSheets(items: Item[], screen: Rect) {
  * what is on top comes last. Elsewhere, what comes before is behind it.
  */
 function drawCornersLast(siblings: Draft[]) {
-  for (const view of siblings.filter(({ role, scroll }) => role === 'group' && !scroll)) {
+  for (const view of siblings.filter(({ role, scroll }) => (role === 'group' || role === 'sheet') && !scroll)) {
     const at = siblings.indexOf(view);
-    const onCorner = siblings.slice(0, at).filter((other) => isContent(other) && isInCorner(other.rect, view.rect));
+    const onCorner = siblings.slice(0, at).filter((other) => (isContent(other) || (wrapsContent(other) && isSmaller(other.rect, view.rect))) && isInCorner(other.rect, view.rect));
     if (!onCorner.length) continue;
     const rest = siblings.filter((node) => !onCorner.includes(node));
     rest.splice(rest.indexOf(view) + 1, 0, ...onCorner);
@@ -297,6 +305,11 @@ function drawCornersLast(siblings: Draft[]) {
 }
 
 const isContent = (node: Draft) => node.role === 'text' || node.role === 'image' || isControl(node);
+/** Whether a view only fits closely around one text, image or control. */
+const wrapsContent = ({ role, scroll, rect, children: [child, ...others] }: Draft): boolean =>
+  role === 'group' && !scroll && child !== undefined && !others.length && (isContent(child) || wrapsContent(child)) &&
+  Math.abs(child.rect.x - rect.x) <= 1 && Math.abs(child.rect.y - rect.y) <= 1 && Math.abs(right(child.rect) - right(rect)) <= 1 && Math.abs(bottom(child.rect) - bottom(rect)) <= 1;
+const isSmaller = (inner: Rect, view: Rect) => inner.width < view.width - 1 || inner.height < view.height - 1;
 const isInCorner = (inner: Rect, view: Rect) =>
   Math.abs(inner.x - view.x) <= 1 && Math.abs(inner.y - view.y) <= 1 && right(inner) <= right(view) + 1 && bottom(inner) <= bottom(view) + 1;
 

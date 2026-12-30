@@ -64,6 +64,9 @@
         "pngjs": "^7.0.0",
         "typescript": "^7.0.2",
       },
+      "peerDependencies": {
+        "e2e": "*",
+      },
     },
     "oracles/layout/cli": {
       "name": "@layout-oracle/cli",

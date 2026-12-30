@@ -116,7 +116,7 @@ function arrange(page: Page, screen: Rect): Draft[] {
   /** `view` is what the item scrolls in, if it does, with what sticks to it. */
   const arrangeOne = (at: number, view?: { rect: Rect; stuck: Draft[] }): Draft[] => {
     const item = page.items[at]!;
-    const scroll = item.kind === 'element' ? scrollOf(item, at === 0 ? screen : undefined) : undefined;
+    const scroll = item.kind === 'element' ? scrollOf(item, at === 0 ? { rect: screen, hasOverlay: page.hasOverlay } : undefined) : undefined;
     const stuck: Draft[] = [];
     const inner = scroll ? { rect: at === 0 ? screen : page.shown[at]!, stuck } : view;
     const parts = page.partsOf(at);
@@ -124,9 +124,11 @@ function arrange(page: Page, screen: Rect): Draft[] {
     // What is in an element that can't be seen can still show, as with `visibility`.
     if (page.hidden[at]) return [...children, ...stuck];
     const role = item.kind === 'text' ? 'text' : roleOf(page, at);
-    const only = parts.length === 1 && page.items[parts[0]!]!.kind === 'text' && children.length === 1 && role === 'group' && !scroll ? children[0]! : undefined;
-    const draft: Draft = only ? { ...only, at, text: only.at } : { at, role, ...(scroll ? { scroll } : {}), children };
     const { position } = item.kind === 'element' ? item.style : { position: 'static' };
+    // A bar that stays in place is more than its text, and so is an element with an icon or a field in the line.
+    const isText = parts.length === 1 && page.items[parts[0]!]!.kind === 'text' && page.partsOf(parts[0]!).every((part) => page.elementAt(part).lines);
+    const only = isText && children.length === 1 && role === 'group' && !scroll && position !== 'fixed' && position !== 'sticky' ? children[0]! : undefined;
+    const draft: Draft = only ? { ...only, at, text: only.at } : { at, role, ...(scroll ? { scroll } : {}), children };
     if (position === 'fixed') fixed.push(draft, ...stuck);
     else if (position === 'sticky' && view && isWithin(page.shown[at]!, view.rect)) view.stuck.push(draft, ...stuck);
     else return [draft, ...stuck];
@@ -135,16 +137,19 @@ function arrange(page: Page, screen: Rect): Draft[] {
   return [...arrangeOne(0), ...fixed];
 }
 
-/** Where an element scrolls, if it does. A page scrolls down, so what makes it wider than the screen is past the side. */
-function scrollOf(element: RawElement, screen?: Rect): UiScrollArea | undefined {
+/**
+ * Where an element scrolls, if it does. A page scrolls down, so what makes it wider than the screen is past the side.
+ * Under a dialog or a toast it is a scroll area also when it can't scroll now, as those are no part of its layout.
+ */
+function scrollOf(element: RawElement, page?: { rect: Rect; hasOverlay: boolean }): UiScrollArea | undefined {
   const { scroll, style } = element;
   if (!scroll) return undefined;
-  const view = screen ?? innerBox(element, 'padding');
+  const view = page?.rect ?? innerBox(element, 'padding');
   const [across, down] = [isScrolled(style.overflowX), isScrolled(style.overflowY)];
   const [wide, high] = [scroll.width > view.width + 1, scroll.height > view.height + 1];
-  if (screen ? !down || !high : !across && !down) return undefined;
+  if (page ? !page.hasOverlay && (!down || !high) : !across && !down) return undefined;
   return {
-    axis: screen || (down && (high || !wide || !across)) ? 'vertical' : 'horizontal',
+    axis: page || (down && (high || !wide || !across)) ? 'vertical' : 'horizontal',
     content: { x: view.x - scroll.left, y: view.y - scroll.top, width: scroll.width, height: scroll.height },
   };
 }
@@ -157,13 +162,15 @@ function stateOf({ disabled, selected, checked, focused }: RawElement): UiState 
 /** The text in an item, as far as people can see it. */
 const readText = (page: Page, at: number): string => {
   const item = page.items[at]!;
-  if (item.kind === 'text') return page.hidden[at] ? '' : item.text;
-  return page.partsOf(at).map((part) => readText(page, part)).filter(Boolean).join(' ');
+  // What is in the line is said in the text already, except by a box.
+  const parts = page.partsOf(at).filter((part) => item.kind === 'element' || !page.elementAt(part).lines);
+  const own = item.kind === 'text' && !page.hidden[at] ? item.text : '';
+  return [own, ...parts.map((part) => readText(page, part))].filter(Boolean).join(' ');
 };
 
 /** What an item says: a text its own, and a control or an image also what it is called. */
 function textOf(page: Page, { at, text, role }: Draft): string | undefined {
-  if (role === 'text') return readText(page, text ?? at);
+  if (role === 'text') return (page.items[text ?? at] as RawText).text;
   if (!CONTROLS.has(role) && role !== 'image') return undefined;
   const { ariaLabel, value, placeholder, alt } = page.elementAt(at);
   // A field is known by what is in it.
@@ -183,15 +190,20 @@ function nameOf(page: Page, draft: Draft): string {
 /** The exact style of an item. That of its text only when it has some, and its colour only when nothing changes it. */
 function styleOf(page: Page, at: number, role: UiRole): UiStyle | undefined {
   const backgroundColor = page.backgroundOf(at);
-  const { color, fontSize, fontWeight } = page.styleOf(at);
   const item = page.items[at]!;
-  // The text of a hint has a colour of its own.
-  const hasText = role === 'text' || (CONTROLS.has(role) && ((item.kind === 'element' && item.value !== undefined) || readText(page, at) !== ''));
-  const textColor = hasText && !page.isBlended(at) ? solid(color) : undefined;
+  // What is in a field is its own. The text of a hint is not: that has a colour of its own.
+  const inside = item.kind === 'text' || item.value !== undefined ? [at] : CONTROLS.has(role) ? page.textsIn(at) : [];
+  /** What all of its text has, or nothing when it differs. */
+  const shared = <T>(of: (one: number) => T): T | undefined => (new Set(inside.map(of)).size === 1 ? of(inside[0]!) : undefined);
+  const color = shared((one) => (page.isBlended(one) ? undefined : solid(page.styleOf(one).color)));
+  const fontSize = shared((one) => page.styleOf(one).fontSize);
+  const fontWeight = shared((one) => page.styleOf(one).fontWeight);
   const style = {
-    ...(textColor ? { color: textColor } : {}),
+    ...(color ? { color } : {}),
     ...(backgroundColor ? { backgroundColor } : {}),
-    ...(hasText && fontSize > 0 ? { fontSize, fontWeight } : {}),
+    ...(fontSize ? { fontSize } : {}),
+    ...(item.kind === 'text' ? { lineHeight: item.lines[0]!.height } : {}),
+    ...(fontWeight ? { fontWeight } : {}),
   };
   return Object.keys(style).length ? style : undefined;
 }

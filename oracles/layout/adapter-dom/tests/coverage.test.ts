@@ -63,6 +63,32 @@ test('a pseudo-element at one of the points makes it unknown', async () => {
   assert.equal(byId(tree, 'big').coveredBy, undefined);
 });
 
+test('what an element draws with a pseudo-element in its box can not be told from its other parts', async () => {
+  const layer = `[data-testid=layer]::before { content: ''; position: absolute; inset: 0; background: #000000cc }`;
+  const under = await treeOf(`<p data-testid="price" style="${FAINT}">Price of this item</p><div data-testid="layer" style="position: fixed; inset: 0"><p style="position: relative; margin-top: 300px">Wait</p></div>`, layer);
+  assert.deepEqual([byId(under, 'price').coveredBy, byId(under, 'price').style!.backgroundColor], [undefined, undefined]);
+  assert.deepEqual(faint(under), []);
+
+  const paints = `[data-testid=pay]::before { content: ''; position: absolute; inset: 0; z-index: -1; background: #1e5cfa }`;
+  const button = await treeOf(`<button data-testid="pay" style="position: relative; z-index: 0; border: 0; width: 200px; height: 44px; background: none; color: #ffffff"><span>Pay now</span></button>`, paints);
+  assert.equal(byId(button, 'pay').style!.backgroundColor, undefined);
+  assert.deepEqual(faint(button), []);
+
+  const veil = await treeOf(`<p data-testid="price" style="position: relative; ${FAINT}">Price of this item</p>`, `[data-testid=price]::after { content: ''; position: absolute; inset: 0; background: #222222 }`);
+  assert.deepEqual([byId(veil, 'price').coveredBy, byId(veil, 'price').style!.backgroundColor], [undefined, undefined]);
+  const filled = await treeOf(`<button data-testid="pay" style="background: #ffffff">Pay now</button>`, paints.replace('content', 'pointer-events: none; content'));
+  assert.equal(byId(filled, 'pay').style!.backgroundColor, undefined);
+  // One that has a place of its own in the line is beside the text.
+  const dot = await treeOf(`<button data-testid="pay" style="background: #ffffff">Pay now</button>`, `[data-testid=pay]::before { content: ''; display: inline-block; width: 8px; height: 8px; background: #222222 }`);
+  assert.equal(byId(dot, 'pay').style!.backgroundColor, '#FFFFFF');
+});
+
+test('the colour behind an element is unknown when a layer that takes no taps is there', async () => {
+  const over = (layer: string) => treeOf(`<div style="position: relative; height: 40px"><div style="${box(0, 0, 402, 40, layer)}"></div><p data-testid="price" style="position: relative">Price of this item</p></div>`);
+  assert.equal(byId(await over(DARK), 'price').style!.backgroundColor, '#222222');
+  assert.equal(byId(await over(`${DARK} pointer-events: none`), 'price').style!.backgroundColor, undefined);
+});
+
 test('it is unknown out of the viewport, and where something that takes no taps lies over it or the element takes none', async () => {
   const tree = await treeOf(`
     <div data-testid="below" style="${box(0, 690, 100, 40, DARK)}"></div>

@@ -142,7 +142,7 @@ test('colours are exact in any notation, and only there when one solid colour is
     <div style="position: relative; height: 40px"><div style="position: absolute; width: 30px; height: 40px; background: #ff0000"></div><p data-testid="on-two" style="position: relative">Some words</p></div>`,
     'body { background: #fafafa }');
   const style = (id: string) => byId(tree, id).style;
-  assert.deepEqual(style('plain'), { color: '#C80000', backgroundColor: '#FAFAFA', fontSize: 18, fontWeight: 600 });
+  assert.deepEqual(style('plain'), { color: '#C80000', backgroundColor: '#FAFAFA', fontSize: 18, lineHeight: 20, fontWeight: 600 });
   assert.deepEqual([style('modern')!.color, style('modern')!.backgroundColor], ['#FFFFFF', '#000000']);
   assert.equal(style('inherits')!.backgroundColor, '#EEEEEE');
   for (const id of ['gradient', 'glass', 'faded', 'on-photo', 'on-two']) assert.equal(style(id)!.backgroundColor, undefined, id);

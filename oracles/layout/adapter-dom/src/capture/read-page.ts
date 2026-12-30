@@ -42,9 +42,32 @@ export function readPage(): RawPage {
     return colors.get(css)!;
   };
 
+  /**
+   * How much larger a transform or a zoom draws what is in an element. Nothing when it is not the same both ways, or
+   * when it is turned.
+   */
+  const scales = new Map<Element, number | undefined>();
+  const scaleOf = (element: Element): number | undefined => {
+    if (!scales.has(element)) {
+      const { transform, scale, rotate, display } = getComputedStyle(element);
+      const { a, b, c, d } = new DOMMatrix(transform === 'none' || display === 'inline' ? '' : transform);
+      const [x = 1, y = x] = scale === 'none' ? [] : scale.split(' ').map(Number);
+      const own = Math.abs(a * x - d * y) < 0.001 && Math.abs(b) + Math.abs(c) < 0.001 && a * x > 0 && rotate === 'none' ? a * x : undefined;
+      const around = element.parentElement ? scaleOf(element.parentElement) : 1;
+      scales.set(element, own === undefined || around === undefined ? undefined : own * around);
+    }
+    return scales.get(element);
+  };
+  const enlarged = (element: Element) => {
+    const scale = scaleOf(element);
+    return scale === undefined ? undefined : scale * (element.currentCSSZoom ?? 1);
+  };
+
   /** The overflow that an element has in effect. The viewport takes that of `html`, or else of `body`, which then has none of its own. */
   const overflowOf = (element: Element): [x: string, y: string] => {
     const own = getComputedStyle(element);
+    // It does nothing for an element that runs on in lines.
+    if (own.display === 'inline') return ['visible', 'visible'];
     const root = getComputedStyle(html);
     const fromBody = root.overflowX === 'visible' && root.overflowY === 'visible' && document.body;
     if (element === document.body && fromBody) return ['visible', 'visible'];
@@ -79,7 +102,8 @@ export function readPage(): RawPage {
     const tag = element.localName;
     const css = getComputedStyle(element);
     const [overflowX, overflowY] = overflowOf(element);
-    const px = (value: string) => Number.parseFloat(value) || 0;
+    const size = enlarged(element);
+    const px = (value: string) => (Number.parseFloat(value) || 0) * (size ?? 1);
     const sides = (of: 'padding' | 'border'): Sides =>
       (['top', 'right', 'bottom', 'left'] as const).map((side) => px(css.getPropertyValue(of === 'border' ? `border-${side}-width` : `padding-${side}`))) as Sides;
     const is = (attribute: string) => element.getAttribute(`aria-${attribute}`) === 'true';
@@ -91,11 +115,17 @@ export function readPage(): RawPage {
     const [testId, role, ariaLabel, alt, placeholder] = ['data-testid', 'role', 'aria-label', 'alt', 'placeholder'].map((name) => element.getAttribute(name)?.trim());
     const style: RawStyle = {
       position: css.position, overflowX, overflowY, textOverflow: css.textOverflow, pointerEvents: css.pointerEvents,
-      color: toHex(css.color), backgroundColor: toHex(css.backgroundColor), backgroundImage: css.backgroundImage,
-      fontSize: px(css.fontSize), fontWeight: px(css.fontWeight),
+      // That is the one the letters are filled with, and the same as `color` unless a page sets it.
+      color: toHex(css.getPropertyValue('-webkit-text-fill-color')), backgroundColor: toHex(css.backgroundColor), backgroundImage: css.backgroundImage,
+      fontSize: size === undefined ? 0 : px(css.fontSize), fontWeight: Number(css.fontWeight),
       blended: Number(css.opacity) < 1 || css.filter !== 'none' || css.mixBlendMode !== 'normal',
     };
-    const { scrollLeft: left, scrollTop: top, scrollWidth: width, scrollHeight: height } = element === html ? (document.scrollingElement ?? html) : element;
+    const { scrollLeft, scrollTop, scrollWidth, scrollHeight } = element === html ? (document.scrollingElement ?? html) : element;
+    const [left, top, width, height] = [scrollLeft, scrollTop, scrollWidth, scrollHeight].map((value) => value * (size ?? 1)) as [number, number, number, number];
+    const pseudo = ['::before', '::after'].some((name) => {
+      const { content, position, display, backgroundColor, backgroundImage } = getComputedStyle(element, name);
+      return content !== 'none' && content !== 'normal' && display !== 'none' && (position === 'absolute' || position === 'fixed') && (backgroundImage !== 'none' || !toHex(backgroundColor).endsWith('00'));
+    });
     const item: RawElement = {
       kind: 'element',
       tag,
@@ -109,6 +139,7 @@ export function readPage(): RawPage {
       ...(placeholder ? { placeholder } : {}),
       drawn: isDrawn(element),
       rect: toRect(element.getBoundingClientRect()),
+      ...(runsOn(element) ? { lines: [...element.getClientRects()].map(toRect) } : {}),
       border: sides('border'),
       padding: sides('padding'),
       ...(overflowX !== 'visible' || overflowY !== 'visible' ? { scroll: { left, top, width, height } } : {}),
@@ -116,6 +147,7 @@ export function readPage(): RawPage {
       ...(is('selected') ? { selected: true } : {}),
       ...((element instanceof HTMLInputElement && element.checked) || is('checked') ? { checked: true } : {}),
       ...(element === document.activeElement && element !== document.body ? { focused: true } : {}),
+      ...(pseudo ? { pseudo } : {}),
       style,
       cutBy: cutsFrom(element.parentElement, css.position),
     };
@@ -126,9 +158,10 @@ export function readPage(): RawPage {
 
   const isText = (node: Node): node is Text => node instanceof Text;
   const isElement = (node: Node): node is Element => node instanceof Element && getComputedStyle(node).display !== 'none';
-  /** Whether a node only adds to the lines of text it is in. */
-  const isInline = (node: Text | Element): boolean =>
-    isText(node) || (getComputedStyle(node).display === 'inline' && !LEAVES.has(node.localName) && contentOf(node).every(isInline));
+  /** Whether an element only adds to the lines of text that it is in. */
+  const runsOn = (element: Element): boolean => getComputedStyle(element).display === 'inline' && !LEAVES.has(element.localName) && contentOf(element).every(isInline);
+  /** Whether a node is in the lines of a text, also as a box of its own there, such as an icon. */
+  const isInline = (node: Text | Element): boolean => isText(node) || runsOn(node) || (getComputedStyle(node).display.startsWith('inline') && (getComputedStyle(node).display !== 'inline' || LEAVES.has(node.localName)));
   const contentOf = (element: Element) => [...element.childNodes].filter((node) => isText(node) || isElement(node)) as (Text | Element)[];
 
   /** Reads what is in an element: each run of inline content that has text of its own as one text, and every other element by itself. */
@@ -154,14 +187,15 @@ export function readPage(): RawPage {
   function readText(element: Element, run: (Text | Element)[], parent: number): number | undefined {
     const lines: Rect[] = [];
     let text = '';
-    const read = (node: Node) => {
+    const read = (node: Text | Element) => {
       if (node instanceof HTMLBRElement) text += ' ';
-      else if (!isText(node)) node.childNodes.forEach(read);
-      else if (showsText(node.parentElement!)) {
+      else if (!isText(node)) {
+        if (runsOn(node)) contentOf(node).forEach(read);
+      } else if (showsText(node.parentElement!)) {
         text += node.data;
         const range = document.createRange();
         range.selectNodeContents(node);
-        const lineHeight = Number.parseFloat(getComputedStyle(node.parentElement!).lineHeight);
+        const lineHeight = Number.parseFloat(getComputedStyle(node.parentElement!).lineHeight) * (enlarged(node.parentElement!) ?? Number.NaN);
         for (const { x, y, width, height } of range.getClientRects()) {
           if (!width) continue;
           // The browser gives the box of the letters. They are in the middle of their line.
@@ -209,12 +243,18 @@ export function readPage(): RawPage {
       x: left,
       y: top,
       on: [...new Set(document.elementsFromPoint(left, top).flatMap((hit) => {
-        for (let element: Element | null = hit; element; element = element.parentElement) if (placeOf.has(element)) return [placeOf.get(element)!];
-        return [];
+        let element: Element | null = hit;
+        while (element && !placeOf.has(element)) element = element.parentElement;
+        const on = element ? [placeOf.get(element)!] : [];
+        // The browser passes over the row and the group that a cell is drawn on.
+        if (element?.matches('td, th')) for (let up = element.parentElement; up?.matches('tr, thead, tbody, tfoot'); up = up.parentElement) on.push(placeOf.get(up)!);
+        return on;
       }))],
     }));
   });
 
-  const dark = getComputedStyle(html).colorScheme.includes('dark') && matchMedia('(prefers-color-scheme: dark)').matches;
+  const { colorScheme } = getComputedStyle(html);
+  const schemes = colorScheme === 'normal' ? (document.querySelector<HTMLMetaElement>('meta[name="color-scheme" i]')?.content ?? '') : colorScheme;
+  const dark = schemes.includes('dark') && (!schemes.includes('light') || matchMedia('(prefers-color-scheme: dark)').matches);
   return { viewport, ...(dark ? { darkCanvas: true } : {}), items };
 }

@@ -46,6 +46,8 @@ export interface RawElement extends Placed {
   drawn: boolean;
   /** With its border, as all of it is without a cut. */
   rect: Rect;
+  /** For one that runs on in the lines of a text: the box of each line that it is in. */
+  lines?: Rect[];
   /** Top, right, bottom and left. */
   border: Sides;
   padding: Sides;
@@ -55,6 +57,8 @@ export interface RawElement extends Placed {
   selected?: true;
   checked?: true;
   focused?: true;
+  /** Whether its `::before` or `::after` is placed freely and has a background, so that it can lie behind or over what is there. */
+  pseudo?: true;
   style: RawStyle;
 }
 
@@ -71,13 +75,17 @@ export interface RawStyle {
   color: string;
   backgroundColor: string;
   backgroundImage: string;
+  /** As drawn, with a zoom or a scale. 0 when that is not one number, as when it is turned. */
   fontSize: number;
   fontWeight: number;
   /** Whether an opacity, a filter or a blend mode changes the colours of all that is in it. */
   blended: boolean;
 }
 
-/** Text that runs on in lines, with that of the inline elements in it. Those are its children, also with a text of their own. */
+/**
+ * Text that runs on in lines, with that of the inline elements in it. Those are its children, also with a text of their
+ * own, and so are the boxes that stand in its lines, such as an icon or a field. What those say is not in this text.
+ */
 export interface RawText extends Placed {
   kind: 'text';
   /** The element that it is in. */

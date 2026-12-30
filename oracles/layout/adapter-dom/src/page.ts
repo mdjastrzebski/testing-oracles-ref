@@ -36,7 +36,7 @@ export function windowOf(element: RawElement, shown: Rect, text = false): Rect {
 }
 
 /** A captured page, with what the translation asks of its items. */
-export function pageOf({ items, darkCanvas }: RawPage) {
+export function pageOf({ items, darkCanvas, viewport }: RawPage) {
   const elementAt = (at: number) => items[at] as RawElement;
   const parts = new Map<number, number[]>();
   items.forEach(({ parent }, at) => parent !== undefined && parts.set(parent, [...(parts.get(parent) ?? []), at]));
@@ -46,16 +46,49 @@ export function pageOf({ items, darkCanvas }: RawPage) {
   /** Whether something around an item, or itself, changes the colours of what is in it. */
   const isBlended = (at: number | undefined): boolean => at !== undefined && ((items[at]!.kind === 'element' && elementAt(at).style.blended) || isBlended(items[at]!.parent));
 
+  /**
+   * The phrases in the lines of a text whose box would lie over another one, as they go on in the next line. The box of
+   * such a phrase, and of what is in it, is that of its longest line.
+   */
+  const wrapped = new Set<number>();
+  for (const inside of parts.values()) {
+    const phrases = inside.filter((at) => items[at]!.kind === 'element' && elementAt(at).lines);
+    for (const at of phrases) {
+      if (elementAt(at).lines!.length > 1 && inside.some((other) => other !== at && items[other]!.kind === 'element' && overlap(elementAt(at).rect, elementAt(other).rect) > 1)) wrapped.add(at);
+    }
+  }
+  const isWrapped = (at: number | undefined): boolean => at !== undefined && (wrapped.has(at) || isWrapped(items[at]!.parent));
+  const boxOf = (item: RawItem, at: number): Rect => {
+    const { lines } = item;
+    if (lines?.length && isWrapped(at)) return lines.reduce((longest, line) => (line.width > longest.width ? line : longest));
+    return item.kind === 'text' ? areaOf(item) : item.rect;
+  };
+
   /** Where an item can be seen when all is scrolled to it: without what the boxes around it cut off. */
-  const shown = items.map((item) =>
-    item.cutBy.reduce((rect, box) => common(rect, windowOf(elementAt(box), rect, item.kind === 'text')), item.kind === 'text' ? areaOf(item) : item.rect),
-  );
+  const shown = items.map((item, at) => item.cutBy.reduce((rect, box) => common(rect, windowOf(elementAt(box), rect, item.kind === 'text')), boxOf(item, at)));
+
+  /**
+   * Whether an item is where no scrolling gets to: completely left of the page or above it, or in a fixed element that is
+   * completely outside the viewport, such as a menu that is closed. What is past the right side is a bug as often.
+   */
+  const isAway = (at: number): boolean => {
+    const { x, y, width, height } = shown[at]!;
+    const origin = items[0]!.kind === 'element' ? items[0]!.scroll : undefined;
+    for (let up: number | undefined = at; up; up = items[up]!.parent) {
+      const around = items[up]!;
+      if (around.kind === 'text') continue;
+      if (up !== at && (isScrolled(around.style.overflowX) || isScrolled(around.style.overflowY))) return isAway(up);
+      if (around.style.position === 'fixed') return isOutside(shown[at]!) && isOutside(shown[up]!);
+    }
+    return width > 0 && height > 0 && (x + width <= -(origin?.left ?? 0) || y + height <= -(origin?.top ?? 0));
+  };
+  const isOutside = ({ x, y, width, height }: Rect) => width > 0 && height > 0 && (x + width <= 0 || y + height <= 0 || x >= viewport.width || y >= viewport.height);
 
   /** Whether nobody can see an item: it is not drawn, or only a pixel of it is left, as with a text for screen readers. */
   const isHidden = (item: RawItem, at: number): boolean => {
-    const whole = item.kind === 'text' ? areaOf(item) : item.rect;
+    const whole = boxOf(item, at);
     const { width, height } = shown[at]!;
-    if ((width <= 1 && whole.width > 1) || (height <= 1 && whole.height > 1)) return true;
+    if ((width <= 1 && whole.width > 1) || (height <= 1 && whole.height > 1) || isAway(at)) return true;
     return item.kind === 'element' && (!item.drawn || (isCut(item.style.overflowX) && whole.width <= 1 && whole.height <= 1));
   };
   const hidden = items.map(isHidden);
@@ -86,13 +119,21 @@ export function pageOf({ items, darkCanvas }: RawPage) {
       return both.width > 0.5 && both.height > 0.5;
     });
 
-  /** The points of an item where the browser says that it is there, with what is above and below it. Rounded corners are not. */
+  /**
+   * The points of an item where the browser says that it is there, with what is above and below it. Rounded corners are
+   * not. Nothing when that can't be told, as something that is no element, such as a ::before, answers for the one it
+   * belongs to.
+   */
   const pointsOf = (at: number) => {
     const element = elementOf(at);
-    return (items[at]!.hits ?? []).flatMap(({ x, y, on }) => {
+    const points = (items[at]!.hits ?? []).flatMap(({ x, y, on }) => {
       const place = on.indexOf(element);
-      return place < 0 ? [] : [{ x, y, above: on.slice(0, place), below: on.slice(place) }];
+      return place < 0 ? [] : [{ x, y, above: on.slice(0, place).filter((other) => !hidden[other] && !isIn(other, at)), below: on.slice(place) }];
     });
+    if (!points.length || (at !== element && elementAt(element).pseudo) || hasUnseen(at)) return undefined;
+    const isOther = (other: number, x: number, y: number) =>
+      elementAt(other).pseudo || (!isIn(at, other) && !textAt(other, x, y) && !contains(elementAt(other).rect, x, y));
+    return points.some(({ x, y, above }) => above.some((other) => isOther(other, x, y))) ? undefined : points;
   };
 
   /**
@@ -101,36 +142,38 @@ export function pageOf({ items, darkCanvas }: RawPage) {
    */
   function coveringOf(at: number): number[] | undefined {
     const points = pointsOf(at);
-    if (!points.length || hasUnseen(at)) return undefined;
-    const covering = new Set<number>();
-    for (const { x, y, above } of points) {
-      for (const other of above) {
-        if (hidden[other] || isIn(other, at) || isIn(at, other)) continue;
-        const text = textAt(other, x, y);
-        // Something that is no element, such as a ::before, answers for the one it belongs to.
-        if (!text && !contains(elementAt(other).rect, x, y)) return undefined;
-        if (text || fills(other)) covering.add(other);
-      }
-    }
+    if (!points) return undefined;
+    const covering = new Set(points.flatMap(({ x, y, above }) => above.filter((other) => !isIn(at, other) && (textAt(other, x, y) || fills(other)))));
     return [...covering].filter((one) => ![...covering].some((other) => other !== one && isIn(one, other)));
   }
 
   /** The one solid colour behind an item, as `#RRGGBB`, or nothing when there are more, or a picture, or one that is see-through. */
   function backgroundOf(at: number): string | undefined {
     const points = pointsOf(at);
-    if (!points.length || hasUnseen(at)) return undefined;
+    if (!points) return undefined;
     // Behind everything is the colour of the page, which can be set on `body` too.
     const body = items.findIndex((item) => item.kind === 'element' && item.tag === 'body');
     const colors = new Set(points.map(({ below }) => {
-      const place = [...below, ...(body < 0 ? [] : [body])].find(fills);
+      const place = [...below, ...(body < 0 ? [] : [body])].find((one) => elementAt(one).pseudo || fills(one));
       if (place === undefined) return darkCanvas ? undefined : '#FFFFFF';
       const { tag, style } = elementAt(place);
-      return !PICTURES.has(tag) && style.backgroundImage === 'none' && !isBlended(place) ? solid(style.backgroundColor) : undefined;
+      return !elementAt(place).pseudo && !PICTURES.has(tag) && style.backgroundImage === 'none' && !isBlended(place) ? solid(style.backgroundColor) : undefined;
     }));
     return colors.size === 1 ? [...colors][0] : undefined;
   }
 
-  return { items, elementAt, partsOf, isIn, isBlended, shown, hidden, elementOf, styleOf, coveringOf, backgroundOf };
+  /** The texts in an item that people can see, also those in it that are a part of another one. */
+  const textsIn = (at: number): number[] => [...(items[at]!.kind === 'text' && !hidden[at] ? [at] : []), ...partsOf(at).flatMap(textsIn)];
+
+  /** Whether an element only frames the page: a bar along one of its sides. */
+  const isFrame = ({ rect: { x, y, width, height } }: RawElement) =>
+    (width >= viewport.width * 0.9 && height < viewport.height / 2 && (y <= 1 || y + height >= viewport.height - 1)) ||
+    (height >= viewport.height * 0.9 && width < viewport.width / 2 && (x <= 1 || x + width >= viewport.width - 1));
+  const shows = (at: number): boolean => (items[at]!.kind === 'element' ? fills(at) : !hidden[at]) || partsOf(at).some(shows);
+  /** Whether something lies over the page and stays there when it scrolls, such as a dialog or a toast. */
+  const hasOverlay = items.some((item, at) => item.kind === 'element' && item.style.position === 'fixed' && !hidden[at] && !isFrame(item) && shows(at));
+
+  return { items, elementAt, textsIn, hasOverlay, partsOf, isIn, isBlended, shown, hidden, elementOf, styleOf, coveringOf, backgroundOf };
 }
 
 export type Page = ReturnType<typeof pageOf>;

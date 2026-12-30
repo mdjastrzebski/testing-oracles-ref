@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import type { Rect } from '../src/capture/format.ts';
 import { loadSample } from '../src/sample.ts';
 import { nameOf, toScreen, type Visibility } from '../src/screen.ts';
 
@@ -55,4 +56,22 @@ test('android: content at the top of a page is only cut when the page has more a
       .elements.find((e) => e.id === 'product-image')!.seen;
   assert.deepEqual(image(false), { state: 'whole', trusted: ALL });
   assert.deepEqual(image(true), { state: 'clipped', trusted: { ...ALL, top: false }, cause: 'scroll view product-scroll' });
+});
+
+test('ios: the keyboard begins above its frame, at its rounded top or its suggestions', () => {
+  const frame = { x: 0, y: 590, width: 402, height: 226 };
+  const node = (index: number, kind: string, rect: Rect, identifier?: string) => ({ index, ...(index ? { parentIndex: 0 } : {}), kind, rect, ...(identifier ? { identifier } : {}) });
+  const screen = (strip?: Rect) =>
+    toScreen({
+      nodes: [
+        node(0, 'application', { x: 0, y: 0, width: 402, height: 874 }),
+        // As on the shop's sign-up screen: it ends above the frame's edge, and its lower half is under the keyboard.
+        node(1, 'button', { x: 16, y: 540, width: 370, height: 48 }, 'sign-in'),
+        ...(strip ? [node(2, 'other', strip, 'SystemInputAssistantView')] : []),
+      ],
+      keyboard: { kind: 'visible', frame },
+    });
+  assert.deepEqual(screen().keyboard, { ...frame, y: 573, height: 243 });
+  assert.equal(screen().elements.find(({ id }) => id === 'sign-in')!.seen.cause, 'the keyboard');
+  assert.deepEqual(screen({ x: 0, y: 546, width: 402, height: 44 }).keyboard, { ...frame, y: 546, height: 270 });
 });

@@ -163,7 +163,7 @@ export function toScreen(snapshot: RawSnapshot, scrolled = false): Screen {
     ...(header ? { header } : {}),
     ...(tabBar ? { tabBar } : {}),
     // With a hardware keyboard, iOS keeps the one on screen below the bottom edge.
-    ...(keyboard?.frame && keyboard.frame.y < bottom(box) ? { keyboard: withSuggestions(keyboard.frame, nodes) } : {}),
+    ...(keyboard?.frame && keyboard.frame.y < bottom(box) ? { keyboard: trimmed ? keyboard.frame : withTop(keyboard.frame, nodes) } : {}),
   };
   classifyElements(screen);
   return screen;
@@ -293,11 +293,17 @@ function findTabBar(elements: Element[], screen: Rect): Rect | undefined {
   )?.box;
 }
 
-/** The keyboard's frame leaves out the suggestion strip above the keys, which covers content too. */
-function withSuggestions(frame: Rect, nodes: RawNode[]): Rect {
+/**
+ * How far iOS 26+ draws the keyboard's rounded top above its frame, when there is no suggestion strip. Measured in the
+ * screenshots of 64 captures on two iPhones: always 16 pt, plus one for its edge. With a strip, the frame is right.
+ */
+const KEYBOARD_TOP = 17;
+
+/** The keyboard's frame leaves out what is above the keys, which covers content too: the suggestion strip, or its rounded top. */
+function withTop(frame: Rect, nodes: RawNode[]): Rect {
   const strip = nodes.find((node) => node.identifier === 'SystemInputAssistantView')?.rect;
-  if (!strip || strip.height === 0 || strip.y >= frame.y) return frame;
-  return { ...frame, y: strip.y, height: bottom(frame) - strip.y };
+  const y = strip && strip.height > 0 ? Math.min(strip.y, frame.y) : frame.y - KEYBOARD_TOP;
+  return { ...frame, y, height: bottom(frame) - y };
 }
 
 export const right = (box: Rect) => box.x + box.width;

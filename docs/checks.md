@@ -125,12 +125,18 @@ units and defaults.
 
 ### Settings stay visible
 
-Every setting needs a `why`. The report repeats it, and counts what the setting
+Every setting needs a `why`. The report repeats it, and lists what the setting
 held back:
 
 ```
 ~ set in map: overlap off for $pin: Stores in one street share a spot (3 findings held back)
+    pin-4 and pin-7 overlap by 18 pt
+    pin-7 and pin-9 overlap by 6 pt
+    pin-9 and button "Search this area" overlap by 22 pt
 ```
+
+Read the list, as a setting can hide more than you meant. Here, the last line is
+a "Search this area" button drawn over a pin, which is a bug.
 
 A check that is off on every screen is listed as "not checked". It never looks
 like a pass.

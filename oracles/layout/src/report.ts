@@ -1,5 +1,6 @@
 import type { RunInfo } from './capture/format.ts';
 import type { ReportedFinding, RunReport } from './check.ts';
+import type { Finding } from './rules/rule.ts';
 import type { Waivers } from './waivers.ts';
 
 /** Findings of one rule on elements of one kind, such as the prices of all product cards. */
@@ -93,7 +94,7 @@ function problemRow({ first, findings, screens }: Problem): string {
 }
 
 /** The message of a finding, with test ids as code. */
-export function message({ message, elements }: ReportedFinding): string {
+export function message({ message, elements }: Pick<Finding, 'message' | 'elements'>): string {
   const ids = Object.keys(elements).filter((name) => /^[\w-]+$/.test(name));
   if (!ids.length) return text(message);
   // Longest first, as the id of a row is the start of the ids inside it.
@@ -127,7 +128,10 @@ export function waiverSection({ waived, expired, unused }: Omit<Waivers, 'findin
 /** What specs changed about the automatic checks. A check that was turned off must not look like one that passed. */
 export function adjustedSection({ adjusted = [] }: RunReport, note = ''): string | undefined {
   if (!adjusted.length) return undefined;
-  const lines = adjusted.map(({ spec, check, change, why, screens, heldBack }) => `- **${text(check)}** ${text(change)} (${text(spec)}): ${text(why)}. ${count(heldBack, 'finding')} held back on ${count(screens, 'screen')}.`);
+  const lines = adjusted.flatMap(({ spec, check, change, why, screens, heldBack }) => [
+    `- **${text(check)}** ${text(change)} (${text(spec)}): ${text(why)}. ${count(heldBack.length, 'finding')} held back on ${count(screens, 'screen')}.`,
+    ...heldBack.map((finding) => `  - ${message(finding)}`),
+  ]);
   return details(`${count(adjusted.length, 'automatic check setting')} from spec files${note ? ` (${note})` : ''}`, lines.join('\n'));
 }
 

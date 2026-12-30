@@ -112,7 +112,10 @@ function print(name: string, { bugs, screens, findings, unchecked, uncheckedBy =
   for (const [rule, why] of Object.entries(unchecked)) console.log(`  ? not checked: ${rule}: ${why.join('; ')}`);
   for (const [cause, rules] of Object.entries(uncheckedBy)) console.log(`  ? hidden by ${cause}: ${rules.join(', ')}`);
   for (const gap of gaps) console.log(`  ? gap: ${gap}`);
-  for (const { spec, check, change, why, heldBack } of adjusted) console.log(`  ~ set in ${spec}: ${check} ${change}: ${why} (${heldBack ? `${count(heldBack, 'finding')} held back` : 'held back nothing'})`);
+  for (const { spec, check, change, why, heldBack } of adjusted) {
+    console.log(`  ~ set in ${spec}: ${check} ${change}: ${why} (${heldBack.length ? `${count(heldBack.length, 'finding')} held back` : 'held back nothing'})`);
+    for (const { message } of heldBack) console.log(`      ${message}`);
+  }
   for (const error of specErrors) console.log(`  ✗ spec error: ${error}`);
   for (const { finding, waiver } of waived) console.log(`  ~ waived: ${finding.message}\n      ${finding.layer === 'generic' ? 'automatic check' : 'spec check'} ${finding.rule}\n      until ${waiver.until}: ${waiver.why}`);
 }

@@ -91,7 +91,7 @@ them. This is what each one reports and allows:
 
 A spec file can [turn a check off or change its
 limit](../../docs/layout-format.md#automatic). `src/settings.ts` runs such a check
-with and without the setting, to count what the setting held back.
+with and without the setting, to list what the setting held back.
 
 Large text is 24 pt, or 18.66 pt in bold, as in WCAG. A capture doesn't say the
 style of a text, and padding makes the box of a small text as high as that of a

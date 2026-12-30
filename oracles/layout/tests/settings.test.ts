@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import type { RunInfo } from '../src/capture/format.ts';
 import { checkRun, type RunReport } from '../src/check.ts';
 import { loadDesign } from '../src/design.ts';
+import { renderDetection } from '../src/detection.ts';
 import { renderReport } from '../src/report.ts';
 import { parseSpec } from '../src/spec.ts';
 
@@ -55,7 +57,8 @@ test('a check can be off on a screen, which is listed and does not count as chec
   const report = check(parse('{ overlap: { enabled: false, why: Pins may share a spot } }'));
   assert.deepEqual(found(report), [SMALL]);
   assert.deepEqual(report.unchecked.overlap, ['turned off in map: Pins may share a spot']);
-  assert.deepEqual(report.adjusted, [{ spec: 'map', check: 'overlap', change: 'off', why: 'Pins may share a spot', screens: 1, heldBack: 2 }]);
+  const counted = report.adjusted!.map(({ heldBack, ...adjustment }) => ({ ...adjustment, heldBack: heldBack.length }));
+  assert.deepEqual(counted, [{ spec: 'map', check: 'overlap', change: 'off', why: 'Pins may share a spot', screens: 1, heldBack: 2 }]);
   assert.match(renderReport({ bugs: [], tests: { a: { title: 'map', file: 'map.ts', status: 'passed', durationMs: 1 } } }, report), /1 automatic check setting from spec files[\s\S]*\*\*overlap\*\* off \(map\): Pins may share a spot\. 2 findings held back on 1 screen/);
 });
 
@@ -64,6 +67,20 @@ test('a check can be off for some elements and what is on them', () => {
   assert.deepEqual(found(report), [SMALL]);
   assert.equal(report.unchecked.overlap, undefined, 'the rest of the screen was checked');
   assert.equal(report.adjusted![0]!.change, 'off for $pin');
+});
+
+test('every finding a setting held back is listed under it, so another cause shows', () => {
+  const search: typeof MAP = [...MAP, ['button', 'Search this area', [90, 90, 150, 30], 1, 'search']];
+  const report = checkOn(search, parse('{ overlap: { on: $pin, enabled: false, why: Pins may share a spot } }'));
+  const held = report.adjusted![0]!.heldBack.map(({ message }) => message);
+  assert.deepEqual(held, ['pin-1 and pin-2 overlap by 20 pt', 'pin-1 and text "Art" overlap by 15 pt', 'pin-1 and search overlap by 20 pt', 'pin-2 and search overlap by 10 pt']);
+
+  const info: RunInfo = { bugs: [], tests: { a: { title: 'map', file: 'map.ts', status: 'passed', durationMs: 1 } } };
+  const listed = /4 findings held back on 1 screen\.\n  - `pin-1` and `pin-2` overlap by 20 pt\n  - [^\n]+\n  - `pin-1` and `search` overlap by 20 pt\n/;
+  assert.match(renderReport(info, report), listed);
+  const run = { info, report };
+  const { page } = renderDetection(run, run, {});
+  for (const note of ['with bugs', 'without bugs']) assert.match(page.split(`from spec files (${note})`)[1]!, listed);
 });
 
 test('a check can be off except for some elements', () => {
@@ -79,7 +96,7 @@ test('a limit can be looser or stricter, for the screen or some elements', () =>
 });
 
 test('a setting that held nothing back says so', () => {
-  assert.equal(check(parse('{ contrast: { min: 3, why: a } }')).adjusted![0]!.heldBack, 0);
+  assert.deepEqual(check(parse('{ contrast: { min: 3, why: a } }')).adjusted![0]!.heldBack, []);
 });
 
 test('settings only count on the screens of their spec', () => {
@@ -124,13 +141,13 @@ test('what iOS lists before a view, in its top-left corner, gets the setting of 
   ];
   const report = checkOn(card, parse('{ touch-target: { on: $info, min: 20, why: a } }'));
   assert.deepEqual(found(report), ['touch-target: pin-1'], 'what comes before it elsewhere lies behind it');
-  assert.equal(report.adjusted![0]!.heldBack, 1);
+  assert.equal(report.adjusted![0]!.heldBack.length, 1);
 });
 
 test('a finding that two settings hold back counts for one of them', () => {
   const base = parse('{ overlap: { enabled: false, why: a } }');
   const state = parse('{ overlap: { enabled: false, why: b } }', { name: 'open', more: 'state-of: map\n' });
-  assert.deepEqual(check(base, state).adjusted!.map(({ spec, heldBack }) => [spec, heldBack]), [['open', 2], ['map', 0]]);
+  assert.deepEqual(check(base, state).adjusted!.map(({ spec, heldBack }) => [spec, heldBack.length]), [['open', 2], ['map', 0]]);
 });
 
 test('two buttons with one name each count for their own setting', () => {
@@ -144,7 +161,7 @@ test('two buttons with one name each count for their own setting', () => {
   ];
   const held = (automatic: string) => {
     const report = checkOn(twins, parse(`{ touch-target: ${automatic} }`));
-    return [report.findings.length, ...report.adjusted!.map(({ heldBack }) => heldBack)];
+    return [report.findings.length, ...report.adjusted!.map(({ heldBack }) => heldBack.length)];
   };
   assert.deepEqual(held('[{ on: $pin, enabled: false, why: a }, { on: $info, min: 10, why: b }]'), [0, 1, 1]);
   assert.deepEqual(held('{ on: $info, enabled: false, why: a }'), [1, 1], 'the other one is still reported');
@@ -213,7 +230,7 @@ test('stuck-under-bar can be off for a header', () => {
   assert.deepEqual(found(checkOn(page)), stuck);
   const report = checkOn(page, parse('{ stuck-under-bar: { on: $info, enabled: false, why: a } }'));
   assert.deepEqual(found(report), []);
-  assert.equal(report.adjusted![0]!.heldBack, 1);
+  assert.equal(report.adjusted![0]!.heldBack.length, 1);
   assert.deepEqual(found(checkOn(page, parse('{ stuck-under-bar: [{ enabled: false, why: a }, { on: $info, enabled: true, why: b }] }'))), stuck);
 });
 

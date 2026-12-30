@@ -18,8 +18,8 @@ export interface Adjustment {
   change: string;
   why: string;
   screens: number;
-  /** How many findings there would be without it. */
-  heldBack: number;
+  /** The findings there would be without it, each once, as on the first screen that had it. */
+  heldBack: Finding[];
 }
 
 /** The settings for the automatic checks that the specs of a screen make, and the specs that contradict each other. */
@@ -124,16 +124,19 @@ export function runWithSettings(rule: Rule, screen: Screen, all: Active[]): { re
 
 /** Collects what settings did over a run. */
 export function adjustments() {
-  const seen = new Map<AutomaticSetting, { spec: Spec; screens: number; held: Set<string> }>();
+  const seen = new Map<AutomaticSetting, { spec: Spec; screens: number; held: Map<string, Finding> }>();
   return {
     add({ active: { spec, setting }, findings }: { active: Active; findings: Finding[] }) {
-      const entry = seen.get(setting) ?? { spec, screens: 0, held: new Set<string>() };
+      const entry = seen.get(setting) ?? { spec, screens: 0, held: new Map<string, Finding>() };
       entry.screens++;
-      for (const finding of findings) entry.held.add(fingerprint(finding));
+      for (const finding of findings) {
+        const key = fingerprint(finding);
+        if (!entry.held.has(key)) entry.held.set(key, finding);
+      }
       seen.set(setting, entry);
     },
     list: (): Adjustment[] =>
-      [...seen].map(([{ check, why, ...setting }, { spec, screens, held }]) => ({ spec: spec.name, check, change: describe(setting), why, screens, heldBack: held.size })),
+      [...seen].map(([{ check, why, ...setting }, { spec, screens, held }]) => ({ spec: spec.name, check, change: describe(setting), why, screens, heldBack: [...held.values()] })),
   };
 }
 

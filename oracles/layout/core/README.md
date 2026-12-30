@@ -102,11 +102,14 @@ then use the screenshot and the design.
 | `style.color` | The colour of the text, as `#RRGGBB` | `contrast`, the colours of a spec |
 | `style.backgroundColor` | The one solid colour behind the element, as `#RRGGBB`. Leave it out over a picture, a gradient or something see-through | `contrast`, the colours of a spec |
 | `style.fontSize`, `style.fontWeight` | As drawn, with the text size setting | `contrast`, to tell what is large text |
+| `style.lineHeight` | The height of one line of its text, as drawn | `text-fit`, for a text that `may-shorten` lists |
 | `textMetrics.required` | The size of the full text, wrapped at the width it has | `text-fit` |
 | `textMetrics.available` | The room in the box that cuts the text. The same as `required` when nothing cuts it | `text-fit` |
 
 A text is cut off when `required` is more than 1 larger than `available`, in width
-or in height. One that `may-shorten` lists has to show the lines it keeps.
+or in height. One that `may-shorten` lists has to show the lines it keeps. Without
+`style.lineHeight`, a line counts as high as the `fontSize`, so a text that shows
+one line too few can pass.
 
 ## Write an adapter
 

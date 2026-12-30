@@ -38,9 +38,9 @@ function node(value: unknown, path: string) {
     once(names, `${path}.coveredBy`);
   }
   if (style !== undefined) {
-    const { color, backgroundColor, fontSize, fontWeight } = fields(style, `${path}.style`, ['color', 'backgroundColor', 'fontSize', 'fontWeight']);
+    const { color, backgroundColor, fontSize, lineHeight, fontWeight } = fields(style, `${path}.style`, ['color', 'backgroundColor', 'fontSize', 'lineHeight', 'fontWeight']);
     for (const [name, one] of [['color', color], ['backgroundColor', backgroundColor]] as const) if (one !== undefined && !(typeof one === 'string' && /^#[0-9a-f]{6}$/i.test(one))) fail(`${path}.style.${name}`, `must be a colour as #RRGGBB, and is ${JSON.stringify(one)}`);
-    for (const [name, one] of [['fontSize', fontSize], ['fontWeight', fontWeight]] as const) if (one !== undefined && !(number(one) && one > 0)) fail(`${path}.style.${name}`, 'must be a number above 0');
+    for (const [name, one] of [['fontSize', fontSize], ['lineHeight', lineHeight], ['fontWeight', fontWeight]] as const) if (one !== undefined && !(number(one) && one > 0)) fail(`${path}.style.${name}`, 'must be a number above 0');
   }
   if (textMetrics !== undefined) {
     const { required, available } = fields(textMetrics, `${path}.textMetrics`, ['required', 'available']);

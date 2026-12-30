@@ -67,11 +67,13 @@ export const readable = (design: Design): Rule => ({
 
 /** The contrast an element must have, or nothing when it has no text of its own to read. */
 function leastFor(screen: Screen, element: Element, stylesFor: (element: Element) => TextStyle[]): number | undefined {
+  // Symbols such as "♥" are not text.
+  const hasLetters = /[\p{L}\p{N}]/u.test(element.label);
+  const { color, fontSize, fontWeight = 400 } = element.style ?? {};
+  const exact = fontSize === undefined ? undefined : isLarge({ fontSize, widen: screen.textScale ?? 1, bold: fontWeight >= 700 }) ? LARGE : TEXT;
   if (isText(element)) {
-    // Symbols such as "♥" are not text.
-    if (!/[\p{L}\p{N}]/u.test(element.label)) return undefined;
-    const { fontSize, fontWeight = 400 } = element.style ?? {};
-    if (fontSize !== undefined) return isLarge({ fontSize, widen: screen.textScale ?? 1, bold: fontWeight >= 700 }) ? LARGE : TEXT;
+    if (!hasLetters) return undefined;
+    if (exact) return exact;
     // Most captures do not say the style, and padding makes the box of a small text as high as that of a large one.
     // So unless the box is just the size of the text in a large style, the text is held to the limit for a small one.
     // A style is not one of the text's when the box holds more of its lines than the text wraps to.
@@ -79,10 +81,12 @@ function leastFor(screen: Screen, element: Element, stylesFor: (element: Element
     return styles.length && styles.every((style) => isLarge(style) && isOneLineOf(element, style)) ? LARGE : TEXT;
   }
   // What is typed in a field, or its hint. In the one that has the focus, the cursor and a selection have colours too.
-  if (FIELDS.has(element.role)) return element.focused ? undefined : TEXT;
+  if (FIELDS.has(element.role)) return element.focused ? undefined : (exact ?? TEXT);
   // iOS does not list the text inside a button. It may be an icon just as well, so it gets the limit for those.
   // Buttons without a testID are the system's, and so are the tabs.
   const inTabBar = screen.tabBar && element.box.y >= screen.tabBar.y;
   const alone = !screen.elements.some(({ parent }) => parent === element);
+  // A source that gives the colour and the size of its text says that it is no icon.
+  if (exact && color && hasLetters && isControl(element)) return alone && !inTabBar ? exact : undefined;
   return element.role === 'button' && element.id && alone && !inTabBar ? LARGE : undefined;
 }

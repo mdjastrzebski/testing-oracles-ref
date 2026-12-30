@@ -11,7 +11,7 @@ test('a tree with every field is valid', () => {
   const all = {
     testId: 'a', text: 'A', clippedEdges: ['left', 'top'], coveredBy: ['cart-summary', 'button "Pay"'],
     state: { disabled: true, selected: false, checked: true, focused: false }, scroll: { axis: 'vertical', content: { ...rect, y: -100 } },
-    style: { color: '#1e5CFA', backgroundColor: '#FFFFFF', fontSize: 15.5, fontWeight: 600 }, textMetrics: { required: { width: 90, height: 20 }, available: { width: 60, height: 20 } }, children: [],
+    style: { color: '#1e5CFA', backgroundColor: '#FFFFFF', fontSize: 15.5, lineHeight: 20, fontWeight: 600 }, textMetrics: { required: { width: 90, height: 20 }, available: { width: 60, height: 20 } }, children: [],
   };
   validateTree({ ...treeWith(all), keyboard: rect, textScale: 1.5 });
   validateTree({ ...treeWith({}), drawOrder: 'approximate' });
@@ -45,8 +45,9 @@ for (const [what, fields, message] of [
   ['a colour with an alpha', { style: { backgroundColor: '#FFFFFF80' } }, /^root\.children\[1\]\.style\.backgroundColor must be a colour as #RRGGBB/],
   ['a colour that is no text', { style: { color: 0xffffff } }, /^root\.children\[1\]\.style\.color must be/],
   ['a font size with a unit', { style: { fontSize: '16px' } }, /^root\.children\[1\]\.style\.fontSize must be a number above 0$/],
+  ['a line without a height', { style: { lineHeight: 0 } }, /^root\.children\[1\]\.style\.lineHeight must be a number above 0$/],
   ['a font weight by its name', { style: { fontWeight: 'bold' } }, /^root\.children\[1\]\.style\.fontWeight must be a number above 0$/],
-  ['a style it does not know', { style: { lineHeight: 20 } }, /^root\.children\[1\]\.style does not know "lineHeight"$/],
+  ['a style it does not know', { style: { letterSpacing: 1 } }, /^root\.children\[1\]\.style does not know "letterSpacing"$/],
   ['a text that was measured in part', { textMetrics: { required: { width: 1, height: 1 } } }, /^root\.children\[1\]\.textMetrics\.available must be an object$/],
   ['a measured size that is not finite', { textMetrics: { required: { width: 1, height: Infinity }, available: { width: 1, height: 1 } } }, /^root\.children\[1\]\.textMetrics\.required needs .* finite numbers$/],
   ['a text that is no string', { text: 7 }, /^root\.children\[1\]\.text must be a string$/],

@@ -67,9 +67,10 @@ function cutOff(element: Element, design: Design): Finding | undefined {
   const { required, available } = element.textMetrics!;
   const [wide, high] = [required.width > available.width + TOLERANCE, required.height > available.height + TOLERANCE];
   if (!wide && !high) return undefined;
-  // One that may be shortened has to show the lines it keeps. A line is never lower than its letters.
+  // One that may be shortened has to show the lines it keeps. Without their height, it is at least that of the letters.
   const kept = design.mayShorten(element.id);
-  if (kept !== undefined && available.height + TOLERANCE >= kept * (element.style?.fontSize ?? 0)) return undefined;
+  const { fontSize = 0, lineHeight = fontSize } = element.style ?? {};
+  if (kept !== undefined && available.height + TOLERANCE >= kept * lineHeight) return undefined;
   const name = nameOf(element);
   return {
     rule: 'text-fit',

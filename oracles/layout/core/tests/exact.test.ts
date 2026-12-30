@@ -61,6 +61,14 @@ test('text-fit: a measured text that may be shortened has to show the lines it k
   assert.deepEqual([cut(40, 2), cut(20, 2), cut(20, 1)], [0, 1, 0]);
 });
 
+test('text-fit: with the height of a line, a text that shows one line too few is found', () => {
+  const cut = (height: number, style: UiStyle) =>
+    found(checked([{ ...measured({ width: 60, height: 100 }, { width: 60, height }), style }], { design: { ...design, mayShorten: () => 3 } }), 'text-fit').length;
+  assert.deepEqual([cut(40, { fontSize: 13, lineHeight: 20 }), cut(60, { fontSize: 13, lineHeight: 20 })], [1, 0]);
+  // Without it the size of the letters is all there is, which is less than a line.
+  assert.equal(cut(40, { fontSize: 13 }), 0);
+});
+
 const contrastOf = (style: UiStyle, screenshot?: string) => {
   const report = checked([label({ style })], screenshot ? { screenshot } : {});
   return { data: found(report, 'contrast')[0]?.data, why: why(report, 'contrast') };
@@ -75,6 +83,14 @@ test('contrast: exact colours need no screenshot, and the exact size says what i
   // Without a size, only a contrast that is too low for any text counts.
   assert.match(contrastOf(grey).why!, /size of the text is unknown/);
   assert.equal(contrastOf({ color: '#888888', fontSize: 16 }).why, 'the capture has no screenshot');
+});
+
+test('contrast: a control with an exact colour and size has the limit of a text, and else that of an icon', () => {
+  const send = (style: UiStyle, more: Partial<UiNode> = {}) =>
+    found(checked([{ role: 'button', testId: 'send', text: 'Send', rect: { x: 16, y: 100, width: 100, height: 44 }, style: { color: '#888888', backgroundColor: '#FFFFFF', ...style }, ...more }]), 'contrast').map(({ data }) => data.min);
+  assert.deepEqual(send({ fontSize: 16 }), [4.5]);
+  assert.deepEqual(send({ fontSize: 16 }, { testId: undefined }), [4.5]);
+  assert.deepEqual([send({ fontSize: 24 }), send({}), send({ fontSize: 16 }, { text: '×' })], [[], [], []]);
 });
 
 test('contrast: an exact colour wins over the screenshot, which gives what is missing', () => {

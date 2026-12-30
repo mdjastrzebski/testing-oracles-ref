@@ -61,6 +61,8 @@ export interface UiStyle {
   readonly backgroundColor?: string;
   /** As drawn, so with the text size setting. */
   readonly fontSize?: number;
+  /** The height of one line of its text, as drawn. */
+  readonly lineHeight?: number;
   /** From 1 to 1000. 400 is normal, and 700 is bold. */
   readonly fontWeight?: number;
 }

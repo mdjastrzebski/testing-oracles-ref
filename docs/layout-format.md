@@ -117,15 +117,25 @@ automatic:
 `text-fit`, `stuck-under-bar`, `under-keyboard` and `ragged-values` can only be on
 or off.
 
-- `on` includes what is inside an element, such as the label of a pin. For a part
-  of a repeated element, use its name, such as `$line.remove`.
-- A setting with `on` wins over one for the whole screen. `overlap` is skipped
-  when either of the two elements is off.
-- When a file has a `state-of`, its settings win over those of the screen's file.
-  Two other files that both set one check for the same whole screen are a spec
-  error.
-- On Android, `off-screen` often can't tell how far an element runs past the
-  edge. `allow` doesn't help there, so use `enabled: false`.
+**What `on` covers.** The element, and what is in it or drawn on it, such as the
+label of a pin. A dialog over the element is not covered. For a part of a
+repeated element, use its name, such as `$line.remove`.
+
+**Which setting wins.** When several fit, the closest one decides:
+
+1. The one that names the element.
+2. The one that names the closest element around it.
+3. The one for the whole screen.
+
+When two are equally close, a file with `state-of` wins over the screen's file.
+Two other files that set one check for the same whole screen are a spec error.
+
+`overlap` and `stuck-under-bar` look at two elements, and each can have a setting.
+The check is skipped when either one is off.
+
+**On Android**, `off-screen` often can't tell how far an element runs past the
+edge. `allow` doesn't help there, so use `enabled: false`. An element that is
+completely out of view is reported at any `allow`.
 
 `rules` can be left out of a file that has `automatic`.
 

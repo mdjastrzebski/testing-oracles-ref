@@ -111,7 +111,8 @@ No AI model is involved.
 ### Two kinds of checks
 
 **Automatic checks** hold for any app, so they run on every screen. They find
-content that is cut off, covered, off-screen, hard to read or hard to tap.
+content that is cut off, covered, off-screen, hard to read or hard to tap, and
+amounts that don't line up.
 
 **Spec checks** hold for your design. No general check knows that your Checkout
 button is blue, so a short spec file says it:
@@ -121,8 +122,8 @@ rules:
   checkout: { expect: $checkout, inside: $summary, background: color.primary }
 ```
 
-[Automatic checks and spec checks](checks.md) lists them all, and shows how to
-turn off or adjust an automatic check for an unusual screen. The shop has specs
+[Automatic checks and spec checks](checks.md) lists every automatic
+check, and shows how to turn one off or adjust it for an unusual screen. The shop has specs
 for its [cart](../oracles/layout/specs/cart.layout.yaml),
 [catalog](../oracles/layout/specs/catalog.layout.yaml) and
 [product page](../oracles/layout/specs/product.layout.yaml).
@@ -150,9 +151,9 @@ enabled and again with none enabled. We ran both suites on an iPhone 17e
 | Findings with no bugs planted, whole suite | 0 on 238 screens | 0 on 240 screens |
 
 The automatic checks alone found 18 of the 27 bugs on iOS and 15 of the 24 on
-Android. The other 9 need a spec. We measured this on 2026-12-30, on saved
-screens of both suites from 2026-12-18, with no findings on the 470 screens
-without planted bugs.
+Android. The other 9 need a spec. We measured this on 2026-12-30, on the
+saved screens of a later run, from 2026-12-18. It had no findings on the 470
+screens without planted bugs.
 
 Three layout bugs don't show on Android and are excluded from its score.
 Each counted bug had a matching finding. Neither run with planted bugs had

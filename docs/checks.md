@@ -57,8 +57,9 @@ allows and what it can't see.
 ## Spec checks
 
 A spec file names the elements of a screen by their `testID`s, and says what
-must be true of them. This is part of the shop's
-[cart](../oracles/layout/specs/cart.layout.yaml):
+must be true of them. In this part of the shop's
+[cart](../oracles/layout/specs/cart.layout.yaml), a name with `$` is an element
+that the file declares, and `color.primary` is one of the app's design tokens:
 
 ```yaml
 rules:
@@ -79,7 +80,7 @@ When the button turns green, the oracle reports:
 | Size and proportions | `min-size`, `same`, `aspect-ratio`, `scales-with-text` |
 | Place | `inside` |
 | Colour, also for each state | `background`, `text-color` |
-| What must be there | `presence`, and every element without a `?` |
+| What must be there | `presence`. An element declared without a `?` must be there too |
 
 A rule describes how elements relate and never where they are. One file
 therefore works on every phone, in every language and at every text size.
@@ -103,8 +104,9 @@ automatic:
   overlap: { on: $pin, enabled: false, why: Stores in one street share a spot }
 ```
 
-`overlap` now skips the pins, and still checks everything else on the map. A file
-like this one, with settings and no `rules`, is fine.
+Save it as `oracles/layout/specs/map.layout.yaml`, and run `bun run validate` in
+`oracles/layout` to check it. `overlap` now skips the pins, and still checks
+everything else on the map. A file needs no `rules` when it has settings.
 
 ### Pick the smallest change
 
@@ -112,6 +114,7 @@ like this one, with settings and no `rules`, is fine.
 |---|---|
 | Skip a check for some elements | `overlap: { on: $pin, enabled: false, why: … }` |
 | Change the limit for some elements | `touch-target: { on: $pin, min: 20, why: … }` |
+| Let some elements overlap a little | `overlap: { on: $pin, allow: 8, why: … }` |
 | Change the limit on the whole screen | `contrast: { min: 7, why: … }` |
 | Turn a check off on the whole screen | `ragged-values: { enabled: false, why: … }` |
 

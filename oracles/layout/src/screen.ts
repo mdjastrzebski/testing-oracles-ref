@@ -25,8 +25,11 @@ export interface Visibility {
   trusted: Record<Side, boolean>;
   /** What is behind a state other than whole, or an untrusted side, such as `the header` or `scroll view cart-list`. */
   cause?: string;
-  /** For an element that reaches past the side of the screen, and does not scroll sideways: how far, when the box says. */
-  offScreen?: { past?: number };
+  /**
+   * For an element that reaches past the side or the bottom (`below`) of the screen, where no scrolling brings it in
+   * view: how far, when the box says.
+   */
+  offScreen?: { past?: number; below?: true };
 }
 
 /** One element of the app. Its box is the whole element, also off-screen or scrolled away, unless the screen is `trimmed`. */
@@ -377,14 +380,15 @@ function cardItSticksOutOf(screen: Screen, element: Element): Element | undefine
 function classify(screen: Screen, element: Element): Visibility {
   const { box } = element;
   const { trusted, cause: trimmedBy } = trustedSides(screen, element);
-  const offScreen = pastTheSide(screen, element);
+  const offScreen = pastTheSide(screen, element) ?? pastTheBottom(screen, element);
   const as = (state: Visibility['state'], cause?: string): Visibility => ({ state, trusted, ...(cause ? { cause } : {}), ...(offScreen ? { offScreen } : {}) });
   const within = (outer: Rect) =>
     box.x >= outer.x - 1 && box.y >= outer.y - 1 && right(box) <= right(outer) + 1 && bottom(box) <= bottom(outer) + 1;
 
-  // A trimmed box past the right side keeps its position and loses its width.
+  // A trimmed box past the right side keeps its position and loses its width. One past the bottom loses its height.
   if (offScreen && isEmpty(box)) {
-    trusted.left = trusted.right = false;
+    if (offScreen.below) trusted.top = trusted.bottom = false;
+    else trusted.left = trusted.right = false;
     return as('clipped', 'the screen');
   }
   if (isEmpty(box)) return as('scrolled-away', element.scroller ? scrollViewName(element.scroller) : 'the screen');
@@ -433,6 +437,18 @@ function pastTheSide(screen: Screen, element: Element): Visibility['offScreen'] 
   if (isEmpty(box)) return undefined;
   const past = Math.max(screen.box.x - box.x, right(box) - edge);
   return past > 1 ? { past } : undefined;
+}
+
+/**
+ * Whether an element that does not scroll reaches past the bottom of the screen. When its container is completely below
+ * the screen too, it is most likely a sheet or a message that waits there to slide in. A trimmed box that ends at the
+ * bottom edge may just as well be a bar, so there only what is completely below counts.
+ */
+function pastTheBottom(screen: Screen, { box, parent, scroller }: Element): Visibility['offScreen'] {
+  const edge = bottom(screen.box);
+  if (scroller || (parent && (isEmpty(parent.box) || parent.box.y >= edge - 1))) return undefined;
+  if (screen.trimmed) return box.width > 0 && box.height <= 0 && box.y >= edge ? { past: box.y - edge, below: true } : undefined;
+  return !isEmpty(box) && bottom(box) - edge > 1 ? { past: bottom(box) - edge, below: true } : undefined;
 }
 
 const scrollViewName = (view: Element) => (view.id ? `scroll view ${view.id}` : 'a scroll view');

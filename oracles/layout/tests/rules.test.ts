@@ -283,6 +283,29 @@ test('generic: a count on the corner of a button is a badge, other text over a b
   assert.deepEqual(drawn(cart, ['text', 'Sale', [330, 60, 16, 16]]), ['overlap: cart, text "Sale"']);
 });
 
+test('generic: a button below a screen that does not scroll', () => {
+  const page: Parameters<typeof drawn>[number] = ['other', '', [0, 0, 402, 960]];
+  assert.deepEqual(drawn(page, ['button', 'Pay', [16, 850, 370, 48], 1, 'pay']), ['off-screen: pay']);
+  assert.deepEqual(drawn(page, ['button', 'Pay', [16, 900, 370, 48], 1, 'pay']), ['off-screen: pay']);
+  assert.deepEqual(drawn(['scroll-area', '', [0, 100, 402, 774]], ['button', 'Pay', [16, 900, 370, 48], 1, 'pay']), [], 'scrolling brings it in view');
+  assert.deepEqual(drawn(['other', '', [0, 874, 402, 300]], ['button', 'Close', [16, 900, 370, 48], 1, 'close']), [], 'a sheet that waits below the screen');
+});
+
+test('generic: a floating button over the last row', () => {
+  const list = (end: number, float: number[]): Parameters<typeof drawn> => [
+    ['other', '', [0, 0, 402, 874]],
+    ['scroll-area', '', [0, 100, 402, 774], 1, 'list'],
+    ['other', '', [0, -400, 402, end + 400], 2],
+    ['button', 'Delete', [300, 810, 86, 48], 3, 'delete'],
+    ['button', '+', float, 1, 'add'],
+  ];
+  assert.deepEqual(drawn(...list(874, [320, 800, 56, 56])), ['stuck-under-bar: delete, add']);
+  assert.deepEqual(drawn(...list(1200, [320, 800, 56, 56])), [], 'there is more to scroll to');
+  assert.deepEqual(drawn(...list(874, [346, 800, 56, 56])), [], 'the middle of the button is free');
+  // The same button in a sheet over the page.
+  assert.deepEqual(drawn(...list(874, [0, 0, 0, 0]), ['other', '', [0, 400, 402, 474]], ['other', '', [0, 400, 402, 474], 6], ['other', '', [0, 400, 402, 474], 7], ['button', 'OK', [320, 800, 56, 56], 8, 'ok']), []);
+});
+
 test('generic: a title and the title of the sheet over it are on two screens', () => {
   const screen = toScreen(loadSample('product-sold-out-end').snapshot);
   const bar = screen.elements.find((e) => e.kind === 'navigation-bar')!;

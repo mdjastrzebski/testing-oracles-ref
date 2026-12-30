@@ -16,14 +16,15 @@ const insideScreen: Rule = {
     findings: screen.elements
       .filter((element) => (isControl(element) || isText(element)) && element.seen.offScreen)
       .map((element) => {
-        const { past } = element.seen.offScreen!;
+        const { past, below } = element.seen.offScreen!;
+        const edge = below ? 'bottom' : 'side';
         const { box } = element;
         const [message, data]: [string, FindingData] =
           past === undefined
             ? [`is cut off at the side of the screen, with ${points(box.width)} showing`, { showing: tenth(box.width) }]
-            : box.width <= 0
-              ? [`starts ${points(past)} past the side of the screen`, { past: tenth(past), showing: 0 }]
-              : [`runs ${points(past)} past the side of the screen`, { past: tenth(past) }];
+            : isEmpty(box)
+              ? [`starts ${points(past)} past the ${edge} of the screen`, { past: tenth(past), showing: 0 }]
+              : [`runs ${points(past)} past the ${edge} of the screen`, { past: tenth(past) }];
         return { rule: 'off-screen', elements: { [nameOf(element)]: box }, message: `${nameOf(element)} ${message}`, data };
       }),
   }),
@@ -112,7 +113,9 @@ const keyboardClear: Rule = {
 /**
  * Content passes under bars while it scrolls, which is fine. It is a bug when
  * no scrolling can bring it out: at the top when the content is too short to
- * scroll, and at the bottom when the content has already ended.
+ * scroll, and at the bottom when the content has already ended. There a button
+ * that floats over the content counts too, when it lies over the middle of
+ * something: that is where people tap.
  */
 const reachable: Rule = {
   name: 'stuck-under-bar',
@@ -124,6 +127,7 @@ const reachable: Rule = {
     for (const scroller of screen.elements.filter((element) => element.kind === 'scroll-area' && !element.sideways)) {
       const bar = bottomBar(screen, scroller);
       const header = headerOf(screen, scroller);
+      const floats = floatingOver(screen, scroller, bar);
       // The header's own content can be in a scroll view too, when the whole screen is one.
       for (const element of content(screen).filter((e) => e.scroller === scroller && !barOf(e))) {
         const view = contentView(element, scroller);
@@ -131,8 +135,11 @@ const reachable: Rule = {
         const covers: [string, Rect][] = [];
         // The content's start and end are only known where its box has real edges.
         if (header && seen.trusted.top && seen.trusted.bottom && box.height + bottom(header) <= bottom(scroller.box)) covers.push(['the header', header]);
-        if (bar && seen.trusted.bottom && bottom(box) <= bottom(scroller.box) + TOLERANCE) covers.push([nameOf(bar), bar.box]);
-        if (covers.length) checked = true;
+        const atEnd = seen.trusted.bottom && bottom(box) <= bottom(scroller.box) + TOLERANCE;
+        if (bar && atEnd) covers.push([nameOf(bar), bar.box]);
+        if (covers.length || (floats.length && atEnd)) checked = true;
+        const floating = atEnd && floats.find((float) => float !== bar && coversMiddle(float, element));
+        if (floating) covers.push([nameOf(floating), floating.box]);
         for (const [name, cover] of covers) {
           const depth = overlap(element.box, cover);
           if (depth <= TOLERANCE) continue;
@@ -170,6 +177,22 @@ function bottomBar(screen: Screen, scroller: Element): Element | undefined {
         overlap(element.box, scroller.box) > TOLERANCE,
     )
     .sort((a, b) => b.box.height - a.box.height)[0];
+}
+
+/** Buttons that float over a scroll view, such as a round "+". They are next to it in the tree; those of a sheet over the page are not. */
+function floatingOver(screen: Screen, scroller: Element, bar: Element | undefined): Element[] {
+  return screen.elements.slice(screen.elements.indexOf(scroller) + 1).filter(
+    (element) =>
+      isControl(element) && !isEmpty(element.box) && !isAncestor(scroller, element) && !barOf(element) &&
+      [element.parent, element.parent?.parent].some((near) => near && isAncestor(near, scroller)) &&
+      !(bar && overlap(element.box, bar.box) > 0) && !(screen.tabBar && overlap(element.box, screen.tabBar) > 0) &&
+      overlap(element.box, scroller.box) > TOLERANCE,
+  );
+}
+
+function coversMiddle({ box: cover }: Element, { box }: Element): boolean {
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  return x > cover.x && x < right(cover) && y > cover.y && y < bottom(cover);
 }
 
 /** How many rows of a label and a value make a table, where a reader compares the values. */

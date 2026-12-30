@@ -102,6 +102,23 @@ test('a finding that two settings hold back counts for one of them', () => {
   assert.deepEqual(check(base, state).adjusted!.map(({ spec, heldBack }) => [spec, heldBack]), [['open', 2], ['map', 0]]);
 });
 
+test('two buttons with one name each count for their own setting', () => {
+  // Without test ids, both go by the name `button "Edit"`.
+  const twins: typeof MAP = [
+    ['other', '', [0, 0, 402, 800], 0, 'map'],
+    ['other', '', [0, 100, 402, 50], 1, 'pin-1'],
+    ['button', 'Edit', [10, 110, 20, 20], 2],
+    ['other', '', [0, 200, 402, 50], 1, 'info'],
+    ['button', 'Edit', [10, 210, 16, 16], 4],
+  ];
+  const held = (automatic: string) => {
+    const report = checkOn(twins, parse(`{ touch-target: ${automatic} }`));
+    return [report.findings.length, ...report.adjusted!.map(({ heldBack }) => heldBack)];
+  };
+  assert.deepEqual(held('[{ on: $pin, enabled: false, why: a }, { on: $info, min: 10, why: b }]'), [0, 1, 1]);
+  assert.deepEqual(held('{ on: $info, enabled: false, why: a }'), [1, 1], 'the other one is still reported');
+});
+
 test('a check that is off, but for elements that are not there, is not checked', () => {
   const report = checkOn(MAP.slice(0, 4), parse('{ overlap: [{ enabled: false, why: a }, { on: $info, enabled: true, why: b }] }'));
   assert.deepEqual(report.unchecked.overlap, ['turned off in map: a']);

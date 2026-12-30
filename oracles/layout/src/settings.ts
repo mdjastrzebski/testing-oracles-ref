@@ -96,12 +96,16 @@ export function runWithSettings(rule: Rule, screen: Screen, all: Active[]): { re
   const whole = active.find(({ on }) => !on);
   const off = whole && !whole.setting.enabled && !active.some(({ on, setting }) => on?.size && setting.enabled);
   const result = off ? { findings: [], notChecked: `turned off in ${whole.spec.name}: ${whole.setting.why}` } : rule.check(screen, limitsOf(active));
-  const left = new Set(result.findings.map(fingerprint));
+  // Two elements can go by one name, such as buttons without a test id. The boxes in a finding are those of its elements.
+  const same = (a: Finding, b: Finding) => fingerprint(a) === fingerprint(b) && Object.values(b.elements).every((box, i) => box === Object.values(a.elements)[i]);
   const lost = usual.findings
-    .filter((finding) => !left.has(fingerprint(finding)))
+    .filter((finding) => !result.findings.some((other) => same(finding, other)))
     .map((finding) => {
-      // The evidence of a finding is the box of the element itself, which finds one that goes by the name of another.
-      const about = screen.elements.filter((element) => nameOf(element) in finding.elements || Object.values(finding.elements).includes(element.box));
+      const about = Object.entries(finding.elements).flatMap(([name, box]) => {
+        const own = screen.elements.filter((element) => element.box === box);
+        // A row of a table goes by the name of its label, with the box of its value.
+        return [...own, ...screen.elements.filter((element) => nameOf(element) === name && own.some(({ parent }) => parent === element.parent) && !own.some((one) => nameOf(one) === name))];
+      });
       return { finding, by: decides(active, about) ?? active[0]! };
     });
   return { result, held: active.map((one) => ({ active: one, findings: lost.filter(({ by }) => by === one).map(({ finding }) => finding) })) };

@@ -53,6 +53,7 @@ export function renderReport(info: RunInfo, report: RunReport): string {
       details(`${count(unchecked.length, 'rule')} not checked`, unchecked.map(([rule, why]) => `- **${text(rule)}**: ${text(why.join('; '))}`).join('\n')),
     report.specErrors?.length && `### Spec errors\n\nThe screens show something a spec cannot be right about. Fix the spec.\n\n${report.specErrors.map((error) => `- ${text(error)}`).join('\n')}`,
     report.waivers && waiverSection(report.waivers),
+    adjustedSection(report),
     byCause(report),
     report.gaps.length && details(count(report.gaps.length, 'gap'), report.gaps.map((gap) => `- ${text(gap)}`).join('\n')),
   ]
@@ -121,6 +122,13 @@ export function waiverSection({ waived, expired, unused }: Omit<Waivers, 'findin
     .filter(Boolean)
     .join(', ');
   return details(`Waived: ${title}${note ? ` (${note})` : ''}`, lines.join('\n'));
+}
+
+/** What specs changed about the automatic checks. A check that was turned off must not look like one that passed. */
+export function adjustedSection({ adjusted = [] }: RunReport, note = ''): string | undefined {
+  if (!adjusted.length) return undefined;
+  const lines = adjusted.map(({ spec, check, change, why, screens, heldBack }) => `- **${text(check)}** ${text(change)} (${text(spec)}): ${text(why)}. ${count(heldBack, 'finding')} held back on ${count(screens, 'screen')}.`);
+  return details(`${count(adjusted.length, 'automatic check setting')} from spec files${note ? ` (${note})` : ''}`, lines.join('\n'));
 }
 
 /** Rules that were not checked, by what hid the elements they need. */

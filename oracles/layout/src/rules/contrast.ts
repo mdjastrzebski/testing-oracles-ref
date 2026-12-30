@@ -2,7 +2,7 @@ import { colorsIn, contrast, hex, withoutEdges } from '../colors.ts';
 import { isControl, isDisabled, isText, nameOf, type Element, type Screen } from '../screen.ts';
 import type { Design } from '../design.ts';
 import type { TextStyle } from '../text.ts';
-import type { Finding, Rule } from './rule.ts';
+import { DEFAULTS, type Finding, type Rule } from './rule.ts';
 import { possibleStyles } from './text-fit.ts';
 
 /** What WCAG asks of normal text. */
@@ -18,14 +18,15 @@ const FIELDS = new Set(['text-field', 'search-field', 'text-view']);
 /** Texts that are hard to read on their background. */
 export const readable = (design: Design): Rule => ({
   name: 'contrast',
-  check(screen: Screen) {
+  check(screen: Screen, limits = DEFAULTS) {
     const { pixels } = screen;
     if (!pixels) return { findings: [], notChecked: 'the capture has no screenshot' };
     const findings: Finding[] = [];
     let checked = false;
     const stylesFor = possibleStyles(screen, design);
     for (const element of screen.elements) {
-      const least = leastFor(screen, element, stylesFor);
+      const usual = leastFor(screen, element, stylesFor);
+      const least = usual && limits.enabled(element) ? limits.limit(usual, element) : undefined;
       // WCAG leaves out what is disabled.
       if (!least || isDisabled(element) || element.seen.state !== 'whole') continue;
       const colors = colorsIn(pixels, isControl(element) ? withoutEdges(element.box) : element.box);

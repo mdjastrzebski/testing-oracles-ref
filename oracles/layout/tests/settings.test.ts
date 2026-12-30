@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import { checkRun, type RunReport } from '../src/check.ts';
+import { loadDesign } from '../src/design.ts';
+import { renderReport } from '../src/report.ts';
+import { parseSpec } from '../src/spec.ts';
+
+const design = { ...(await loadDesign(new URL('../design.yaml', import.meta.url).pathname)), iosAppLabel: undefined };
+
+/** A map with two pins that lie over each other, one with a label, and a button of 20 pt, rounded to pixels. */
+const MAP: [kind: string, label: string, box: number[], parent: number, id?: string][] = [
+  ['other', '', [0, 0, 402, 800], 0, 'map'],
+  ['button', 'Cafe', [100, 100, 40, 40], 1, 'pin-1'],
+  ['button', 'Museum', [120, 110, 40, 40], 1, 'pin-2'],
+  ['text', 'Art', [125, 125, 30, 20], 3],
+  ['button', 'Info', [300, 300, 19.8, 20.2], 1, 'info'],
+];
+
+const HEAD = 'version: 0\nprecondition: { visible: $map }\nelements:\n  $map: { test-id: "map" }\n  $pin: { test-id: "pin-{key}" }\n  $info?: { test-id: "info" }\n';
+const parse = (automatic: string, { name = 'map', more = '' } = {}) => parseSpec(`name: ${name}\n${more}${HEAD}automatic: ${automatic}\n`, `${name}.layout.yaml`, design);
+
+function check(...specs: ReturnType<typeof parse>[]): RunReport {
+  const dir = mkdtempSync(join(tmpdir(), 'layout-settings-'));
+  try {
+    const nodes = [['application', '', [0, 0, 402, 874], 0] as (typeof MAP)[number], ...MAP].map(([kind, label, [x, y, width, height], parentIndex, identifier], index) => ({
+      index, kind, label, rect: { x, y, width, height }, ...(index ? { parentIndex } : {}), ...(identifier ? { identifier } : {}),
+    }));
+    writeFileSync(join(dir, 'a.jsonl'), JSON.stringify({ version: 2, attemptId: 'a', step: 0, before: 'tap', settled: true, snapshot: { nodes, textSize: 'large' } }));
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ bugs: [], tests: { a: { title: 'map', status: 'passed' } } }));
+    return checkRun(dir, specs, design);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const found = ({ findings }: RunReport) => findings.map(({ rule, elements }) => `${rule}: ${Object.keys(elements).join(', ')}`);
+const OVERLAPS = ['overlap: pin-1, pin-2', 'overlap: pin-1, text "Art"'];
+const SMALL = 'touch-target: info';
+
+test('without settings every check runs as it is', () => {
+  const report = check();
+  assert.deepEqual(found(report), [...OVERLAPS, SMALL]);
+  assert.equal(report.adjusted, undefined);
+});
+
+test('a check can be off on a screen, which is listed and does not count as checked', () => {
+  const report = check(parse('{ overlap: { enabled: false, why: Pins may share a spot } }'));
+  assert.deepEqual(found(report), [SMALL]);
+  assert.deepEqual(report.unchecked.overlap, ['turned off in map: Pins may share a spot']);
+  assert.deepEqual(report.adjusted, [{ spec: 'map', check: 'overlap', change: 'off', why: 'Pins may share a spot', screens: 1, heldBack: 2 }]);
+  assert.match(renderReport({ bugs: [], tests: { a: { title: 'map', file: 'map.ts', status: 'passed', durationMs: 1 } } }, report), /1 automatic check setting from spec files[\s\S]*\*\*overlap\*\* off \(map\): Pins may share a spot\. 2 findings held back on 1 screen/);
+});
+
+test('a check can be off for some elements and what is on them', () => {
+  const report = check(parse('{ overlap: { on: $pin, enabled: false, why: Pins may share a spot } }'));
+  assert.deepEqual(found(report), [SMALL]);
+  assert.equal(report.unchecked.overlap, undefined, 'the rest of the screen was checked');
+  assert.equal(report.adjusted![0]!.change, 'off for $pin');
+});
+
+test('a check can be off except for some elements', () => {
+  assert.deepEqual(found(check(parse('{ touch-target: [{ enabled: false, why: a }, { on: $info, enabled: true, why: b }], overlap: { enabled: false, why: c } }'))), [SMALL]);
+  assert.deepEqual(found(check(parse('{ touch-target: [{ enabled: false, why: a }, { on: $pin, enabled: true, why: b }], overlap: { enabled: false, why: c } }'))), []);
+});
+
+test('a limit can be looser or stricter, for the screen or some elements', () => {
+  assert.deepEqual(found(check(parse('{ touch-target: { min: 20, why: a } }'))), OVERLAPS);
+  assert.deepEqual(found(check(parse('{ touch-target: { on: $pin, min: size.touch, why: a } }'))), [...OVERLAPS, 'touch-target: pin-1', 'touch-target: pin-2', SMALL]);
+  // The pins reach 20 pt into each other, and the label 15.
+  assert.deepEqual(found(check(parse('{ overlap: { allow: 15, why: a } }'))), [OVERLAPS[0], SMALL]);
+});
+
+test('a setting that held nothing back says so', () => {
+  assert.equal(check(parse('{ contrast: { min: 3, why: a } }')).adjusted![0]!.heldBack, 0);
+});
+
+test('settings only count on the screens of their spec', () => {
+  const other = parseSpec('version: 0\nname: other\nprecondition: { visible: $x }\nelements: { $x: { test-id: "x" } }\nautomatic: { overlap: { enabled: false, why: a } }\n', 'other.layout.yaml', design);
+  const report = check(other);
+  assert.deepEqual(found(report), [...OVERLAPS, SMALL]);
+  assert.equal(report.adjusted, undefined);
+});
+
+test('the spec of a state goes before that of the screen, and two others must not disagree', () => {
+  const base = parse('{ touch-target: { min: 44, why: a } }');
+  const state = parse('{ touch-target: { min: 20, why: b } }', { name: 'open', more: 'state-of: map\n' });
+  const report = check(base, state);
+  assert.deepEqual(found(report), OVERLAPS);
+  assert.equal(report.specErrors, undefined);
+  assert.match(check(base, parse('{ touch-target: { min: 20, why: b } }', { name: 'twin' })).specErrors![0]!, /touch-target is set by both map and twin/);
+});
+
+for (const [what, automatic, message] of [
+  ['an unknown check', '{ overlaps: { enabled: false, why: a } }', /automatic: does not know "overlaps", only off-screen, overlap/],
+  ['no reason', '{ overlap: { enabled: false } }', /overlap: needs "why"/],
+  ['a setting that sets nothing', '{ overlap: { why: a } }', /overlap: needs "enabled" or "allow"/],
+  ['a limit the check does not have', '{ text-fit: { min: 3, why: a } }', /text-fit: does not know "min"/],
+  ['a limit for a check that is off', '{ overlap: { enabled: false, allow: 3, why: a } }', /can't be off and have "allow"/],
+  ['an element that is not declared', '{ overlap: { on: $pins, enabled: false, why: a } }', /\$pins is not declared/],
+  ['an element twice', '{ overlap: [{ on: $pin, enabled: false, why: a }, { on: $pin, allow: 3, why: a }] }', /lists \$pin twice/],
+  ['a contrast that is a length', '{ contrast: { min: size.touch, why: a } }', /must be a contrast from 1 to 21/],
+  ['"off" for false', '{ overlap: { enabled: off, why: a } }', /"enabled" must be true or false/],
+] as const) {
+  test(`refuses ${what}`, () => assert.throws(() => parse(automatic), message));
+}

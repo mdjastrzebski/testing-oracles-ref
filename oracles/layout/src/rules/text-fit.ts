@@ -2,7 +2,7 @@ import { bottom, isText, nameOf, type Element, type Screen } from '../screen.ts'
 import { IOS_FACTORS, scaled } from '../text-size.ts';
 import type { Design } from '../design.ts';
 import { linesOf, widthOf, type TextStyle } from '../text.ts';
-import { points, tenth, TOLERANCE, type Finding, type Rule } from './rule.ts';
+import { DEFAULTS, points, tenth, TOLERANCE, type Finding, type Rule } from './rule.ts';
 
 /** Adding up characters ignores how pairs of letters close up, which makes a text up to 4% too wide. */
 const SLACK = 1.05;
@@ -16,13 +16,14 @@ const SLACK = 1.05;
  */
 export const textFit = (design: Design): Rule => ({
   name: 'text-fit',
-  check(screen) {
+  check(screen, limits = DEFAULTS) {
     const texts = screen.elements.filter((element) => isText(element) && isChecked(element, screen, design));
     if (!texts.length) return { findings: [], notChecked: 'no text was whole: completely in view, and not covered' };
     const styles = stylesOn(screen, texts, design);
     if (!styles) return { findings: [], notChecked: 'the capture does not say the text size, and most texts are in none of the text styles at any size' };
 
     const findings = texts.flatMap((element): Finding[] => {
+      if (!limits.enabled(element)) return [];
       const { box, label } = element;
       const exact = styles.filter((style) => fills(box.height, style));
       const kept = design.mayShorten(element.id) ?? Infinity;

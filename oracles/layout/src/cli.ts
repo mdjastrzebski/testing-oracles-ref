@@ -6,7 +6,7 @@ import { checkRun, type RunReport } from './check.ts';
 import { readRun } from './capture/format.ts';
 import { renderDetection } from './detection.ts';
 import { loadPlanted } from './planted.ts';
-import { renderReport } from './report.ts';
+import { count, renderReport } from './report.ts';
 import { saveSample } from './sample.ts';
 import { score } from './score.ts';
 import { loadSpecs, parseSpec, specFiles } from './spec.ts';
@@ -103,17 +103,18 @@ if (command === 'score') {
   failUnused();
 }
 
-function print(name: string, { bugs, screens, findings, unchecked, uncheckedBy = {}, gaps, specErrors = [], waivers: applied }: RunReport) {
+function print(name: string, { bugs, screens, findings, unchecked, uncheckedBy = {}, gaps, specErrors = [], adjusted = [], waivers: applied }: RunReport) {
   const waived = applied?.waived ?? [];
   console.log(`\n${name}${bugs.length ? ` (bug: ${bugs.join(', ')})` : ''}: ${screens} screens, ${findings.length} findings${waived.length ? `, ${waived.length} waived` : ''}`);
   for (const { layer, rule, message, test, step, before, seenOn } of findings) {
-    console.log(`  ✗ ${message}\n      ${layer} rule ${rule}\n      ${test}, step ${step}, before ${before}${seenOn.length > 1 ? `, and ${seenOn.length - 1} more` : ''}`);
+    console.log(`  ✗ ${message}\n      ${layer === 'generic' ? 'automatic check' : 'spec check'} ${rule}\n      ${test}, step ${step}, before ${before}${seenOn.length > 1 ? `, and ${seenOn.length - 1} more` : ''}`);
   }
   for (const [rule, why] of Object.entries(unchecked)) console.log(`  ? not checked: ${rule}: ${why.join('; ')}`);
   for (const [cause, rules] of Object.entries(uncheckedBy)) console.log(`  ? hidden by ${cause}: ${rules.join(', ')}`);
   for (const gap of gaps) console.log(`  ? gap: ${gap}`);
+  for (const { spec, check, change, why, heldBack } of adjusted) console.log(`  ~ set in ${spec}: ${check} ${change}: ${why} (${heldBack ? `${count(heldBack, 'finding')} held back` : 'held back nothing'})`);
   for (const error of specErrors) console.log(`  ✗ spec error: ${error}`);
-  for (const { finding, waiver } of waived) console.log(`  ~ waived: ${finding.message}\n      ${finding.layer} rule ${finding.rule}\n      until ${waiver.until}: ${waiver.why}`);
+  for (const { finding, waiver } of waived) console.log(`  ~ waived: ${finding.message}\n      ${finding.layer === 'generic' ? 'automatic check' : 'spec check'} ${finding.rule}\n      until ${waiver.until}: ${waiver.why}`);
 }
 
 /** Checks every file, so one mistake does not hide those in the next. */

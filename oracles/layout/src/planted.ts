@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 
-import { fingerprint, type ReportedFinding, type RunReport } from './check.ts';
-import type { FindingValue } from './rules/rule.ts';
+import type { ReportedFinding, RunReport } from './check.ts';
+import { fingerprint, type FindingValue } from './rules/rule.ts';
 
 /** Findings of a rule on an element. `rule` is the start of its name, and `*` in `on` is any text. */
 interface Match {

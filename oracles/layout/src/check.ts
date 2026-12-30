@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { isAndroid } from './android.ts';
 import { readRun, type Capture, type CaptureRecord } from './capture/format.ts';
 import { automaticChecks } from './rules/automatic.ts';
-import type { Finding, FindingData, Result, Rule } from './rules/rule.ts';
+import { fingerprint, type Finding, type FindingData, type Result, type Rule } from './rules/rule.ts';
+import { adjustments, runWithSettings, settingsOn, type Adjustment } from './settings.ts';
 import { readPixels } from './colors.ts';
 import { toScreen, transition } from './screen.ts';
 import { appliesTo, scrolledIn, specRules } from './spec-rules.ts';
@@ -48,6 +49,8 @@ export interface RunReport {
   gaps: string[];
   /** What the screens show that a spec cannot be right about. Fix the spec; old reports do not have it. */
   specErrors?: string[];
+  /** What the specs changed about the automatic checks. Old reports do not have it. */
+  adjusted?: Adjustment[];
   /** What waivers.yaml took out of `findings`, once applied. `detection` does not apply them. */
   waivers?: Omit<Waivers, 'findings'>;
 }
@@ -70,6 +73,7 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
   const ruleOf = new Map<string, string>();
   const gaps: string[] = [];
   const specErrors = new Set<string>();
+  const adjusted = adjustments();
   let screens = 0;
   /** The state specs of each spec that has them. */
   const states = new Map<string, Spec[]>();
@@ -123,7 +127,13 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
 
     const where = { attemptId: record.attemptId, step: record.step, test, before: record.before };
     const run = (rule: Rule, layer: ReportedFinding['layer']) => noteResult(rule.name, rule.check(screen), where, layer);
-    for (const rule of everywhere) run(rule, 'generic');
+    const { active, errors } = settingsOn(screen, specs);
+    for (const error of errors) specErrors.add(error);
+    for (const rule of everywhere) {
+      const { result, held } = runWithSettings(rule, screen, active);
+      noteResult(rule.name, result, where, 'generic');
+      for (const one of held) adjusted.add(one);
+    }
     for (const { spec } of specified.filter(({ spec }) => states.has(spec.name) && appliesTo(spec, screen))) {
       // A screen with a state that no spec describes is a gap: what differs in it is checked by nothing.
       if (!states.get(spec.name)!.some((state) => appliesTo(state, screen))) {
@@ -187,6 +197,7 @@ export function checkRun(dir: string, specs: Spec[], design: Design): RunReport 
     unchecked,
     uncheckedBy,
     gaps,
+    ...(adjusted.list().length ? { adjusted: adjusted.list() } : {}),
     ...(specErrors.size ? { specErrors: [...specErrors] } : {}),
   };
 }
@@ -202,6 +213,3 @@ function unusable(record: CaptureRecord, { iosAppLabel }: Design): string | unde
   }
   return transition(snapshot);
 }
-
-/** What makes two findings the same: the rule and the elements, not where they were. */
-export const fingerprint = ({ rule, elements }: Finding) => [rule, ...Object.keys(elements)].join('|');

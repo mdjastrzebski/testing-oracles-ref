@@ -1,5 +1,5 @@
 import type { Rect } from '../capture/format.ts';
-import type { Screen } from '../screen.ts';
+import type { Element, Screen } from '../screen.ts';
 
 /** Rounding differences smaller than this, in points, are not layout bugs. */
 export const TOLERANCE = 1;
@@ -42,6 +42,19 @@ export interface RunResult extends Omit<Result, 'findings' | 'subject'> {
   findings: (Finding & { on: Screen })[];
 }
 
+/** What the specs of a screen changed about an automatic check. A pair of elements is asked about together. */
+export interface Limits {
+  enabled(...elements: Element[]): boolean;
+  /** The limit for these elements, or the check's own. */
+  limit(fallback: number, ...elements: Element[]): number;
+}
+
+/** How the checks run where no spec changes them. */
+export const DEFAULTS: Limits = { enabled: () => true, limit: (fallback) => fallback };
+
+/** What makes two findings the same: the rule and the elements, not where they were. */
+export const fingerprint = ({ rule, elements }: Pick<Finding, 'rule' | 'elements'>) => [rule, ...Object.keys(elements)].join('|');
+
 /**
  * A rule looks at one screen and nothing else, so saved screens give the same answer every time.
  * A rule with `conclude` compares screens instead: `check` only takes notes, and `conclude` gives
@@ -49,7 +62,8 @@ export interface RunResult extends Omit<Result, 'findings' | 'subject'> {
  */
 export interface Rule {
   name: string;
-  check(screen: Screen): Result;
+  /** `limits` is only for the automatic checks. */
+  check(screen: Screen, limits?: Limits): Result;
   conclude?(): RunResult;
 }
 

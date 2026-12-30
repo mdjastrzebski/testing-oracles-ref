@@ -51,6 +51,26 @@ export interface SpecRule {
   why?: string;
 }
 
+/** A change to an automatic check, on the screens of a spec. */
+export interface AutomaticSetting {
+  check: string;
+  /** Names of the elements it is about. Without them it is about the whole screen. */
+  on?: string[];
+  enabled: boolean;
+  limit?: number;
+  /** What the file calls the limit: `min` or `allow`. */
+  limitName?: string;
+  why: string;
+}
+
+/** The checks with a limit that a spec can change, and what it is called: the least something must be, or the most that is allowed. */
+const LIMITS: Record<string, { key: 'min' | 'allow'; of: 'length' | 'ratio' }> = {
+  'touch-target': { key: 'min', of: 'length' },
+  contrast: { key: 'min', of: 'ratio' },
+  overlap: { key: 'allow', of: 'length' },
+  'off-screen': { key: 'allow', of: 'length' },
+};
+
 /** `*.layout.yaml`, checked. See docs/layout-format.md for what each part means. */
 export interface Spec {
   name: string;
@@ -61,6 +81,8 @@ export interface Spec {
   /** For a spec of one state of a screen: the spec of the screen, which applies in every state. */
   stateOf?: string;
   elements: Map<string, Declared>;
+  /** What it changes about the checks that run without a spec. */
+  automatic: AutomaticSetting[];
   rules: SpecRule[];
 }
 
@@ -103,10 +125,10 @@ export function parseSpec(text: string, file: string, design: Design): Spec {
     return fail((error as Error).message);
   }
   if (!isRecord(spec)) return fail('must be a map');
-  only(spec, ['version', 'name', 'state-of', 'precondition', 'elements', 'rules'], fail);
+  only(spec, ['version', 'name', 'state-of', 'precondition', 'elements', 'automatic', 'rules'], fail);
   if (spec.version !== 0) fail(`needs "version: 0", got ${JSON.stringify(spec.version)}`);
   if (typeof spec.name !== 'string' || !spec.name) return fail('needs a "name"');
-  // A spec is listed as not checked under its name, as the generic rules are.
+  // A spec is listed as not checked under its name, as the automatic checks are.
   if (automaticChecks(design).some(({ name }) => name === spec.name)) fail(`"${spec.name}" is the name of an automatic check, pick another name`);
 
   const elements = new Map<string, Declared>();
@@ -172,9 +194,61 @@ export function parseSpec(text: string, file: string, design: Design): Spec {
   const both = visible.find((name) => absent.includes(name));
   if (both) fail(`precondition: ${both} can't be both visible and absent`);
 
-  if (!isRecord(spec.rules)) return fail('"rules" must be a map of ids to rules');
-  const rules = Object.entries(spec.rules).map(([id, value]) => parseRule(id, value, elements, design, failIn(`${id}: `), only));
-  return { name: spec.name, visible, absent, ...(typeof stateOf === 'string' ? { stateOf } : {}), elements, rules };
+  const automatic = parseAutomatic(spec.automatic, elements, design, failIn('automatic: '), only);
+  // A file can be there for its settings only.
+  if (!isRecord(spec.rules ?? (automatic.length ? {} : undefined))) return fail('"rules" must be a map of ids to rules');
+  const rules = Object.entries((spec.rules ?? {}) as Fields).map(([id, value]) => parseRule(id, value, elements, design, failIn(`${id}: `), only));
+  return { name: spec.name, visible, absent, ...(typeof stateOf === 'string' ? { stateOf } : {}), elements, automatic, rules };
+}
+
+type Only = (value: Fields, known: readonly string[], complain: (message: string) => never) => void;
+
+function parseAutomatic(value: unknown, elements: Map<string, Declared>, design: Design, fail: (message: string) => never, only: Only): AutomaticSetting[] {
+  if (value === undefined) return [];
+  if (!isRecord(value)) return fail('must be a map of checks to settings, such as { overlap: { enabled: false, why: "…" } }');
+  const checks = automaticChecks(design).map(({ name }) => name);
+  only(value, checks, fail);
+  return Object.entries(value).flatMap(([check, asked]) => {
+    const complain = (message: string) => fail(`${check}: ${message}`);
+    const limit = LIMITS[check];
+    const list = [asked].flat();
+    if (!list.length) complain('needs a setting');
+    const settings = list.map((item): AutomaticSetting => {
+      if (!isRecord(item)) return complain(`must look like { enabled: false, why: "…" }`);
+      only(item, ['on', 'enabled', ...(limit ? [limit.key] : []), 'why'], complain);
+      const { enabled, why } = item;
+      if (typeof why !== 'string' || !why.trim()) return complain('needs "why", which the report shows');
+      if (enabled !== undefined && typeof enabled !== 'boolean') return complain('"enabled" must be true or false');
+      const limited = limit !== undefined && limit.key in item;
+      if (enabled === undefined && !limited) complain(`needs "enabled"${limit ? ` or "${limit.key}"` : ''}`);
+      if (enabled === false && limited) complain(`can't be off and have "${limit.key}"`);
+      const on = 'on' in item ? [item.on].flat() : undefined;
+      if (on && !on.length) complain('"on" needs at least one element');
+      for (const name of on ?? []) if (typeof name !== 'string' || !elements.has(name)) complain(`${typeof name === 'string' ? name : JSON.stringify(name)} is not declared under elements`);
+      return {
+        check,
+        enabled: enabled !== false,
+        ...(on ? { on: on as string[] } : {}),
+        ...(limited ? { limit: limit.of === 'ratio' ? ratio(item[limit.key], complain) : lengthOf(item[limit.key], limit.key, design, complain), limitName: limit.key } : {}),
+        why,
+      };
+    });
+    if (settings.filter(({ on }) => !on).length > 1) complain('has two settings for the whole screen');
+    const named = settings.flatMap(({ on = [] }) => on);
+    const twice = named.find((name, i) => named.indexOf(name) !== i);
+    if (twice) complain(`lists ${twice} twice`);
+    return settings;
+  });
+}
+
+function ratio(value: unknown, fail: (message: string) => never): number {
+  return typeof value === 'number' && value >= 1 && value <= 21 ? value : fail('min must be a contrast from 1 to 21, such as 4.5');
+}
+
+function lengthOf(length: unknown, what: string, design: Design, fail: (message: string) => never): number {
+  if (typeof length === 'number' && Number.isFinite(length) && length >= 0) return length;
+  if (typeof length === 'string') return (Object.hasOwn(design.sizes, length) ? design.sizes[length] : undefined) ?? fail(`the design has no size "${length}", only ${Object.keys(design.sizes).join(', ')}`);
+  return fail(`${what} must be a number of points or a size such as space.sm`);
 }
 
 const EXPECTS = ['align', 'inside', 'same', 'min-size', 'aspect-ratio', 'background', 'text-color', 'presence', 'scales-with-text'] as const;
@@ -185,7 +259,7 @@ function parseRule(
   elements: Map<string, Declared>,
   design: Design,
   fail: (message: string) => never,
-  only: (value: Fields, known: readonly string[], complain: (message: string) => never) => void,
+  only: Only,
 ): SpecRule {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) fail('a rule id is written as words-with-dashes');
   if (!isRecord(value)) return fail('must look like { expect: $element, inside: $other }');
@@ -208,11 +282,7 @@ function parseRule(
     if (list.length < count) fail(`${what} needs at least ${count} elements`);
   };
 
-  const size = (length: unknown, what: string): number => {
-    if (typeof length === 'number' && Number.isFinite(length) && length >= 0) return length;
-    if (typeof length === 'string') return (Object.hasOwn(design.sizes, length) ? design.sizes[length] : undefined) ?? fail(`the design has no size "${length}", only ${Object.keys(design.sizes).join(', ')}`);
-    return fail(`${what} must be a number of points or a size such as space.sm`);
-  };
+  const size = (length: unknown, what: string) => lengthOf(length, what, design, fail);
   const gap = (asked: unknown): Gap => {
     if (asked === 'equal') asked = { equal: true };
     if (!isRecord(asked)) {

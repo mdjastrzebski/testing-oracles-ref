@@ -1,20 +1,25 @@
 import type { Rect } from '../capture/format.ts';
 import { barOf, bottom, headerOf, isAncestor, isControl, isEmpty, isText, nameOf, overlap, right, type Element, type Screen } from '../screen.ts';
-import { points, tenth, TOLERANCE, type Finding, type FindingData, type Rule } from './rule.ts';
+import { DEFAULTS, points, tenth, TOLERANCE, type Finding, type FindingData, type Rule } from './rule.ts';
 
 /** Rules that hold on any screen of any app. They must not name elements of this one. */
 
 /** WCAG 2.2's minimum. Apple's 44 pt is a design choice per control, so it belongs in a spec. */
 const MIN_TARGET = 24;
+/** Phones round boxes to whole pixels, so a button of 20 pt can measure 19.8. */
+const PIXEL = 0.5;
 
 const content = (screen: Screen) =>
   screen.elements.filter((element) => (isControl(element) || isText(element)) && !isEmpty(element.box));
 
 const insideScreen: Rule = {
   name: 'off-screen',
-  check: (screen) => ({
+  check: (screen, limits = DEFAULTS) => ({
     findings: screen.elements
-      .filter((element) => (isControl(element) || isText(element)) && element.seen.offScreen)
+      .filter((element) => {
+        const { offScreen } = element.seen;
+        return (isControl(element) || isText(element)) && offScreen && limits.enabled(element) && (offScreen.past ?? Infinity) > limits.limit(TOLERANCE, element);
+      })
       .map((element) => {
         const { past, below } = element.seen.offScreen!;
         const edge = below ? 'bottom' : 'side';
@@ -32,12 +37,12 @@ const insideScreen: Rule = {
 
 const noOverlap: Rule = {
   name: 'overlap',
-  check(screen) {
+  check(screen, limits = DEFAULTS) {
     const elements = content(screen);
     const findings = elements.flatMap((a, i) =>
       elements.slice(i + 1).flatMap((b) => {
         const depth = overlap(a.box, b.box);
-        if (depth <= TOLERANCE || a.scroller !== b.scroller || isAncestor(a, b) || isAncestor(b, a)) return [];
+        if (depth <= limits.limit(TOLERANCE, a, b) || !limits.enabled(a, b) || a.scroller !== b.scroller || isAncestor(a, b) || isAncestor(b, a)) return [];
         // Titles in two navigation bars are on two screens: a modal sheet and the page behind it.
         const [barA, barB] = [barOf(a), barOf(b)];
         if (barA && barB && barA !== barB) return [];
@@ -70,31 +75,33 @@ const isSystemClearButton = (element: Element) => element.kind === 'button' && !
 
 const touchTarget: Rule = {
   name: 'touch-target',
-  check: (screen) => ({
+  check: (screen, limits = DEFAULTS) => ({
     findings: content(screen)
       .filter((element) => {
         const { box, seen } = element;
         const width = seen.trusted.left && seen.trusted.right;
         const height = seen.trusted.top && seen.trusted.bottom;
-        return isControl(element) && !isSystemClearButton(element) && ((width && box.width < MIN_TARGET) || (height && box.height < MIN_TARGET));
+        const min = limits.limit(MIN_TARGET, element);
+        return isControl(element) && !isSystemClearButton(element) && limits.enabled(element) && ((width && box.width < min - PIXEL) || (height && box.height < min - PIXEL));
       })
       .map((element) => ({
         rule: 'touch-target',
         elements: { [nameOf(element)]: element.box },
-        message: `${nameOf(element)} is ${points(element.box.width)} × ${points(element.box.height)}, under ${MIN_TARGET} pt`,
-        data: { width: tenth(element.box.width), height: tenth(element.box.height), min: MIN_TARGET },
+        message: `${nameOf(element)} is ${points(element.box.width)} × ${points(element.box.height)}, under ${points(limits.limit(MIN_TARGET, element))}`,
+        data: { width: tenth(element.box.width), height: tenth(element.box.height), min: limits.limit(MIN_TARGET, element) },
       })),
   }),
 };
 
 const keyboardClear: Rule = {
   name: 'under-keyboard',
-  check(screen) {
+  check(screen, limits = DEFAULTS) {
     const { keyboard } = screen;
     const field = screen.elements.find((element) => element.focused && isControl(element));
     if (!field) return { findings: [], notChecked: 'no field was being typed in' };
     if (!keyboard) return { findings: [], notChecked: 'a field had the focus, but no keyboard was on the screen' };
     const subject = nameOf(field);
+    if (!limits.enabled(field)) return { findings: [], subject, notChecked: `turned off for ${subject}` };
     // The field may have been in full view while it was typed in, or just as well covered.
     if (screen.scrolled) return { findings: [], subject, notChecked: `the test scrolled after typing in ${subject}` };
     if (bottom(field.box) <= keyboard.y + TOLERANCE) return { findings: [], subject };
@@ -119,7 +126,7 @@ const keyboardClear: Rule = {
  */
 const reachable: Rule = {
   name: 'stuck-under-bar',
-  check(screen) {
+  check(screen, limits = DEFAULTS) {
     // With the keyboard up, a screen may be scrolled further than its content needs.
     if (screen.keyboard) return { findings: [], notChecked: 'the keyboard was on the screen' };
     const findings: Finding[] = [];
@@ -129,16 +136,16 @@ const reachable: Rule = {
       const header = headerOf(screen, scroller);
       const floats = floatingOver(screen, scroller, bar);
       // The header's own content can be in a scroll view too, when the whole screen is one.
-      for (const element of content(screen).filter((e) => e.scroller === scroller && !barOf(e))) {
+      for (const element of content(screen).filter((e) => e.scroller === scroller && !barOf(e) && limits.enabled(e))) {
         const view = contentView(element, scroller);
         const { box, seen } = view;
         const covers: [string, Rect][] = [];
         // The content's start and end are only known where its box has real edges.
         if (header && seen.trusted.top && seen.trusted.bottom && box.height + bottom(header) <= bottom(scroller.box)) covers.push(['the header', header]);
         const atEnd = seen.trusted.bottom && bottom(box) <= bottom(scroller.box) + TOLERANCE;
-        if (bar && atEnd) covers.push([nameOf(bar), bar.box]);
+        if (bar && atEnd && limits.enabled(bar)) covers.push([nameOf(bar), bar.box]);
         if (covers.length || (floats.length && atEnd)) checked = true;
-        const floating = atEnd && floats.find((float) => float !== bar && coversMiddle(float, element));
+        const floating = atEnd && floats.find((float) => float !== bar && limits.enabled(float) && coversMiddle(float, element));
         if (floating) covers.push([nameOf(floating), floating.box]);
         for (const [name, cover] of covers) {
           const depth = overlap(element.box, cover);
@@ -203,7 +210,7 @@ const isAmount = ({ label }: Element) => /\d/.test(label) && (/\p{Sc}|\b[A-Z]{3}
 
 const alignedValues: Rule = {
   name: 'ragged-values',
-  check(screen) {
+  check(screen, limits = DEFAULTS) {
     const findings: Finding[] = [];
     let checked = false;
     const parents = new Map<Element | undefined, Element[]>();
@@ -211,7 +218,7 @@ const alignedValues: Rule = {
     for (const texts of parents.values()) {
       const values = texts.flatMap((label) => {
         const others = texts.filter((other) => other !== label && sameLine(label, other));
-        return others.length === 1 && others[0]!.box.x >= right(label.box) - TOLERANCE ? [{ label, value: others[0]! }] : [];
+        return others.length === 1 && others[0]!.box.x >= right(label.box) - TOLERANCE && limits.enabled(label, others[0]!) ? [{ label, value: others[0]! }] : [];
       });
       const left = values[0]?.label.box.x;
       // A total can have a row such as "Shipping: Free", but most rows are amounts.

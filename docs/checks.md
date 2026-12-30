@@ -105,7 +105,8 @@ automatic:
 ```
 
 Save it as `oracles/layout/specs/map.layout.yaml`, and run `bun run validate` in
-`oracles/layout` to check it. `overlap` now skips the pins, and still checks
+`oracles/layout` to check it. `overlap` now skips every overlap with a pin,
+also one with something else, such as a button drawn over it. It still checks
 everything else on the map. A file needs no `rules` when it has settings.
 
 ### Pick the smallest change

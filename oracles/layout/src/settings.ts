@@ -1,5 +1,5 @@
 import { fingerprint, type Finding, type Limits, type Result, type Rule } from './rules/rule.ts';
-import { drawnOn, nameOf, type Element, type Screen } from './screen.ts';
+import { drawnOn, drawnOnCorner, nameOf, type Element, type Screen } from './screen.ts';
 import { appliesTo, elementsNamed } from './spec-rules.ts';
 import type { AutomaticSetting, Spec } from './spec.ts';
 
@@ -64,7 +64,8 @@ function covered(spec: Spec, screen: Screen, names: string[]): Map<Element, numb
   const depths = new Map<Element, number>();
   const add = (element: Element, depth: number) => depths.set(element, Math.min(depth, depths.get(element) ?? Infinity));
   for (const element of names.flatMap((name) => elementsNamed(spec, screen, name))) {
-    const beside = element.kind === 'scroll-area' ? [] : drawnOn(screen, element).filter(({ parent }) => parent === element.parent);
+    const onIt = element.kind === 'scroll-area' ? [] : [...drawnOnCorner(screen, element), ...drawnOn(screen, element)];
+    const beside = onIt.filter(({ parent }) => parent === element.parent);
     const besideDepth = beside.length ? depthBeside(screen, element) : 0;
     add(element, 0);
     for (const other of screen.elements) {

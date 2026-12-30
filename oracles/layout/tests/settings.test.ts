@@ -115,6 +115,18 @@ test('of views listed next to each other, the setting of the inner one wins, in 
   }
 });
 
+test('what iOS lists before a view, in its top-left corner, gets the setting of the view', () => {
+  const card: typeof MAP = [
+    ['other', '', [0, 0, 402, 800], 0, 'map'],
+    ['button', 'Behind', [60, 220, 15, 15], 1, 'pin-1'],
+    ['button', 'X', [40, 200, 20, 20], 1, 'pin-2'],
+    ['other', '', [40, 200, 100, 60], 1, 'info'],
+  ];
+  const report = checkOn(card, parse('{ touch-target: { on: $info, min: 20, why: a } }'));
+  assert.deepEqual(found(report), ['touch-target: pin-1'], 'what comes before it elsewhere lies behind it');
+  assert.equal(report.adjusted![0]!.heldBack, 1);
+});
+
 test('a finding that two settings hold back counts for one of them', () => {
   const base = parse('{ overlap: { enabled: false, why: a } }');
   const state = parse('{ overlap: { enabled: false, why: b } }', { name: 'open', more: 'state-of: map\n' });

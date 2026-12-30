@@ -359,11 +359,27 @@ export function isDisabled(element: Element): boolean {
  * next to it.
  */
 export function drawnOn(screen: Screen, element: Element): Element[] {
+  return screen.elements.slice(screen.elements.indexOf(element) + 1).filter((other) => isContentIn(element.box, other));
+}
+
+/**
+ * What is drawn on an element and comes before it: iOS lists what starts in the top-left corner of a plain view
+ * before the view. Elsewhere, what comes before is behind it.
+ */
+export function drawnOnCorner(screen: Screen, element: Element): Element[] {
+  if (screen.platform !== 'ios') return [];
   const { box } = element;
-  return screen.elements.slice(screen.elements.indexOf(element) + 1).filter(
-    (other) =>
-      (isText(other) || isControl(other) || other.kind === 'image') &&
-      other.box.x >= box.x - 1 && other.box.y >= box.y - 1 && right(other.box) <= right(box) + 1 && bottom(other.box) <= bottom(box) + 1,
+  return screen.elements
+    .slice(0, screen.elements.indexOf(element))
+    .filter((other) => isContentIn(box, other) && Math.abs(other.box.x - box.x) <= 1 && Math.abs(other.box.y - box.y) <= 1);
+}
+
+/** Whether an element is a text, control or image inside a box. */
+function isContentIn(box: Rect, element: Element): boolean {
+  const inner = element.box;
+  return (
+    (isText(element) || isControl(element) || element.kind === 'image') &&
+    inner.x >= box.x - 1 && inner.y >= box.y - 1 && right(inner) <= right(box) + 1 && bottom(inner) <= bottom(box) + 1
   );
 }
 

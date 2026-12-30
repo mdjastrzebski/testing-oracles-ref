@@ -36,7 +36,7 @@ check is the same.
 
 ```
 ✗ text "Gesamtsumme" is cut off: it is 102.4 pt wide, in a box of 72 pt
-    generic rule text-fit
+    automatic check text-fit
     [P2] switch to German, then browse and check out, step 7, before tap
 ? not checked: under-keyboard: no field was being typed in
 ```
@@ -53,10 +53,12 @@ once more without bugs. Its report shows that the tests pass, which bugs the
 oracle found, and its false alarms. It is on the run's summary page and in a
 comment on the pull request.
 
-When you get a finding, there are three things it can mean:
+When you get a finding, it can mean one of four things:
 
 - **The app is wrong.** Fix the app.
 - **The design changed.** Update the rule in the spec file.
+- **The design wants this.** [Adjust the automatic check](checks.md#turn-off-or-adjust-an-automatic-check)
+  for that screen.
 - **The oracle is wrong.** Save the screen as a sample and fix the rule. The
   [reference](../oracles/layout/README.md#changing-it) shows how.
 
@@ -72,8 +74,7 @@ Fix each finding in the app. Don't change the oracle's rules or spec files to
 make a finding go away. If a rule looks wrong, stop and ask.
 Don't regenerate `oracles/layout/tokens.json` to make a check pass: a token
 that changed is a design decision. Stop and ask.
-Never add or change a waiver in `oracles/layout/waivers.yaml` unless you were
-asked to.
+Never add or change an `automatic` setting in a spec file, or a waiver in `oracles/layout/waivers.yaml`, unless you were asked to.
 Report what is listed as "not checked".
 ```
 
@@ -88,8 +89,8 @@ fix them.
 ```mermaid
 flowchart LR
   A[Your e2e tests] -->|before each action| B[Saved screens]
-  B --> C[Generic rules]
-  B --> D[Your spec files]
+  B --> C[Automatic checks]
+  B --> D[Spec checks]
   C --> E[Findings and gaps]
   D --> E
 ```
@@ -99,7 +100,7 @@ each tap or typed text, and at the end of each test. It waits for the screen to
 hold still first. A saved screen is a list of elements with their text and
 position, plus a screenshot.
 
-**Checking.** Most rules are arithmetic on positions. Two boxes share space,
+**Checking.** Most checks are arithmetic on positions. Two boxes share space,
 or a button ends to the right of where the screen ends. The screenshot is used
 for colours only and is never compared with an older one, so there are no
 baseline images to approve.
@@ -107,52 +108,24 @@ baseline images to approve.
 **Reporting.** The same saved screens and rules always give the same answer.
 No AI model is involved.
 
-### Generic rules
+### Two kinds of checks
 
-Generic rules hold for any app, so they run on every screen without setup.
-They look for:
+**Automatic checks** hold for any app, so they run on every screen. They find
+content that is cut off, covered, off-screen, hard to read or hard to tap.
 
-- content that is off-screen, overlapping, cut off or stuck under a bar
-- text that is hard to read
-- controls that are too small to tap
-- fields behind the keyboard
-- columns of amounts that don't line up
-
-The
-[reference](../oracles/layout/README.md#generic-rules) has the full list with
-its limits.
-
-### Spec files
-
-No general rule knows that your Checkout button is blue, or that product photos
-are square. A short spec file for a screen says so:
+**Spec checks** hold for your design. No general check knows that your Checkout
+button is blue, so a short spec file says it:
 
 ```yaml
-version: 0
-name: cart
-precondition: { visible: $summary }   # applies whenever this element is on the screen
-
-elements:
-  $summary: { test-id: "cart-summary" }
-  $discount?: { test-id: "cart-discount" }   # may be missing
-  $total: { test-id: "cart-total" }
-  $checkout: { test-id: "cart-checkout" }
-
 rules:
-  amounts-line-up: { column: [$discount, $total], align: end }
-  checkout: { expect: $checkout, inside: $summary, background: color.primary, min-size: size.touch }
+  checkout: { expect: $checkout, inside: $summary, background: color.primary }
 ```
 
-Elements are found by the app's `testID`s. Specs describe how elements relate, never
-where they are. The same file therefore works on iOS and Android, on any phone
-size, in German and at large text sizes.
-
-The shop has specs for its [cart](../oracles/layout/specs/cart.layout.yaml),
+[Automatic checks and spec checks](checks.md) lists them all, and shows how to
+turn off or adjust an automatic check for an unusual screen. The shop has specs
+for its [cart](../oracles/layout/specs/cart.layout.yaml),
 [catalog](../oracles/layout/specs/catalog.layout.yaml) and
-[product page](../oracles/layout/specs/product.layout.yaml), which is
-[in stock](../oracles/layout/specs/product-in-stock.layout.yaml) or
-[sold out](../oracles/layout/specs/product-sold-out.layout.yaml). To decide if a
-rule belongs in a spec, ask: would a designer call it a bug if this broke?
+[product page](../oracles/layout/specs/product.layout.yaml).
 
 ### How it finds text that is cut off
 
@@ -175,6 +148,11 @@ enabled and again with none enabled. We ran both suites on an iPhone 17e
 | Planted layout bugs found | 19 of 19 | 16 of 16 |
 | Planted colour bugs found | 8 of 8 | 8 of 8 |
 | Findings with no bugs planted, whole suite | 0 on 238 screens | 0 on 240 screens |
+
+The automatic checks alone found 18 of the 27 bugs on iOS and 15 of the 24 on
+Android. The other 9 need a spec. We measured this on 2026-12-30, on saved
+screens of both suites from 2026-12-18, with no findings on the 470 screens
+without planted bugs.
 
 Three layout bugs don't show on Android and are excluded from its score.
 Each counted bug had a matching finding. Neither run with planted bugs had
@@ -221,8 +199,8 @@ and adapt it, if your app has e2e mobile tests:
    each scheme, lengths, and text styles. Commit the file, and have CI run the
    script with `--check`. Name your fonts in
    [`design.yaml`](../oracles/layout/design.yaml).
-3. Replace the files in `specs/` with your own. Begin with none: the generic
-   rules already run.
+3. Replace the files in `specs/` with your own. Begin with none: the automatic
+   checks already run.
 
 It relies on parts of e2e that may change between versions, so check it when
 you upgrade. The reference explains [which
@@ -231,5 +209,6 @@ parts](../oracles/layout/README.md#how-it-captures).
 ## Next
 
 - [Switch on a planted bug](bugs.md) and see if the oracle finds it
+- [See what each check finds, and adjust one](checks.md)
 - [Write a spec file](layout-format.md)
 - [Read what other oracles must prove](../oracles/README.md)

@@ -93,7 +93,8 @@ A spec file can [turn a check off or change its
 limit](../../docs/layout-format.md#automatic). `src/settings.ts` runs such a check
 with and without the setting, to list what the setting held back.
 
-Large text is 24 pt, or 18.66 pt in bold, as in WCAG. A capture doesn't say the
+Large text is 24 pt, or 18.66 pt in bold, as in WCAG, before the phone's text
+size setting. A capture doesn't say the
 style of a text, and padding makes the box of a small text as high as that of a
 large one. So a text gets 3:1 only when its box is as wide as the text on one
 line of the large style, and no smaller style fills the height of the box. A

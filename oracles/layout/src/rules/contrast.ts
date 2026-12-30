@@ -10,8 +10,11 @@ const TEXT = 4.5;
 /** What WCAG asks of large text, and of icons. */
 const LARGE = 3;
 
-/** What WCAG calls large: 18 pt, or 14 pt in bold, in the points of print. On a phone's screen that is 24 and 18.66. */
-const isLarge = ({ fontSize, bold }: TextStyle) => fontSize >= (bold ? 18.66 : 24);
+/**
+ * What WCAG calls large: 18 pt, or 14 pt in bold, in the points of print. On a phone's screen that is 24 and 18.66.
+ * It is about the size in the design, so what the phone's text size setting adds does not count.
+ */
+const isLarge = ({ fontSize, widen = 1, bold }: TextStyle) => fontSize / widen >= (bold ? 18.66 : 24);
 
 const FIELDS = new Set(['text-field', 'search-field', 'text-view']);
 

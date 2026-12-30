@@ -5,6 +5,7 @@ export interface TextStyle {
   name: string;
   fontSize: number;
   lineHeight: number;
+  bold: boolean;
   widths: Record<string, number>;
   /** Extra space after each character, as in the style's `letterSpacing`. */
   spacing: number;

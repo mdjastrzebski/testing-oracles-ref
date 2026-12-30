@@ -1,4 +1,5 @@
-import { fingerprint, type RunReport } from './check.ts';
+import type { RunReport } from './check.ts';
+import { fingerprint } from './rules/rule.ts';
 
 /**
  * Which seeded bugs the oracle found. A finding counts for a bug only when no

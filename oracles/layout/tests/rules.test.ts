@@ -206,6 +206,10 @@ test('android: controls past the side of the screen, cut or completely hidden', 
   assert.ok(!found.some((finding) => finding.includes('size-43')));
 });
 
+test('android: a control that starts exactly at the side of the screen is out of view', () => {
+  assert.ok(broken('android-product-all-bugs', 'size-45', () => ({ x: toScreen(loadSample('android-product-all-bugs').snapshot).box.width, width: 0 })).includes('off-screen: size-45'));
+});
+
 test('android: chips past the side of a sideways scroller are fine', () => {
   const screen = toScreen(loadSample('android-catalog').snapshot);
   const chip = screen.elements.find((e) => e.id === 'category-accessories')!;
@@ -254,6 +258,132 @@ test('generic: content that passes under a bar while it scrolls is fine', () => 
 
 test('generic: amounts that line up on neither side', () => {
   includes(findings(toScreen(loadSample('android-order-totals-misaligned').snapshot)), 'ragged-values');
+});
+
+/** A screen of its own, for layouts the shop does not have. Boxes are x, y, width, height. */
+function drawn(...nodes: [kind: string, label: string, box: number[], parent?: number, id?: string][]) {
+  const screen = toScreen({
+    nodes: [['application', '', [0, 0, 402, 874]] as (typeof nodes)[number], ...nodes].map(([kind, label, [x, y, width, height], parentIndex = 0, identifier], index) => ({
+      index, kind, label, rect: { x: x!, y: y!, width: width!, height: height! }, ...(index ? { parentIndex } : {}), ...(identifier ? { identifier } : {}),
+    })),
+  });
+  return genericRules.flatMap((rule) => rule.check(screen).findings.map((f) => `${f.rule}: ${Object.keys(f.elements).join(', ')}`));
+}
+
+test('generic: only amounts have to line up', () => {
+  const rows = (...values: [string, string][]) =>
+    drawn(...values.flatMap(([label, value], i): Parameters<typeof drawn> => [['text', label, [16, 100 + i * 24, label.length * 8, 20]], ['text', value, [24 + label.length * 8, 100 + i * 24, value.length * 8, 20]]]));
+  assert.deepEqual(rows(['Name:', 'Ann'], ['Email address:', 'ann@example.com'], ['City:', 'Berlin']), []);
+  assert.deepEqual(rows(['Ordered', '30.12.2026'], ['Order number', '1042'], ['Items', '3']), []);
+  assert.deepEqual(rows(['Departs', '12 MAR 2026'], ['Returns on', '3 APR 2026'], ['Gate', 'ABC B12']), []);
+  assert.deepEqual(rows(['Subtotal', 'PLN 7'], ['Shipping cost', '120 EUR'], ['Sum', 'USD 1200']).length, 1);
+  assert.deepEqual(rows(['Subtotal', '$120.00'], ['Shipping', 'Free'], ['Total amount', '$120.00']), ['ragged-values: text "Subtotal", text "Shipping", text "Total amount"']);
+  assert.deepEqual(rows(['Zwischensumme', '1.234,50 zł'], ['Versand', 'PLN 7'], ['Summe', '1.241,50 zł']).length, 1);
+  assert.deepEqual(rows(['Delsumma', '100 kr'], ['Frakt', '20 kr'], ['Att betala', '120 kr']).length, 1);
+});
+
+test('generic: a count on the corner of a button is a badge, other text over a button is not', () => {
+  const cart = ['button', 'Cart', [300, 64, 44, 44], 0, 'cart'] as [string, string, number[], number, string];
+  assert.deepEqual(drawn(cart, ['text', '3', [330, 60, 16, 16]]), []);
+  assert.deepEqual(drawn(cart, ['text', '99+', [322, 60, 28, 16]]), []);
+  assert.deepEqual(drawn(cart, ['text', '3', [314, 78, 16, 16]]), ['overlap: cart, text "3"'], 'in the middle it hides the icon');
+  assert.deepEqual(drawn(cart, ['text', 'Sale', [330, 60, 16, 16]]), ['overlap: cart, text "Sale"']);
+});
+
+test('generic: a button below a screen that does not scroll', () => {
+  const page: Parameters<typeof drawn>[number] = ['other', '', [0, 0, 402, 960]];
+  assert.deepEqual(drawn(page, ['button', 'Pay', [16, 850, 370, 48], 1, 'pay']), ['off-screen: pay']);
+  assert.deepEqual(drawn(page, ['button', 'Pay', [16, 900, 370, 48], 1, 'pay']), ['off-screen: pay']);
+  assert.deepEqual(drawn(page, ['button', 'Pay', [16, 900, 370, 48], 0, 'pay']), ['off-screen: pay'], 'iOS lists it next to the page');
+  assert.deepEqual(drawn(['navigation-bar', '', [0, 62, 402, 54]], ['other', '', [0, 116, 402, 850]], ['button', 'Pay', [16, 900, 370, 48], 2, 'pay']), ['off-screen: pay'], 'a page below its header');
+  assert.deepEqual(drawn(['button', 'Pay', [16, 850, 370, 48], 0, 'pay']), ['off-screen: pay'], 'cut, in no view');
+  assert.deepEqual(drawn(['scroll-area', '', [0, 100, 402, 774]], ['button', 'Pay', [16, 900, 370, 48], 1, 'pay']), [], 'scrolling brings it in view');
+  assert.deepEqual(drawn(['other', '', [0, 840, 402, 60]], ['button', 'Pay', [16, 845, 370, 48], 1, 'pay']), ['off-screen: pay'], 'a row that is cut');
+});
+
+test('generic: what waits below the screen to slide in', () => {
+  const toast: Parameters<typeof drawn>[number] = ['text', 'Saved to your list', [16, 894, 370, 17]];
+  assert.deepEqual(drawn(['other', '', [0, 874, 402, 300]], ['button', 'Close', [16, 900, 370, 48], 1, 'close']), []);
+  assert.deepEqual(drawn(['other', '', [0, 0, 402, 874]], toast), [], 'iOS leaves out its view');
+  assert.deepEqual(drawn(toast, ['other', '', [16, 894, 370, 48], 0, 'toast']), [], 'iOS lists its view next to it');
+});
+
+test('generic: a sheet that is partly open', () => {
+  const pay = (y: number, parent: number): Parameters<typeof drawn>[number] => ['button', 'Pay', [16, y, 370, 48], parent, 'pay'];
+  for (const y of [850, 900]) {
+    assert.deepEqual(drawn(['other', '', [0, 600, 402, 600]], pay(y, 1)), []);
+    assert.deepEqual(drawn(['other', '', [0, 131, 402, 874]], pay(y, 1)), [], 'most of the way');
+    assert.deepEqual(drawn(['other', '', [0, 600, 402, 600], 0, 'sheet'], pay(y, 0)), [], 'iOS lists its content next to it');
+  }
+});
+
+test('generic: a system sheet ends at the bottom, and its content goes on below when it is partly open', () => {
+  const inSheet = (top: number, y: number, ...views: Parameters<typeof drawn>) =>
+    drawn(
+      ['window', '', [0, 0, 402, 874]],
+      ['other', '', [0, 0, 402, 874], 1],
+      ['other', '', [0, 0, 402, 874], 1],
+      ['other', 'dismiss popup', [-402, -874, 1206, 2622], 3, 'PopoverDismissRegion'],
+      ['other', '', [8, top, 386, 867 - top], 3],
+      ['button', 'Pay', [16, y, 370, 48], 5, 'pay'],
+      ...views,
+    );
+  assert.deepEqual(inSheet(438, 850), []);
+  assert.deepEqual(inSheet(438, 900), []);
+  assert.deepEqual(inSheet(62, 850), ['off-screen: pay'], 'it is open all the way');
+  assert.deepEqual(inSheet(62, 900), []);
+  assert.deepEqual(inSheet(62, 900, ['other', '', [8, 62, 386, 900], 5]), ['off-screen: pay'], 'its page goes on past the bottom');
+  // The same boxes in the page itself: a lower part that is too small for its content.
+  assert.deepEqual(drawn(['window', '', [0, 0, 402, 874]], ['other', '', [0, 0, 402, 874], 1], ['other', '', [0, 438, 402, 436], 2], ['button', 'Pay', [16, 850, 370, 48], 3, 'pay']), ['off-screen: pay']);
+});
+
+test('generic: a floating button over the last row', () => {
+  const list = (end: number, float: number[]): Parameters<typeof drawn> => [
+    ['other', '', [0, 0, 402, 874]],
+    ['scroll-area', '', [0, 100, 402, 774], 1, 'list'],
+    ['other', '', [0, -400, 402, end + 400], 2],
+    ['button', 'Delete', [300, 810, 86, 48], 3, 'delete'],
+    ['button', '+', float, 1, 'add'],
+  ];
+  assert.deepEqual(drawn(...list(874, [320, 800, 56, 56])), ['stuck-under-bar: delete, add']);
+  assert.deepEqual(drawn(...list(1200, [320, 800, 56, 56])), [], 'there is more to scroll to');
+  assert.deepEqual(drawn(...list(874, [346, 800, 56, 56])), [], 'the middle of the button is free');
+  // A button higher up: scrolling back moves the row down, out from under it, when there is room below and content above.
+  const higher = (top: number, row: number): Parameters<typeof drawn> => [
+    ['other', '', [0, 0, 402, 874]],
+    ['scroll-area', '', [0, 100, 402, 774], 1, 'list'],
+    ['other', '', [0, top, 402, 874 - top], 2],
+    ['button', 'Delete', [300, row, 86, 48], 3, 'delete'],
+    ['button', '+', [320, 600, 56, 56], 1, 'add'],
+  ];
+  assert.deepEqual(drawn(...higher(-400, 605)), []);
+  assert.deepEqual(drawn(...higher(90, 605)), ['stuck-under-bar: delete, add'], 'it can only scroll back by 10');
+  // The same button in a sheet over the page.
+  assert.deepEqual(drawn(...list(874, [0, 0, 0, 0]), ['other', '', [0, 400, 402, 474]], ['other', '', [0, 400, 402, 474], 6], ['other', '', [0, 400, 402, 474], 7], ['button', 'OK', [320, 800, 56, 56], 8, 'ok']), []);
+});
+
+test('generic: a button of a dialog or a menu over the list is no floating button', () => {
+  type Node = Parameters<typeof drawn>[number];
+  const over = (...nodes: Node[]) =>
+    drawn(
+      ['other', '', [0, 0, 402, 874]],
+      ['scroll-area', '', [0, 100, 402, 774], 1, 'list'],
+      ['other', '', [0, 100, 402, 774], 2],
+      ['button', 'Delete', [150, 400, 100, 48], 3, 'delete'],
+      ...nodes,
+    ).filter((finding) => finding.startsWith('stuck-under-bar'));
+  const ok = (parent: number, box = [60, 390, 282, 60]): Node => ['button', 'OK', box, parent, 'ok'];
+  for (const view of [[40, 300, 322, 300], [0, 0, 402, 874]]) {
+    assert.deepEqual(over(['other', '', view, 1, 'dialog'], ok(5)), []);
+    assert.deepEqual(over(['other', '', view, 1, 'dialog'], ok(1)), [], 'iOS lists its content next to it');
+  }
+  assert.deepEqual(over(ok(1, [40, 390, 282, 60]), ['other', '', [40, 390, 322, 300], 1, 'menu']), [], 'iOS lists what is in its corner before it');
+  assert.deepEqual(over(['button', 'Close', [0, 0, 402, 874], 1, 'backdrop']), []);
+  const add = (parent: number): Node => ['button', '+', [180, 396, 56, 56], parent, 'add'];
+  const wrapper: Node = ['other', '', [168, 384, 80, 80], 1];
+  assert.deepEqual(over(add(1)), ['stuck-under-bar: delete, add']);
+  assert.deepEqual(over(wrapper, add(5)), ['stuck-under-bar: delete, add'], 'in a wrapper that fits closely');
+  assert.deepEqual(over(wrapper, add(1)), ['stuck-under-bar: delete, add'], 'iOS lists it next to the wrapper');
 });
 
 test('generic: a title and the title of the sheet over it are on two screens', () => {

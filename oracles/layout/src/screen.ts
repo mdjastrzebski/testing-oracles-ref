@@ -25,8 +25,13 @@ export interface Visibility {
   trusted: Record<Side, boolean>;
   /** What is behind a state other than whole, or an untrusted side, such as `the header` or `scroll view cart-list`. */
   cause?: string;
-  /** For an element that reaches past the side of the screen, and does not scroll sideways: how far, when the box says. */
+  /**
+   * For an element that reaches past the side of the screen, where no scrolling brings it in view: how far, when the
+   * box says. However little it is, as a check decides what it ignores.
+   */
   offScreen?: { past?: number };
+  /** The same for the bottom of the screen. */
+  offBottom?: { past: number };
 }
 
 /** One element of the app. Its box is the whole element, also off-screen or scrolled away, unless the screen is `trimmed`. */
@@ -163,7 +168,7 @@ export function toScreen(snapshot: RawSnapshot, scrolled = false): Screen {
     ...(header ? { header } : {}),
     ...(tabBar ? { tabBar } : {}),
     // With a hardware keyboard, iOS keeps the one on screen below the bottom edge.
-    ...(keyboard?.frame && keyboard.frame.y < bottom(box) ? { keyboard: withSuggestions(keyboard.frame, nodes) } : {}),
+    ...(keyboard?.frame && keyboard.frame.y < bottom(box) ? { keyboard: trimmed ? keyboard.frame : withTop(keyboard.frame, nodes) } : {}),
   };
   classifyElements(screen);
   return screen;
@@ -293,11 +298,17 @@ function findTabBar(elements: Element[], screen: Rect): Rect | undefined {
   )?.box;
 }
 
-/** The keyboard's frame leaves out the suggestion strip above the keys, which covers content too. */
-function withSuggestions(frame: Rect, nodes: RawNode[]): Rect {
+/**
+ * How far iOS 26+ draws the keyboard's rounded top above its frame, when there is no suggestion strip. Measured in the
+ * screenshots of 64 captures on two iPhones: always 16 pt, plus one for its edge. With a strip, the frame is right.
+ */
+const KEYBOARD_TOP = 17;
+
+/** The keyboard's frame leaves out what is above the keys, which covers content too: the suggestion strip, or its rounded top. */
+function withTop(frame: Rect, nodes: RawNode[]): Rect {
   const strip = nodes.find((node) => node.identifier === 'SystemInputAssistantView')?.rect;
-  if (!strip || strip.height === 0 || strip.y >= frame.y) return frame;
-  return { ...frame, y: strip.y, height: bottom(frame) - strip.y };
+  const y = strip && strip.height > 0 ? Math.min(strip.y, frame.y) : frame.y - KEYBOARD_TOP;
+  return { ...frame, y, height: bottom(frame) - y };
 }
 
 export const right = (box: Rect) => box.x + box.width;
@@ -348,11 +359,27 @@ export function isDisabled(element: Element): boolean {
  * next to it.
  */
 export function drawnOn(screen: Screen, element: Element): Element[] {
+  return screen.elements.slice(screen.elements.indexOf(element) + 1).filter((other) => isContentIn(element.box, other));
+}
+
+/**
+ * What is drawn on an element and comes before it: iOS lists what starts in the top-left corner of a plain view
+ * before the view. Elsewhere, what comes before is behind it.
+ */
+export function drawnOnCorner(screen: Screen, element: Element): Element[] {
+  if (screen.platform !== 'ios') return [];
   const { box } = element;
-  return screen.elements.slice(screen.elements.indexOf(element) + 1).filter(
-    (other) =>
-      (isText(other) || isControl(other) || other.kind === 'image') &&
-      other.box.x >= box.x - 1 && other.box.y >= box.y - 1 && right(other.box) <= right(box) + 1 && bottom(other.box) <= bottom(box) + 1,
+  return screen.elements
+    .slice(0, screen.elements.indexOf(element))
+    .filter((other) => isContentIn(box, other) && Math.abs(other.box.x - box.x) <= 1 && Math.abs(other.box.y - box.y) <= 1);
+}
+
+/** Whether an element is a text, control or image inside a box. */
+function isContentIn(box: Rect, element: Element): boolean {
+  const inner = element.box;
+  return (
+    (isText(element) || isControl(element) || element.kind === 'image') &&
+    inner.x >= box.x - 1 && inner.y >= box.y - 1 && right(inner) <= right(box) + 1 && bottom(inner) <= bottom(box) + 1
   );
 }
 
@@ -367,18 +394,23 @@ function cardItSticksOutOf(screen: Screen, element: Element): Element | undefine
   );
 }
 
+/** Boxes that only touch an edge can cross it by less than a thousandth of a point. */
+export const ROUNDING = 0.01;
+
 /** What the capture shows of an element. See `Visibility`. */
 function classify(screen: Screen, element: Element): Visibility {
   const { box } = element;
   const { trusted, cause: trimmedBy } = trustedSides(screen, element);
   const offScreen = pastTheSide(screen, element);
-  const as = (state: Visibility['state'], cause?: string): Visibility => ({ state, trusted, ...(cause ? { cause } : {}), ...(offScreen ? { offScreen } : {}) });
+  const offBottom = pastTheBottom(screen, element);
+  const as = (state: Visibility['state'], cause?: string): Visibility => ({ state, trusted, ...(cause ? { cause } : {}), ...(offScreen ? { offScreen } : {}), ...(offBottom ? { offBottom } : {}) });
   const within = (outer: Rect) =>
     box.x >= outer.x - 1 && box.y >= outer.y - 1 && right(box) <= right(outer) + 1 && bottom(box) <= bottom(outer) + 1;
 
-  // A trimmed box past the right side keeps its position and loses its width.
-  if (offScreen && isEmpty(box)) {
-    trusted.left = trusted.right = false;
+  // A trimmed box past the right side keeps its position and loses its width. One past the bottom loses its height.
+  if ((offScreen || offBottom) && isEmpty(box)) {
+    if (offScreen) trusted.left = trusted.right = false;
+    if (offBottom) trusted.top = trusted.bottom = false;
     return as('clipped', 'the screen');
   }
   if (isEmpty(box)) return as('scrolled-away', element.scroller ? scrollViewName(element.scroller) : 'the screen');
@@ -426,7 +458,62 @@ function pastTheSide(screen: Screen, element: Element): Visibility['offScreen'] 
   }
   if (isEmpty(box)) return undefined;
   const past = Math.max(screen.box.x - box.x, right(box) - edge);
-  return past > 1 ? { past } : undefined;
+  return past > ROUNDING ? { past } : undefined;
+}
+
+/** How far down a page can start, as a part of the height: below the status bar. Lower than that, it may be a sheet. */
+const PAGE_TOP = 0.1;
+
+/**
+ * Whether an element that does not scroll reaches past the bottom of the screen. Not in a sheet that is partly open, as
+ * there is more to drag up. One that is completely below may wait there to slide in, so it only counts in a page that
+ * goes on past the bottom too. A trimmed box that ends at the bottom edge may just as well be a bar, so there only what
+ * is completely below counts, unless its parent is too.
+ */
+function pastTheBottom(screen: Screen, element: Element): Visibility['offBottom'] {
+  const { box, parent, scroller } = element;
+  const edge = bottom(screen.box);
+  if (scroller || (parent && isEmpty(parent.box))) return undefined;
+  if (screen.trimmed) return box.width > 0 && box.height <= 0 && box.y >= edge && !(parent && parent.box.y >= edge - 1) ? { past: box.y - edge } : undefined;
+  const past = bottom(box) - edge;
+  if (isEmpty(box) || past <= ROUNDING || inPartlyOpenSheet(screen, element)) return undefined;
+
+  const holders = holdersOf(screen, element).filter((holder) => bottom(holder.box) > edge + 1);
+  if (holders.some((holder) => !startsAsPage(screen, holder) && holder.box.height >= screen.box.height / 4)) return undefined;
+  // What closes a system sheet when tapped starts far above the screen, so it is no page.
+  const inPage = holders.some((holder) => startsAsPage(screen, holder) && holder.box.y >= screen.box.y - 1 && bottom(box) <= bottom(holder.box) + 1);
+  return box.y < edge - 1 || inPage ? { past } : undefined;
+}
+
+/** Whether a view starts where a page does: at the top of the screen, or right below its header. */
+function startsAsPage(screen: Screen, view: Element): boolean {
+  const header = headerOf(screen, view);
+  return view.box.y < screen.box.y + screen.box.height * PAGE_TOP || (header !== undefined && Math.abs(view.box.y - bottom(header)) <= 1);
+}
+
+/**
+ * Whether an element is in a system sheet that is not open all the way. Such a sheet ends at the bottom of the screen or
+ * just above it, while its content goes on below. iOS adds it to the window, after the branch of the page.
+ */
+function inPartlyOpenSheet(screen: Screen, element: Element): boolean {
+  let sheet: Element | undefined;
+  for (let e = element.parent; e?.parent; e = e.parent) {
+    if (e.box.y > screen.box.y + 1) sheet = e;
+    const { parent } = e;
+    if (parent.kind === 'window') return sheet !== undefined && !startsAsPage(screen, sheet) && screen.elements.find((other) => other.parent === parent) !== e;
+  }
+  return false;
+}
+
+/** The views an element is drawn in: its parents, and plain views around it, as iOS lists what is in those next to them. */
+function holdersOf(screen: Screen, element: Element): Element[] {
+  const { box } = element;
+  return screen.elements.filter(
+    (other) =>
+      isAncestor(other, element) ||
+      (other !== element && other.kind === 'other' && other.parent && isAncestor(other.parent, element) &&
+        box.x >= other.box.x - 1 && box.y >= other.box.y - 1 && right(box) <= right(other.box) + 1 && bottom(box) <= bottom(other.box) + 1),
+  );
 }
 
 const scrollViewName = (view: Element) => (view.id ? `scroll view ${view.id}` : 'a scroll view');

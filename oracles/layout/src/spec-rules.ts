@@ -132,6 +132,13 @@ function partsOf(spec: Spec, screen: Screen, repeated: Declared): { keys: string
 /** The keys of the repeated elements on a screen, such as `p13` for `cart-line-p13`. */
 const keysOf = (spec: Spec, screen: Screen, declared: Declared) => partsOf(spec, screen, spec.elements.get(repeatedOf(declared)!)!).keys;
 
+/** The elements on a screen that have a name in the spec. Of a repeated one there can be many. */
+export function elementsNamed(spec: Spec, screen: Screen, name: string): Element[] {
+  const declared = spec.elements.get(name)!;
+  const ids = new Set(repeatedOf(declared) ? keysOf(spec, screen, declared).map((key) => fill(declared, key)) : [declared.testId]);
+  return screen.elements.filter(({ id }) => id !== undefined && ids.has(id));
+}
+
 const missingBox: Rect = { x: 0, y: 0, width: 0, height: 0 };
 
 type Found = { state: 'found'; target: Named & { element?: Element } } | { state: 'absent' | 'hidden' | 'unclear'; why: string; cause?: string | undefined };

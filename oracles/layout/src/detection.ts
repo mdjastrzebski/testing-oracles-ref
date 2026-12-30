@@ -1,7 +1,7 @@
 import type { RunInfo } from './capture/format.ts';
 import type { RunReport } from './check.ts';
 import { detect, type Detection, type PlantedBugs } from './planted.ts';
-import { count, details, message, minutes, seconds, splitPriority, text, waiverSection } from './report.ts';
+import { adjustedSection, count, details, message, minutes, seconds, splitPriority, text, waiverSection } from './report.ts';
 import { applyWaivers, type Waiver } from './waivers.ts';
 
 /** A run of the suite and what the oracle says about it. Without one, the run did not finish. */
@@ -58,6 +58,9 @@ export function renderDetection(
 
     // Waivers decide what fails `check`, not the score: a waived false alarm is still a false alarm here.
     waiverSection(applyWaivers(withoutBugs.report.findings, waivers, today), 'in the run without bugs, still counted here'),
+    // A setting can hide a planted bug as well as a false alarm.
+    adjustedSection(withBugs.report, 'with bugs'),
+    adjustedSection(withoutBugs.report, 'without bugs'),
     notChecked(withBugs, withoutBugs),
     `<sub>${[withBugs.info.run?.target, `with bugs: ${summary(withBugs)}`, `without: ${summary(withoutBugs)}`].filter(Boolean).join(' · ')}</sub>`,
   ];

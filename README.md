@@ -32,8 +32,9 @@ flowchart LR
 
 1. **Record.** A wrapper around the test engine records the state of each screen
    during a normal run. The tests don't change.
-2. **Check.** After the run, the oracle applies its rules to the recording. Some
-   rules hold for any app. Others describe your design, in a short spec file.
+2. **Check.** After the run, the oracle checks the recording. [Automatic
+   checks](docs/checks.md) hold for any app. Spec checks describe your design, in a
+   short file.
 3. **Report.** Each finding names the rule, the elements, the measurement and
    the test step.
 
@@ -45,7 +46,7 @@ The assertion above passes, as the quantity is right. The layout oracle reports:
 
 ```
 ✗ cart-line-p10-42-remove runs 55.7 pt past the side of the screen
-    generic rule off-screen
+    automatic check off-screen
     [P2] sold-out sizes are disabled and quantity is capped by stock, step 6, before end
 ```
 
@@ -83,7 +84,8 @@ checks, and lists what each one has to prove.
 
 With all [planted bugs](docs/bugs.md) enabled, all 30 e2e tests passed on
 both platforms. The layout oracle found all 27 bugs on iOS and all 24 that
-show on Android. It reported no findings in either clean run.
+show on Android. It reported no findings in either clean run. Without spec
+files, its automatic checks find 18 of the bugs on iOS and 15 on Android.
 [See the results](docs/layout-oracle.md#results).
 
 ## Try it
@@ -134,5 +136,6 @@ Swap `cart-row-overflow` for any other bug in the [catalog](docs/bugs.md).
 | [`apps/shop`](apps/shop/README.md) | The shop app, its launch arguments and a map of its screens |
 | [`e2e`](e2e/README.md) | The tests, how to run them on iOS and Android, and CI |
 | [`oracles`](oracles/README.md) | One folder for each oracle |
+| [`docs/checks.md`](docs/checks.md) | What is checked automatically, what needs a spec, and how to adjust it |
 | [`docs/bugs.md`](docs/bugs.md) | The planted bugs and how to switch each one on |
 | [`SPEC.md`](SPEC.md) | The original plan, and the details of the mock backend |

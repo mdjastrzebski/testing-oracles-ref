@@ -8,6 +8,8 @@ import { readable } from '../src/rules/contrast.ts';
 import { loadSample } from '../src/sample.ts';
 import { classifyElements, bottom, right, toScreen } from '../src/screen.ts';
 import { specRules } from '../src/spec-rules.ts';
+import { scaled } from '../src/text-size.ts';
+import { widthOf } from '../src/text.ts';
 import { parseSpec } from '../src/spec.ts';
 
 const design = await loadDesign(new URL('../design.yaml', import.meta.url).pathname);
@@ -54,8 +56,8 @@ function darkCart(total: Color) {
 }
 
 test('contrast: dark text in dark mode', () => {
-  assert.deepEqual(readable.check(darkCart(dark.text!)), { findings: [] });
-  const { findings } = readable.check(darkCart(light.text!));
+  assert.deepEqual(readable(design).check(darkCart(dark.text!)), { findings: [] });
+  const { findings } = readable(design).check(darkCart(light.text!));
   assert.deepEqual(findings.map((finding) => Object.keys(finding.elements)), [['cart-total']]);
 });
 
@@ -65,7 +67,7 @@ test('contrast: text scrolled behind the status bar, above the header, is not re
   const faint = () => {
     screen.pixels = painted(light.surface!, light.text!, { box: label.box, background: light.surface!, text: 0xfeffff });
     classifyElements(screen);
-    return readable.check(screen).findings.flatMap((finding) => Object.keys(finding.elements));
+    return readable(design).check(screen).findings.flatMap((finding) => Object.keys(finding.elements));
   };
   label.box = { ...label.box, y: bottom(screen.header!) + 10 };
   assert.deepEqual(faint(), ['text "Street and number"'], 'below the header it is in view');
@@ -80,7 +82,7 @@ test('contrast: text that sticks out of its card is not read, as the page behind
   const faint = () => {
     screen.pixels = painted(light.surface!, light.text!, { box: price.box, background: light.surface!, text: light.background! });
     classifyElements(screen);
-    return readable.check(screen).findings.flatMap((finding) => Object.keys(finding.elements));
+    return readable(design).check(screen).findings.flatMap((finding) => Object.keys(finding.elements));
   };
   assert.deepEqual(faint(), [price.id], 'in its card it is read');
   price.box = { ...price.box, width: right(screen.box) - price.box.x };
@@ -95,7 +97,7 @@ test('spec: a colour by its name in the design, in the scheme of the screen', ()
 });
 
 test('colours without a screenshot are not checked', () => {
-  assert.equal(readable.check(toScreen(loadSample('cart-full-discount').snapshot)).notChecked, 'the capture has no screenshot');
+  assert.equal(readable(design).check(toScreen(loadSample('cart-full-discount').snapshot)).notChecked, 'the capture has no screenshot');
 });
 
 test('spec: a colour for each state of a control', () => {
@@ -119,7 +121,7 @@ function unreadable(sample: string, id: string, text: Color, background: Color, 
   const element = screen.elements.find((e) => e.id === id)!;
   Object.assign(element, state);
   screen.pixels = painted(light.surface!, light.text!, { box: withoutEdges(element.box), background, text });
-  return readable.check(screen).findings.flatMap((finding) => Object.keys(finding.elements));
+  return readable(design).check(screen).findings.flatMap((finding) => Object.keys(finding.elements));
 }
 
 test('contrast: the hint of a field', () => {
@@ -131,6 +133,37 @@ test('contrast: the hint of a field', () => {
 test('contrast: the label of a button that iOS does not list, held to the limit for icons', () => {
   assert.deepEqual(unreadable('cart-full-discount', 'cart-checkout', parseHex('#8FB0FF'), light.primary!), ['cart-checkout']);
   assert.deepEqual(unreadable('cart-full-discount', 'cart-checkout', light.badge!, light.background!), []);
+});
+
+test('contrast: large text may have less, but only in a box of just its size', () => {
+  // 3.5:1, between the two limits.
+  const gray = parseHex('#8A8A8A');
+  const [body, title, display] = ['body', 'title', 'display'].map((name) => design.styles.ios.find((style) => style.name === name)!);
+  const least = (height: number, style = title!, wider = 0, label = 'Save', textFactor = 1) => {
+    const screen = toScreen(loadSample('product-sold-out-end').snapshot);
+    const element = screen.elements.find((e) => e.id === 'product-name')!;
+    element.label = label;
+    element.box = { ...element.box, y: 300, width: widthOf(label, style)! + wider, height };
+    classifyElements(screen);
+    // Alone on the screen, so that nothing lies over it.
+    screen.elements = screen.elements.filter((e) => e === element);
+    screen.textFactor = textFactor;
+    element.seen = { state: 'whole', trusted: element.seen.trusted };
+    screen.pixels = painted(light.surface!, gray);
+    return readable(design).check(screen).findings[0]?.data.min;
+  };
+  assert.equal(least(26), undefined, 'a line of the 20 pt bold title');
+  assert.equal(least(32, display), undefined, 'a line of the 26 pt display, too short to be two lines of caption');
+  assert.equal(least(32, display, 40), 4.5, 'but not when stretched wider than its text');
+  assert.equal(least(20, body), 4.5, 'a line of body text');
+  assert.equal(least(80), 4.5, 'no title has this height, but four lines of body text do');
+  assert.equal(least(26, body), 4.5, 'body text with 3 pt of padding above and below');
+  assert.equal(least(26, body, 40), 4.5, 'and stretched wider than its text');
+  assert.equal(least(26, title, 40), 4.5, 'so a stretched title cannot be told from it');
+  assert.equal(least(52, title, 0, 'Save all of these for later'), 4.5, 'nor a wrapped one');
+  const enlarged = (style: typeof body, factor: number) => least(style!.lineHeight * factor, scaled(style!, 'ios', factor), 0, 'Save', factor);
+  assert.equal(enlarged(body, 1.786), 4.5, 'body text that the phone enlarges to 26.8 pt is not large');
+  assert.equal(enlarged(title, 1.786), undefined, 'a title still is');
 });
 
 test('spec: the background of a bar is not the colour of the button on it', () => {

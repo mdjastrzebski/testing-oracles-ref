@@ -69,7 +69,7 @@ export async function loadDesign(file: string): Promise<Design> {
       const key = `${fontSize}/${style.fontWeight}`;
       const tables = JSON.parse(readFileSync(resolve(dir, `fonts/${table}.json`), 'utf8')) as Record<string, TextStyle['widths']>;
       const widths = tables[key] ?? fail(`fonts/${table}.json has no ${key}, which style "${name}" needs; see scripts/font-widths.swift`);
-      return { name, fontSize, lineHeight, widths, spacing: style.letterSpacing ? length(`text.${name}.letterSpacing`, style.letterSpacing) : 0 };
+      return { name, fontSize, lineHeight, bold: style.fontWeight === 'bold' || Number(style.fontWeight) >= 700, widths, spacing: style.letterSpacing ? length(`text.${name}.letterSpacing`, style.letterSpacing) : 0 };
     });
 
   const colorTokens = tokens.color;

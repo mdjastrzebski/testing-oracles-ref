@@ -2,7 +2,8 @@
 
 A `*.layout.yaml` file says what one screen, or a part of one, must look like.
 It holds only what is specific to the design. Overlaps, cut-off text and other
-problems that are wrong in any app are found [without a spec](layout-oracle.md#generic-rules).
+problems that are wrong in any app are found by the
+[automatic checks](checks.md#automatic-checks), without a spec.
 
 ```yaml
 version: 0
@@ -33,7 +34,7 @@ rules:
 
 ## `name` and `precondition`
 
-`name` is a label for reports. It can't be the name of a generic rule, such as `overlap`. `precondition` decides where the file applies:
+`name` is a label for reports. It can't be the name of an automatic check, such as `overlap`. `precondition` decides where the file applies:
 on every saved screen where its `visible` elements are all visible and none of
 its `absent` ones are. Each takes one element or a list. Other screens are
 skipped, which is not a failure. Several files can apply to one screen.
@@ -83,6 +84,65 @@ such as `card-{key}` and `card-promo-{key}`, it counts only as the narrower one.
 
 Parts of the phone need no declaration: `$system.screen`, `$system.header`,
 `$system.tab-bar` and `$system.keyboard`.
+
+## `automatic`
+
+Changes the [automatic checks](checks.md#automatic-checks) on the screens where
+this file applies. [Turn off or adjust an automatic
+check](checks.md#turn-off-or-adjust-an-automatic-check) shows when to use it.
+
+```yaml
+automatic:
+  overlap: { on: $pin, enabled: false, why: Stores in one street share a spot }
+  touch-target:
+    - { min: size.touch, why: This screen is used with gloves on }
+    - { on: $info, min: 24, why: The info icon is secondary }
+```
+
+| Field | Means |
+|---|---|
+| `why` | Required. The report shows it |
+| `on` | The elements it is about, one or a list. Without it, the whole screen |
+| `enabled: false` | The check is off |
+| `enabled: true` | The check is on for these elements, when it is off for the screen |
+| `min`, `allow` | Another limit, for the checks below |
+
+| Check | Limit | Unit | Default |
+|---|---|---|---|
+| `touch-target` | `min` | Points or a size token | 24 |
+| `contrast` | `min` | A ratio from 1 to 21 | 4.5, or 3 for large text and icons |
+| `overlap` | `allow` | Points or a size token | 1 |
+| `off-screen` | `allow` | Points or a size token | 1 |
+
+Here, `text-fit`, `stuck-under-bar`, `under-keyboard` and `ragged-values` can only
+be on or off. For a text that the design shortens with "…", don't turn `text-fit`
+off: list the text under `may-shorten` in
+[`design.yaml`](../oracles/layout/design.yaml), with the lines it keeps.
+
+**What `on` covers.** The element, and what is in it or drawn on it, such as the
+label of a pin. A dialog over the element is not covered. For a part of a
+repeated element, use its name, such as `$line.remove`.
+
+**Which setting wins.** When several fit, the closest one decides:
+
+1. The one that names the element.
+2. The one that names the closest element around it.
+3. The one for the whole screen.
+
+When two are equally close, a file with `state-of` wins over the screen's file.
+Any other two files that set the same check differently, for the same element or
+for the whole screen, are a spec error.
+
+`overlap` and `stuck-under-bar` look at two elements, and each can have a setting.
+The check is skipped when either one is off.
+
+`allow` for `off-screen` is about elements that are partly in view. One that is
+completely past the edge is always reported.
+
+**On Android**, `off-screen` often can't tell how far an element runs past the
+edge. `allow` doesn't help there, so use `enabled: false`.
+
+`rules` can be left out of a file that has `automatic`.
 
 ## `rules`
 

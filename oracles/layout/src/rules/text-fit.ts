@@ -2,7 +2,7 @@ import { bottom, isText, nameOf, type Element, type Screen } from '../screen.ts'
 import { IOS_FACTORS, scaled } from '../text-size.ts';
 import type { Design } from '../design.ts';
 import { linesOf, widthOf, type TextStyle } from '../text.ts';
-import { points, tenth, TOLERANCE, type Finding, type Rule } from './rule.ts';
+import { DEFAULTS, points, tenth, TOLERANCE, type Finding, type Rule } from './rule.ts';
 
 /** Adding up characters ignores how pairs of letters close up, which makes a text up to 4% too wide. */
 const SLACK = 1.05;
@@ -16,13 +16,14 @@ const SLACK = 1.05;
  */
 export const textFit = (design: Design): Rule => ({
   name: 'text-fit',
-  check(screen) {
+  check(screen, limits = DEFAULTS) {
     const texts = screen.elements.filter((element) => isText(element) && isChecked(element, screen, design));
     if (!texts.length) return { findings: [], notChecked: 'no text was whole: completely in view, and not covered' };
     const styles = stylesOn(screen, texts, design);
     if (!styles) return { findings: [], notChecked: 'the capture does not say the text size, and most texts are in none of the text styles at any size' };
 
     const findings = texts.flatMap((element): Finding[] => {
+      if (!limits.enabled(element)) return [];
       const { box, label } = element;
       const exact = styles.filter((style) => fills(box.height, style));
       const kept = design.mayShorten(element.id) ?? Infinity;
@@ -59,6 +60,25 @@ const ROUNDING = 0.5;
 function fills(height: number, { lineHeight }: TextStyle): boolean {
   const lines = Math.round(height / lineHeight);
   return lines > 0 && Math.abs(height - lines * lineHeight) < lines * ROUNDING;
+}
+
+/** The text styles that a text can have on this screen: those whose lines fill its box. None when it is cut off, or the text size is unknown. */
+export function possibleStyles(screen: Screen, design: Design): (element: Element) => TextStyle[] {
+  const texts = screen.elements.filter((element) => isText(element) && isChecked(element, screen, design));
+  const styles = texts.length ? stylesOn(screen, texts, design) : undefined;
+  return ({ box }) => (styles ?? []).filter((style) => fills(box.height, style));
+}
+
+/** Whether the box is as wide as the text on one line of this style, which leaves no room for padding around a smaller one. */
+export function isOneLineOf({ box, label }: Element, style: TextStyle): boolean {
+  const width = widthOf(label, style);
+  if (width === undefined || Math.round(box.height / style.lineHeight) !== 1) return false;
+  return width <= box.width * SLACK + TOLERANCE && box.width <= width + TOLERANCE;
+}
+
+/** Whether the text can take all the lines of this style that its box holds. When its width is unknown, it might. */
+export function canFillLines({ box, label }: Element, style: TextStyle): boolean {
+  return widthOf(label, style) === undefined || linesOf(label, style, box.width) >= Math.round(box.height / style.lineHeight);
 }
 
 function isChecked(element: Element, screen: Screen, design: Design): boolean {

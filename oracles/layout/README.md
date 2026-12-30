@@ -5,10 +5,10 @@ tests stay unchanged and green. It is deterministic: no model and no baseline
 images. Screenshots are only read for colours.
 
 ```
-e2e run → saved screens → generic rules + cart.layout.yaml → findings
+e2e run → saved screens → automatic checks + cart.layout.yaml → findings
 ```
 
-The cart, the catalog and the product page have a spec so far. Generic rules run on every screen.
+The cart, the catalog and the product page have a spec so far. Automatic checks run on every screen.
 
 It works on iOS and Android, with the same rules and the same spec files.
 
@@ -72,24 +72,51 @@ next finding of its rule. `validate` checks the file and that each rule exists.
 `detection` ignores waivers: a waived finding still counts as a false alarm
 there, and the page lists it under "waived".
 
-## Generic rules
+## Automatic checks
 
-`src/rules/generic.ts`. They hold for any app, so they never name an element.
+`src/rules/`, listed in `automatic.ts`. They hold for any app, so they never name
+an element. [Automatic checks and spec checks](../../docs/checks.md) introduces
+them. This is what each one reports and allows:
 
-| Rule | Finds |
-|---|---|
-| `off-screen` | Text or a control past the side of the screen, unless it scrolls sideways |
-| `overlap` | Texts or controls drawn over each other |
-| `touch-target` | A control under 24 × 24 pt, except the unnamed clear button that iOS draws inside a text field |
-| `under-keyboard` | The keyboard over the field being typed in, unless the test scrolled since |
-| `stuck-under-bar` | Content under the header or a sticky bar that no scrolling can bring out |
-| `ragged-values` | Three or more rows of a label and a value, where the values line up on neither side |
-| `text-fit` | Text that needs more room than its box has, so it is cut off or ends with "…" |
-| `contrast` | Text, also in a field or as its hint, with a contrast under 4.5:1 against its background, as WCAG asks. Under 3:1 for what is inside a button on iOS |
+| Check | Reports | Allows |
+|---|---|---|
+| `off-screen` | Text or a control past the side or the bottom of the screen | Content that scrolls there. On iOS, a sheet that is partly open, and what waits below the screen (see [Limits](#limits)) |
+| `overlap` | Texts or controls drawn over each other | A count, such as 3 or 99+, on the corner of a control |
+| `touch-target` | A control under 24 × 24 pt | The unnamed clear button that iOS draws inside a text field |
+| `under-keyboard` | The keyboard over the field being typed in | A field that the test scrolled away from |
+| `stuck-under-bar` | Content under the header, a sticky bar or a floating button that no scrolling can bring out | A floating button that leaves the middle of the content free, or that the content can scroll out from under. A button of a dialog or a menu |
+| `ragged-values` | Three or more rows of a label and a value, mostly amounts of money, where the values line up on neither side | Values that are not amounts, such as a name or a date |
+| `text-fit` | Text that needs more room than its box has, so it is cut off or ends with "…" | What `may-shorten` in `design.yaml` lists |
+| `contrast` | Text, also in a field or as its hint, with a contrast under 4.5:1 | 3:1 for large text, and for what is inside a button on iOS. Anything that is disabled |
+
+A spec file can [turn a check off or change its
+limit](../../docs/layout-format.md#automatic). `src/settings.ts` runs such a check
+with and without the setting, to list what the setting held back.
+
+Large text is 24 pt, or 18.66 pt in bold, as in WCAG, before the phone's text
+size setting. A capture doesn't say the
+style of a text, and padding makes the box of a small text as high as that of a
+large one. So a text gets 3:1 only when its box is as wide as the text on one
+line of the large style, and no smaller style fills the height of the box. A
+smaller style doesn't fill it when the text is too short to wrap to that many of
+its lines. A large title that is stretched wider than its text, or that wraps, is
+held to 4.5:1.
+
+`touch-target` leaves out WCAG's exception for a small control with enough space
+around it. That exception would allow the planted 20 pt "−" button, which is hard
+to tap.
+
+On iOS, the keyboard's reported frame starts 16 pt below the rounded top that
+people see, unless it shows suggestions. `src/screen.ts` adds that part.
 
 Content passes under bars while it scrolls, so `stuck-under-bar` only looks at
 the two places where scrolling can't help: content too short to scroll, and
 content that has reached its end.
+
+A floating button is a control over the scroll view that is less than half as
+tall as it. One in a view that is more than twice as wide or as tall as itself is
+part of a dialog, a menu or an overlay, and is not counted. So a floating button
+in a large see-through view is missed.
 
 A test may fill a field and then scroll on with the keyboard still open. The
 field keeps the focus, so it can end up behind the keyboard although nobody
@@ -254,7 +281,7 @@ e2e 0.27 and `@e2e-dev/mobile` 0.14. Check it when upgrading either.
 
 | To | Change |
 |---|---|
-| Add a check for all screens | `src/rules/generic.ts` |
+| Add a check for all screens | `src/rules/generic.ts`, and `LIMITS` in `src/spec.ts` if a spec may change its limit |
 | Add a check for spec files | `src/rules/relations.ts`, then `src/spec.ts` to read it and `src/spec-rules.ts` to run it |
 | Change text styles, colours or lengths | The app's tokens, then `bun run --cwd apps/shop export-tokens` |
 | Change fonts or what may be shortened | `design.yaml` |
@@ -276,8 +303,7 @@ bun run sample <run> "full cart" 18 cart-full-keyboard
   it is a text or an icon. `contrast` asks 3:1 there, as WCAG does for icons, so
   a label between 3:1 and 4.5:1 is only found on Android.
 - `contrast` skips the field that is being typed in, and cannot see text in
-  exactly the colour of its field. Large text may have 3:1 in WCAG, and is held
-  to 4.5:1 here.
+  exactly the colour of its field.
 - Runs saved before screenshots were added have no colours to check.
 - Only elements in the accessibility tree are seen. On iOS, a text
   inside a button usually needs a `testID` for that. On Android it does not.
@@ -286,13 +312,28 @@ bun run sample <run> "full cart" 18 cart-full-keyboard
   that are not in the font table, such as emoji.
 - On iOS a box is reported whole when its container cuts it. That shows only
   when it then overlaps what comes next, or a spec says what it must be inside.
+- The rounded top of the keyboard was measured on iOS 27. On iOS 18 and older,
+  up to 17 pt above the keyboard would count as covered.
 - `under-keyboard` needs the on-screen keyboard. A simulator with a hardware
   keyboard attached hides it, and the rule is then reported as not checked.
 - A field that is covered while it is typed in is missed when the test scrolls
   before its next action, as the screen is only saved after that scroll.
 - Runs saved before captures told about scrolls are checked as if there were
   none, so `under-keyboard` can give false alarms there.
+- On iOS, content that is cut by the bottom of the screen is not reported in a
+  view that is at least a quarter as tall as the screen, goes on past the bottom
+  and starts more than a tenth of the way down, but not right below the header:
+  a sheet that can be dragged up looks the same. Neither is any content in a
+  system sheet that is not open all the way.
+- On iOS, content that is completely below the screen is only reported when its
+  page goes on past the bottom too. Else it looks the same as a message or a
+  button that waits there to slide in.
+- No bug is planted for content past the bottom of the screen or under a floating
+  button, as the shop has no such layout. Only screens made up for the tests
+  cover these two, so expect more false alarms and missed bugs there.
 - On Android, what runs past the left side is not seen: it is reported at 0.
+  Content past the bottom is only seen when it is completely below the screen,
+  and is then also reported in a sheet that is partly open.
 - On Android, e2e fills fields without opening the keyboard, so
   `under-keyboard` is not checked there.
 - Long content that starts under the header is not seen, as it looks the same as

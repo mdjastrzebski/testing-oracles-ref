@@ -44,8 +44,16 @@ export function settingsOn(screen: Screen, specs: Spec[]): { active: Active[]; e
 const isClosest = (active: Active[], { setting }: Active, element: Element, depth: number) =>
   !active.some((other) => other.setting.check === setting.check && (other.on?.get(element) ?? Infinity) < depth);
 
-/** How far something is from an element it is drawn on without being inside it in the tree. Further than any that is. */
-const DRAWN_ON = 1000;
+/**
+ * How far something is from an element that is listed next to it and that it is drawn on: less than from their parent,
+ * so between 0 and 1. The smallest one is the closest, as it is the inner one. Of two with the same size, it is the
+ * one on top, which comes last.
+ */
+function depthBeside(screen: Screen, element: Element): number {
+  const area = ({ box }: Element) => box.width * box.height;
+  const siblings = screen.elements.filter(({ parent }) => parent === element.parent).reverse().sort((a, b) => area(a) - area(b));
+  return (siblings.indexOf(element) + 1) / (siblings.length + 1);
+}
 
 /**
  * The elements with these names, and what is in them or on them, such as the label of a map pin, with how deep it is.
@@ -57,11 +65,13 @@ function covered(spec: Spec, screen: Screen, names: string[]): Map<Element, numb
   const add = (element: Element, depth: number) => depths.set(element, Math.min(depth, depths.get(element) ?? Infinity));
   for (const element of names.flatMap((name) => elementsNamed(spec, screen, name))) {
     const beside = element.kind === 'scroll-area' ? [] : drawnOn(screen, element).filter(({ parent }) => parent === element.parent);
+    const besideDepth = beside.length ? depthBeside(screen, element) : 0;
     add(element, 0);
     for (const other of screen.elements) {
       const depth = depthIn(element, other);
+      const on = depth ? undefined : beside.find((one) => one === other || depthIn(one, other));
       if (depth) add(other, depth);
-      else if (beside.some((one) => one === other || depthIn(one, other))) add(other, DRAWN_ON);
+      else if (on) add(other, (depthIn(on, other) ?? 0) + besideDepth);
     }
   }
   return depths;

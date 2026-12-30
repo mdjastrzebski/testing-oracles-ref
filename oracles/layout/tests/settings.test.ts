@@ -96,6 +96,25 @@ test('the setting that names an element wins over one for what it is in, in any 
   assert.ok(found(check(parse('{ touch-target: [{ on: $map, enabled: false, why: a }, { on: $info, enabled: true, why: b }] }'))).includes(SMALL));
 });
 
+test('of views listed next to each other, the setting of the inner one wins, in any order', () => {
+  const box = { map: [0, 0, 402, 800], card: [20, 100, 200, 200], x: [40, 120, 15, 15] };
+  const screen = (card: number[], parent = 0): typeof MAP => [['other', '', box.map, 0, 'map'], ['other', '', card, parent, 'card'], ['button', 'X', box.x, parent, 'x']];
+  const parseCard = (automatic: string, name = 'map') => parseSpec(`name: ${name}\nversion: 0\nprecondition: { visible: $map }\nelements:\n  $map: { test-id: "map" }\n  $card: { test-id: "card" }\nautomatic: ${automatic}\n`, `${name}.layout.yaml`, design);
+  const off = (on: string) => `{ on: ${on}, enabled: false, why: a }`;
+  const on = (name: string) => `{ on: ${name}, enabled: true, why: b }`;
+  // Next to the map, in it, and with the same box as the map.
+  for (const elements of [screen(box.card), screen(box.card, 1), screen(box.map)]) {
+    for (const [outer, inner, expected] of [[off('$map'), on('$card'), ['touch-target: x']], [on('$map'), off('$card'), []]] as const) {
+      for (const [a, b] of [[outer, inner], [inner, outer]]) {
+        assert.deepEqual(found(checkOn(elements, parseCard(`{ touch-target: [${a}, ${b}] }`))), expected);
+        const split = checkOn(elements, parseCard(`{ touch-target: ${a} }`), parseCard(`{ touch-target: ${b} }`, 'twin'));
+        assert.equal(split.specErrors, undefined);
+        assert.deepEqual(found(split), expected);
+      }
+    }
+  }
+});
+
 test('a finding that two settings hold back counts for one of them', () => {
   const base = parse('{ overlap: { enabled: false, why: a } }');
   const state = parse('{ overlap: { enabled: false, why: b } }', { name: 'open', more: 'state-of: map\n' });

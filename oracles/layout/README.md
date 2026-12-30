@@ -84,7 +84,7 @@ them. This is what each one reports and allows:
 | `overlap` | Texts or controls drawn over each other | A count, such as 3 or 99+, on the corner of a control |
 | `touch-target` | A control under 24 × 24 pt | The unnamed clear button that iOS draws inside a text field |
 | `under-keyboard` | The keyboard over the field being typed in | A field that the test scrolled away from |
-| `stuck-under-bar` | Content under the header, a sticky bar or a floating button that no scrolling can bring out | A floating button that leaves the middle of the content free |
+| `stuck-under-bar` | Content under the header, a sticky bar or a floating button that no scrolling can bring out | A floating button that leaves the middle of the content free, or that the content can scroll out from under |
 | `ragged-values` | Three or more rows of a label and a value, mostly amounts of money, where the values line up on neither side | Values that are not amounts, such as a name or a date |
 | `text-fit` | Text that needs more room than its box has, so it is cut off or ends with "…" | What `may-shorten` in `design.yaml` lists |
 | `contrast` | Text, also in a field or as its hint, with a contrast under 4.5:1 | 3:1 for large text, and for what is inside a button on iOS. Anything that is disabled |

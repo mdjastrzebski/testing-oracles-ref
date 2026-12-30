@@ -19,9 +19,10 @@ const insideScreen: Rule = {
       const { box, seen } = element;
       if (!(isControl(element) || isText(element)) || !limits.enabled(element)) return [];
       const limit = limits.limit(TOLERANCE, element);
-      // What is completely out of view counts at any limit. A trimmed box shows that by having no size.
-      const over = <Past extends { past?: number }>(edge: Past | undefined) => (edge && (isEmpty(box) || (edge.past ?? Infinity) > limit) ? edge : undefined);
-      const [side, below] = [over(seen.offScreen), over(seen.offBottom)];
+      // What is completely past an edge counts at any limit. A trimmed box shows that by having no size.
+      const over = <Past extends { past?: number }>(edge: Past | undefined, size: number) =>
+        edge && (isEmpty(box) || (edge.past ?? Infinity) > limit || edge.past! >= size) ? edge : undefined;
+      const [side, below] = [over(seen.offScreen, box.width), over(seen.offBottom, box.height)];
       if (!side && !below) return [];
       const edges = [...(side?.past === undefined ? [] : [`${points(side.past)} past the side`]), ...(below ? [`${points(below.past)} past the bottom`] : [])];
       const message = edges.length
@@ -124,7 +125,7 @@ const keyboardClear: Rule = {
  * no scrolling can bring it out: at the top when the content is too short to
  * scroll, and at the bottom when the content has already ended. There a button
  * that floats over the content counts too, when it lies over the middle of
- * something: that is where people tap.
+ * something, where people tap, and scrolling back doesn't free that either.
  */
 const reachable: Rule = {
   name: 'stuck-under-bar',
@@ -136,18 +137,27 @@ const reachable: Rule = {
     for (const scroller of screen.elements.filter((element) => element.kind === 'scroll-area' && !element.sideways)) {
       const bar = bottomBar(screen, scroller);
       const header = headerOf(screen, scroller);
+      const headerBar = screen.elements.find(({ kind, box }) => kind === 'navigation-bar' && box === header);
       const floats = floatingOver(screen, scroller, bar);
       // The header's own content can be in a scroll view too, when the whole screen is one.
       for (const element of content(screen).filter((e) => e.scroller === scroller && !barOf(e))) {
         const view = contentView(element, scroller);
         const { box, seen } = view;
         const covers: [string, Rect][] = [];
+        // How far the content can scroll back down. A trimmed box doesn't say how much there is above.
+        const start = Math.max(scroller.box.y, header ? bottom(header) : -Infinity);
+        const back = seen.trusted.top ? Math.max(0, start - box.y) : Infinity;
+        const end = Math.min(bottom(scroller.box), bar?.box.y ?? Infinity, screen.tabBar?.y ?? Infinity);
+        const canScrollFrom = (float: Element, { box: covered }: Element) => {
+          const down = bottom(float.box) - (covered.y + covered.height / 2);
+          return down <= back && bottom(covered) + down <= end;
+        };
         // The content's start and end are only known where its box has real edges.
-        if (header && limits.enabled(element) && seen.trusted.top && seen.trusted.bottom && box.height + bottom(header) <= bottom(scroller.box)) covers.push(['the header', header]);
+        if (header && limits.enabled(element, headerBar!) && seen.trusted.top && seen.trusted.bottom && box.height + bottom(header) <= bottom(scroller.box)) covers.push(['the header', header]);
         const atEnd = seen.trusted.bottom && bottom(box) <= bottom(scroller.box) + TOLERANCE;
         if (bar && atEnd && limits.enabled(element, bar)) covers.push([nameOf(bar), bar.box]);
         if (covers.length || (floats.length && atEnd)) checked = true;
-        const floating = atEnd && floats.find((float) => float !== bar && limits.enabled(element, float) && coversMiddle(float, element));
+        const floating = atEnd && floats.find((float) => float !== bar && limits.enabled(element, float) && coversMiddle(float, element) && !canScrollFrom(float, element));
         if (floating) covers.push([nameOf(floating), floating.box]);
         for (const [name, cover] of covers) {
           const depth = overlap(element.box, cover);

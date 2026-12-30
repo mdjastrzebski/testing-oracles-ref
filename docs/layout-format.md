@@ -134,9 +134,11 @@ for the whole screen, are a spec error.
 `overlap` and `stuck-under-bar` look at two elements, and each can have a setting.
 The check is skipped when either one is off.
 
+`allow` for `off-screen` is about elements that are partly in view. One that is
+completely past the edge is always reported.
+
 **On Android**, `off-screen` often can't tell how far an element runs past the
-edge. `allow` doesn't help there, so use `enabled: false`. An element that is
-completely out of view is reported at any `allow`.
+edge. `allow` doesn't help there, so use `enabled: false`.
 
 `rules` can be left out of a file that has `automatic`.
 

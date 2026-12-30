@@ -309,6 +309,16 @@ test('generic: a floating button over the last row', () => {
   assert.deepEqual(drawn(...list(874, [320, 800, 56, 56])), ['stuck-under-bar: delete, add']);
   assert.deepEqual(drawn(...list(1200, [320, 800, 56, 56])), [], 'there is more to scroll to');
   assert.deepEqual(drawn(...list(874, [346, 800, 56, 56])), [], 'the middle of the button is free');
+  // A button higher up: scrolling back moves the row down, out from under it, when there is room below and content above.
+  const higher = (top: number, row: number): Parameters<typeof drawn> => [
+    ['other', '', [0, 0, 402, 874]],
+    ['scroll-area', '', [0, 100, 402, 774], 1, 'list'],
+    ['other', '', [0, top, 402, 874 - top], 2],
+    ['button', 'Delete', [300, row, 86, 48], 3, 'delete'],
+    ['button', '+', [320, 600, 56, 56], 1, 'add'],
+  ];
+  assert.deepEqual(drawn(...higher(-400, 605)), []);
+  assert.deepEqual(drawn(...higher(90, 605)), ['stuck-under-bar: delete, add'], 'it can only scroll back by 10');
   // The same button in a sheet over the page.
   assert.deepEqual(drawn(...list(874, [0, 0, 0, 0]), ['other', '', [0, 400, 402, 474]], ['other', '', [0, 400, 402, 474], 6], ['other', '', [0, 400, 402, 474], 7], ['button', 'OK', [320, 800, 56, 56], 8, 'ok']), []);
 });

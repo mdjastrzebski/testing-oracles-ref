@@ -135,6 +135,8 @@ test('off-screen looks at the side and the bottom, each with the limit', () => {
   assert.deepEqual(at(corner), ['info runs 2 pt past the side and 26 pt past the bottom of the screen']);
   assert.deepEqual(at(corner, 'allow: 5'), ['info runs 26 pt past the bottom of the screen']);
   assert.deepEqual(at(corner, 'allow: 26'), []);
+  assert.deepEqual(at([410, 100, 40, 40], 'allow: 50'), ['info runs 48 pt past the side of the screen'], 'completely out of view');
+  assert.deepEqual(at([100, 880, 40, 40], 'allow: 50'), ['info runs 46 pt past the bottom of the screen'], 'completely out of view');
   // Half a point is ignored, unless the spec allows nothing.
   for (const [box, edge] of [[[302.5, 100, 100, 50], 'side'], [[100, 824.5, 100, 50], 'bottom']] as const) {
     assert.deepEqual(at([...box]), []);
@@ -149,6 +151,22 @@ test('two specs that set one element differently are a spec error, whatever thei
   for (const automatic of ['{ touch-target: { on: $info, min: 16, why: b } }', '{ touch-target: { on: $pin, min: 24, why: b } }', '{ touch-target: { on: $map, min: 24, why: b } }']) {
     assert.equal(check(a, parse(automatic, { name: 'twin' })).specErrors, undefined);
   }
+});
+
+test('stuck-under-bar can be off for a header', () => {
+  const page: typeof MAP = [
+    ['other', '', [0, 0, 402, 874], 0, 'map'],
+    ['navigation-bar', '', [0, 50, 402, 60], 1, 'info'],
+    ['scroll-area', '', [0, 0, 402, 874], 1, 'list'],
+    ['other', '', [0, 0, 402, 300], 3],
+    ['button', 'First', [16, 70, 370, 48], 4, 'pin-1'],
+  ];
+  const stuck = ['stuck-under-bar: pin-1, the header'];
+  assert.deepEqual(found(checkOn(page)), stuck);
+  const report = checkOn(page, parse('{ stuck-under-bar: { on: $info, enabled: false, why: a } }'));
+  assert.deepEqual(found(report), []);
+  assert.equal(report.adjusted![0]!.heldBack, 1);
+  assert.deepEqual(found(checkOn(page, parse('{ stuck-under-bar: [{ enabled: false, why: a }, { on: $info, enabled: true, why: b }] }'))), stuck);
 });
 
 test('the spec of a state goes before that of the screen, and two others must not disagree', () => {

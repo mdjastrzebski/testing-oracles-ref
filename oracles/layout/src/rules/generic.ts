@@ -1,5 +1,5 @@
 import type { Rect } from '../capture/format.ts';
-import { barOf, bottom, drawnOn, drawnOnCorner, headerOf, isAncestor, isControl, isEmpty, isText, nameOf, overlap, right, type Element, type Screen } from '../screen.ts';
+import { barOf, bottom, drawnOn, drawnOnCorner, headerOf, isAncestor, isControl, isEmpty, isText, nameOf, overlap, right, ROUNDING, type Element, type Screen } from '../screen.ts';
 import { DEFAULTS, points, tenth, TOLERANCE, type Finding, type FindingData, type Rule } from './rule.ts';
 
 /** Rules that hold on any screen of any app. They must not name elements of this one. */
@@ -45,7 +45,7 @@ const noOverlap: Rule = {
     const findings = elements.flatMap((a, i) =>
       elements.slice(i + 1).flatMap((b) => {
         const depth = overlap(a.box, b.box);
-        if (depth <= limits.limit(TOLERANCE, a, b) || !limits.enabled(a, b) || a.scroller !== b.scroller || isAncestor(a, b) || isAncestor(b, a)) return [];
+        if (depth <= Math.max(limits.limit(TOLERANCE, a, b), ROUNDING) || !limits.enabled(a, b) || a.scroller !== b.scroller || isAncestor(a, b) || isAncestor(b, a)) return [];
         // Titles in two navigation bars are on two screens: a modal sheet and the page behind it.
         const [barA, barB] = [barOf(a), barOf(b)];
         if (barA && barB && barA !== barB) return [];

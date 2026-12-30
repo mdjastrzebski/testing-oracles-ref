@@ -395,7 +395,7 @@ function cardItSticksOutOf(screen: Screen, element: Element): Element | undefine
 }
 
 /** Boxes that only touch an edge can cross it by less than a thousandth of a point. */
-const ROUNDING = 0.01;
+export const ROUNDING = 0.01;
 
 /** What the capture shows of an element. See `Visibility`. */
 function classify(screen: Screen, element: Element): Visibility {

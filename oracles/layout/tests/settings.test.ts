@@ -95,6 +95,15 @@ test('a limit can be looser or stricter, for the screen or some elements', () =>
   assert.deepEqual(found(check(parse('{ overlap: { allow: 15, why: a } }'))), [OVERLAPS[0], SMALL]);
 });
 
+test('elements that only touch do not overlap, also when nothing is allowed', () => {
+  const at = (y: number) => {
+    const page: typeof MAP = [MAP[0]!, ['button', 'a', [10, 100.1, 40, 40.2], 1, 'pin-1'], ['button', 'b', [10, y, 40, 40], 1, 'pin-2']];
+    return found(checkOn(page, parse('{ overlap: { allow: 0, why: a } }')));
+  };
+  assert.deepEqual(at(140.29999), [], 'rounded');
+  assert.deepEqual(at(140), ['overlap: pin-1, pin-2']);
+});
+
 test('a setting that held nothing back says so', () => {
   assert.deepEqual(check(parse('{ contrast: { min: 3, why: a } }')).adjusted![0]!.heldBack, []);
 });

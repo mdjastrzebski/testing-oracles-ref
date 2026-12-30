@@ -4,7 +4,9 @@
   "workspaces": [
     "apps/*",
     "e2e",
-    "oracles/*"
+    "oracles/layout/core",
+    "oracles/layout/adapter-agent-device",
+    "oracles/layout/cli"
   ],
   "scripts": {
     "typecheck": "bun run --filter '*' typecheck",

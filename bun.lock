@@ -46,22 +46,44 @@
       "name": "@oracles/e2e",
       "devDependencies": {
         "@e2e-dev/mobile": "0.14.0-nightly-20261228093446",
-        "@oracles/layout": "workspace:*",
+        "@layout-oracle/adapter-agent-device": "workspace:*",
         "@types/node": "^26.6.12",
         "agent-device": "0.22.9",
         "e2e": "0.27.0-nightly-20261228093446",
         "typescript": "^7.0.2",
       },
     },
-    "oracles/layout": {
-      "name": "@oracles/layout",
+    "oracles/layout/adapter-agent-device": {
+      "name": "@layout-oracle/adapter-agent-device",
+      "dependencies": {
+        "@layout-oracle/core": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/node": "^26.6.12",
+        "e2e": "0.27.0-nightly-20261228093446",
+        "pngjs": "^7.0.0",
+        "typescript": "^7.0.2",
+      },
+    },
+    "oracles/layout/cli": {
+      "name": "@layout-oracle/cli",
+      "dependencies": {
+        "@layout-oracle/adapter-agent-device": "workspace:*",
+        "@layout-oracle/core": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/node": "^26.6.12",
+        "typescript": "^7.0.2",
+      },
+    },
+    "oracles/layout/core": {
+      "name": "@layout-oracle/core",
       "dependencies": {
         "pngjs": "^7.0.0",
         "yaml": "^2.9.1",
       },
       "devDependencies": {
         "@types/node": "^26.6.12",
-        "e2e": "0.27.0-nightly-20261228093446",
         "typescript": "^7.0.2",
       },
     },
@@ -355,6 +377,12 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
+    "@layout-oracle/adapter-agent-device": ["@layout-oracle/adapter-agent-device@workspace:oracles/layout/adapter-agent-device"],
+
+    "@layout-oracle/cli": ["@layout-oracle/cli@workspace:oracles/layout/cli"],
+
+    "@layout-oracle/core": ["@layout-oracle/core@workspace:oracles/layout/core"],
+
     "@modelcontextprotocol/core": ["@modelcontextprotocol/core@2.6.0", "", { "dependencies": { "zod": "^4.2.0" } }, "sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA=="],
 
     "@modelcontextprotocol/server": ["@modelcontextprotocol/server@2.6.0", "", { "dependencies": { "@modelcontextprotocol/core": "2.6.0", "@opentelemetry/api": "~1.9.0", "zod": "^4.2.0" } }, "sha512-pNAHpwuJ7EhB70XxG3EQOiRSe7/LMA70OaHzK38xnoUaSl/tVxTlqE2OR3fHDcwJsPyS6wNqLMlT4pvWiG7iFg=="],
@@ -382,8 +410,6 @@
     "@opentelemetry/api": ["@opentelemetry/api@1.9.1", "", {}, "sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q=="],
 
     "@oracles/e2e": ["@oracles/e2e@workspace:e2e"],
-
-    "@oracles/layout": ["@oracles/layout@workspace:oracles/layout"],
 
     "@oracles/shop": ["@oracles/shop@workspace:apps/shop"],
 

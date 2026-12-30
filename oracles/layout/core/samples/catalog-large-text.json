@@ -1,0 +1,174 @@
+{"test":"[P2] large system text: add to cart and open checkout","bugs":[],"scrolledSinceFocus":false,
+"tree":{"platform":"ios","root":
+{"role":"group","text":"Shop","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+ {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+  {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+   {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+    {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+     {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+      {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+       {"role":"group","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+        {"role":"group","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+         {"role":"group","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+          {"role":"group","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+           {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+            {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+             {"role":"group","text":"Shop, tab, 1 of 4","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+              {"role":"group","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+               {"role":"group","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+                {"role":"group","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                 {"role":"group","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                  {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                   {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                    {"role":"group","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                     {"role":"group","text":"Shop","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                      {"role":"group","text":"Shop","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                       {"role":"group","text":"Shop","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                        {"role":"header","testId":"Shop","text":"Shop","rect":{"x":0,"y":47,"width":390,"height":54},"children":[
+                         {"role":"text","text":"Shop","rect":{"x":170,"y":56.333333333333336,"width":50,"height":25.333333333333336}}]},
+                        {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                         {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                          {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                           {"role":"group","text":"Vertical scroll bar, 7 pages","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                            {"role":"group","text":"Vertical scroll bar, 7 pages","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                             {"role":"group","testId":"catalog-list","text":"Classic Cotton Tee, $19.00","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                              {"role":"group","text":"Classic Cotton Tee, $19.00","rect":{"x":0,"y":0,"width":390,"height":761},"scroll":{"axis":"vertical"},"children":[
+                               {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                                {"role":"group","rect":{"x":0,"y":0,"width":390,"height":141}}]},
+                               {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761}},
+                               {"role":"group","text":"Search products","rect":{"x":0,"y":101,"width":390,"height":4103.33349609375},"children":[
+                                {"role":"group","text":"Search products","rect":{"x":0,"y":101,"width":390,"height":4103.33349609375},"children":[
+                                 {"role":"group","text":"Search products","rect":{"x":0,"y":101,"width":390,"height":118},"children":[
+                                  {"role":"group","text":"Search products","rect":{"x":16,"y":113,"width":358,"height":44},"children":[
+                                   {"role":"text-field","testId":"catalog-search","text":"Search products","rect":{"x":17,"y":114,"width":356,"height":42}}]},
+                                  {"role":"group","text":"All","rect":{"x":0,"y":169,"width":390,"height":38},"children":[
+                                   {"role":"group","text":"All","rect":{"x":0,"y":169,"width":390,"height":38},"scroll":{"axis":"horizontal"},"children":[
+                                    {"role":"group","text":"All","rect":{"x":0,"y":169,"width":658.3333129882812,"height":38},"children":[
+                                     {"role":"group","text":"All","rect":{"x":0,"y":169,"width":658.3333129882812,"height":38},"children":[
+                                      {"role":"button","testId":"category-all","text":"All","rect":{"x":16,"y":169,"width":65.33333587646484,"height":38},"state":{"selected":true}},
+                                      {"role":"button","testId":"category-apparel","text":"Apparel","rect":{"x":89.33333587646484,"y":169,"width":129,"height":38}},
+                                      {"role":"button","testId":"category-shoes","text":"Shoes","rect":{"x":226.3333282470703,"y":169,"width":110.33333587646484,"height":38}},
+                                      {"role":"button","testId":"category-home","text":"Home","rect":{"x":344.6666564941406,"y":169,"width":106.66666412353516,"height":38}},
+                                      {"role":"button","testId":"category-accessories","text":"Accessories","rect":{"x":459.3333435058594,"y":169,"width":183,"height":38}}]}]},
+                                    {"role":"group","text":"Vertical scroll bar, 2 pages","rect":{"x":357,"y":169,"width":30,"height":38},"children":[
+                                     {"role":"group","rect":{"x":384,"y":168,"width":3,"height":36}}]},
+                                    {"role":"group","text":"Vertical scroll bar, 2 pages","rect":{"x":357,"y":169,"width":30,"height":38},"children":[
+                                     {"role":"group","rect":{"x":384,"y":168,"width":3,"height":36}}]}]}]}]},
+                                 {"role":"button","testId":"product-card-p01","text":"Classic Cotton Tee, $19.00","rect":{"x":16,"y":219,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p01-name-box","rect":{"x":28.33333334326744,"y":403.6666717529297,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p01-name","text":"Classic Cotton Tee","rect":{"x":28.33333334326744,"y":403.6666717529297,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p01-price","text":"$19.00","rect":{"x":28.33333334326744,"y":479.33333587646484,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p02","text":"Merino Wool Crewneck Sweater with Reinforced Elbows, $89.00","rect":{"x":201,"y":219,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p02-name-box","rect":{"x":213.33333334326744,"y":403.6666717529297,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p02-name","text":"Merino Wool Crewneck Sweater with Reinforced Elbows","rect":{"x":213.33333334326744,"y":403.6666717529297,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p02-price","text":"$89.00","rect":{"x":213.33333334326744,"y":479.33333587646484,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p03","text":"Linen Shirt, $49.00","rect":{"x":16,"y":543,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p03-name-box","rect":{"x":28.33333334326744,"y":727.6666717529297,"width":148.3333282470703,"height":40}},
+                                  {"role":"text","testId":"product-card-p03-name","text":"Linen Shirt","rect":{"x":28.33333334326744,"y":727.6666717529297,"width":148.3333282470703,"height":40}},
+                                  {"role":"text","testId":"product-card-p03-price","text":"$49.00","rect":{"x":28.33333334326744,"y":771.6666717529297,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p04","text":"Waterproof Lightweight Packable Rain Jacket, $129.00","rect":{"x":201,"y":543,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p04-name-box","rect":{"x":213.33333334326744,"y":727.6666717529297,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p04-name","text":"Waterproof Lightweight Packable Rain Jacket","rect":{"x":213.33333334326744,"y":727.6666717529297,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p04-price","text":"$129.00","rect":{"x":213.33333334326744,"y":803.3333358764648,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p05","text":"Chino Trousers, $59.00, Out of stock","rect":{"x":16,"y":867,"width":173,"height":344.6666564941406},"children":[
+                                  {"role":"group","testId":"product-card-p05-name-box","rect":{"x":28.33333334326744,"y":1051.6666717529297,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p05-name","text":"Chino Trousers","rect":{"x":28.33333334326744,"y":1051.6666717529297,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p05-price","text":"$59.00","rect":{"x":28.33333334326744,"y":1127.3333358764648,"width":148.3333282470703,"height":39.33333206176758}},
+                                  {"role":"text","testId":"product-card-p05-sold-out","text":"Out of stock","rect":{"x":28.33333334326744,"y":1170.6666717529297,"width":148.3333282470703,"height":28.66666603088379}}]},
+                                 {"role":"button","testId":"product-card-p06","text":"Hoodie, $64.00","rect":{"x":201,"y":867,"width":173,"height":344.6666564941406},"children":[
+                                  {"role":"group","testId":"product-card-p06-name-box","rect":{"x":213.33333334326744,"y":1051.6666717529297,"width":148.3333282470703,"height":40}},
+                                  {"role":"text","testId":"product-card-p06-name","text":"Hoodie","rect":{"x":213.33333334326744,"y":1051.6666717529297,"width":148.3333282470703,"height":40}},
+                                  {"role":"text","testId":"product-card-p06-price","text":"$64.00","rect":{"x":213.33333334326744,"y":1095.6666717529297,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p07","text":"Everyday Runner, $119.00","rect":{"x":16,"y":1223.6666259765625,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p07-name-box","rect":{"x":28.33333334326744,"y":1408.3332977294922,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p07-name","text":"Everyday Runner","rect":{"x":28.33333334326744,"y":1408.3332977294922,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p07-price","text":"$119.00","rect":{"x":28.33333334326744,"y":1483.9999618530273,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p08","text":"Leather Chelsea Boots, $189.00","rect":{"x":201,"y":1223.6666259765625,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p08-name-box","rect":{"x":213.33333334326744,"y":1408.3332977294922,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p08-name","text":"Leather Chelsea Boots","rect":{"x":213.33333334326744,"y":1408.3332977294922,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p08-price","text":"$189.00","rect":{"x":213.33333334326744,"y":1483.9999618530273,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p09","text":"Canvas Sneakers, $59.00","rect":{"x":16,"y":1547.6666259765625,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p09-name-box","rect":{"x":28.33333334326744,"y":1732.3332977294922,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p09-name","text":"Canvas Sneakers","rect":{"x":28.33333334326744,"y":1732.3332977294922,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p09-price","text":"$59.00","rect":{"x":28.33333334326744,"y":1807.9999618530273,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p10","text":"Trail Hiking Shoes with Vibram Megagrip Outsole, $159.00","rect":{"x":201,"y":1547.6666259765625,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p10-name-box","rect":{"x":213.33333334326744,"y":1732.3332977294922,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p10-name","text":"Trail Hiking Shoes with Vibram Megagrip Outsole","rect":{"x":213.33333334326744,"y":1732.3332977294922,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p10-price","text":"$159.00","rect":{"x":213.33333334326744,"y":1807.9999618530273,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p11","text":"Slip-on Loafers, $99.00","rect":{"x":16,"y":1871.6666259765625,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p11-name-box","rect":{"x":28.33333334326744,"y":2056.333297729492,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p11-name","text":"Slip-on Loafers","rect":{"x":28.33333334326744,"y":2056.333297729492,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p11-price","text":"$99.00","rect":{"x":28.33333334326744,"y":2131.9999618530273,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p12","text":"Wool Slippers, $39.00","rect":{"x":201,"y":1871.6666259765625,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p12-name-box","rect":{"x":213.33333334326744,"y":2056.333297729492,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p12-name","text":"Wool Slippers","rect":{"x":213.33333334326744,"y":2056.333297729492,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p12-price","text":"$39.00","rect":{"x":213.33333334326744,"y":2131.9999618530273,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p13","text":"Ceramic Mug, $16.00","rect":{"x":16,"y":2195.666748046875,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p13-name-box","rect":{"x":28.33333334326744,"y":2380.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p13-name","text":"Ceramic Mug","rect":{"x":28.33333334326744,"y":2380.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p13-price","text":"$16.00","rect":{"x":28.33333334326744,"y":2456.00008392334,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p14","text":"Scented Soy Candle, $24.00","rect":{"x":201,"y":2195.666748046875,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p14-name-box","rect":{"x":213.33333334326744,"y":2380.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p14-name","text":"Scented Soy Candle","rect":{"x":213.33333334326744,"y":2380.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p14-price","text":"$24.00","rect":{"x":213.33333334326744,"y":2456.00008392334,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p15","text":"Extra-Large Hand-Woven Cotton Throw Blanket, $79.00","rect":{"x":16,"y":2519.666748046875,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p15-name-box","rect":{"x":28.33333334326744,"y":2704.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p15-name","text":"Extra-Large Hand-Woven Cotton Throw Blanket","rect":{"x":28.33333334326744,"y":2704.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p15-price","text":"$79.00","rect":{"x":28.33333334326744,"y":2780.00008392334,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p16","text":"Linen Cushion Cover, $29.00","rect":{"x":201,"y":2519.666748046875,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p16-name-box","rect":{"x":213.33333334326744,"y":2704.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p16-name","text":"Linen Cushion Cover","rect":{"x":213.33333334326744,"y":2704.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p16-price","text":"$29.00","rect":{"x":213.33333334326744,"y":2780.00008392334,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p17","text":"Pour-over Coffee Set, $45.00","rect":{"x":16,"y":2843.666748046875,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p17-name-box","rect":{"x":28.33333334326744,"y":3028.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p17-name","text":"Pour-over Coffee Set","rect":{"x":28.33333334326744,"y":3028.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p17-price","text":"$45.00","rect":{"x":28.33333334326744,"y":3104.00008392334,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p18","text":"Desk Plant, $22.00","rect":{"x":201,"y":2843.666748046875,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p18-name-box","rect":{"x":213.33333334326744,"y":3028.3334197998047,"width":148.3333282470703,"height":40}},
+                                  {"role":"text","testId":"product-card-p18-name","text":"Desk Plant","rect":{"x":213.33333334326744,"y":3028.3334197998047,"width":148.3333282470703,"height":40}},
+                                  {"role":"text","testId":"product-card-p18-price","text":"$22.00","rect":{"x":213.33333334326744,"y":3072.3334197998047,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p19","text":"Leather Wallet, $49.00","rect":{"x":16,"y":3167.666748046875,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p19-name-box","rect":{"x":28.33333334326744,"y":3352.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p19-name","text":"Leather Wallet","rect":{"x":28.33333334326744,"y":3352.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p19-price","text":"$49.00","rect":{"x":28.33333334326744,"y":3428.00008392334,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p20","text":"Canvas Tote Bag, $29.00","rect":{"x":201,"y":3167.666748046875,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p20-name-box","rect":{"x":213.33333334326744,"y":3352.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p20-name","text":"Canvas Tote Bag","rect":{"x":213.33333334326744,"y":3352.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p20-price","text":"$29.00","rect":{"x":213.33333334326744,"y":3428.00008392334,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p21","text":"Polarised Sunglasses with Scratch-Resistant Lenses, $139.00","rect":{"x":16,"y":3491.666748046875,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p21-name-box","rect":{"x":28.33333334326744,"y":3676.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p21-name","text":"Polarised Sunglasses with Scratch-Resistant Lenses","rect":{"x":28.33333334326744,"y":3676.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p21-price","text":"$139.00","rect":{"x":28.33333334326744,"y":3752.00008392334,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p22","text":"Wool Beanie, $25.00","rect":{"x":201,"y":3491.666748046875,"width":173,"height":312},"children":[
+                                  {"role":"group","testId":"product-card-p22-name-box","rect":{"x":213.33333334326744,"y":3676.3334197998047,"width":148.3333282470703,"height":40}},
+                                  {"role":"text","testId":"product-card-p22-name","text":"Wool Beanie","rect":{"x":213.33333334326744,"y":3676.3334197998047,"width":148.3333282470703,"height":40}},
+                                  {"role":"text","testId":"product-card-p22-price","text":"$25.00","rect":{"x":213.33333334326744,"y":3720.3334197998047,"width":148.3333282470703,"height":39.33333206176758}}]},
+                                 {"role":"button","testId":"product-card-p23","text":"Minimalist Watch, $169.00, Out of stock","rect":{"x":16,"y":3815.666748046875,"width":173,"height":344.6666564941406},"children":[
+                                  {"role":"group","testId":"product-card-p23-name-box","rect":{"x":28.33333334326744,"y":4000.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p23-name","text":"Minimalist Watch","rect":{"x":28.33333334326744,"y":4000.3334197998047,"width":148.3333282470703,"height":71.66666412353516}},
+                                  {"role":"text","testId":"product-card-p23-price","text":"$169.00","rect":{"x":28.33333334326744,"y":4076.00008392334,"width":148.3333282470703,"height":39.33333206176758}},
+                                  {"role":"text","testId":"product-card-p23-sold-out","text":"Out of stock","rect":{"x":28.33333334326744,"y":4119.333419799805,"width":148.3333282470703,"height":28.66666603088379}}]},
+                                 {"role":"button","testId":"product-card-p24","text":"Umbrella, $34.00","rect":{"x":201,"y":3815.666748046875,"width":173,"height":344.6666564941406},"children":[
+                                  {"role":"group","testId":"product-card-p24-name-box","rect":{"x":213.33333334326744,"y":4000.3334197998047,"width":148.3333282470703,"height":40}},
+                                  {"role":"text","testId":"product-card-p24-name","text":"Umbrella","rect":{"x":213.33333334326744,"y":4000.3334197998047,"width":148.3333282470703,"height":40}},
+                                  {"role":"text","testId":"product-card-p24-price","text":"$34.00","rect":{"x":213.33333334326744,"y":4044.3334197998047,"width":148.3333282470703,"height":39.33333206176758}}]}]}]},
+                               {"role":"group","text":"Vertical scroll bar, 7 pages","rect":{"x":357,"y":101,"width":30,"height":660},"children":[
+                                {"role":"group","rect":{"x":384,"y":104,"width":3,"height":141.33333333333334}}]},
+                               {"role":"group","text":"Horizontal scroll bar, 1 page","rect":{"x":0,"y":728,"width":390,"height":30},"children":[
+                                {"role":"group","rect":{"x":3,"y":755,"width":381,"height":3}}]},
+                               {"role":"group","text":"Vertical scroll bar, 7 pages","rect":{"x":357,"y":101,"width":30,"height":660},"children":[
+                                {"role":"group","rect":{"x":384,"y":104,"width":3,"height":141.33333333333334}}]},
+                               {"role":"group","text":"Horizontal scroll bar, 1 page","rect":{"x":0,"y":728,"width":390,"height":30},"children":[
+                                {"role":"group","rect":{"x":3,"y":755,"width":381,"height":3}}]}]}]}]}]}]}]}]},
+                        {"role":"group","testId":"Toolbar","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                         {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761}}]}]}]}]}]}]}]},
+                  {"role":"group","testId":"Toolbar","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                   {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761}}]}]}]},
+                {"role":"tab-bar","text":"Shop, tab, 1 of 4","rect":{"x":0,"y":761,"width":390,"height":83},"children":[
+                 {"role":"group","rect":{"x":0,"y":761.3333333432674,"width":390,"height":82.66666412353516}},
+                 {"role":"button","testId":"tab-shop","text":"Shop, tab, 1 of 4","rect":{"x":0,"y":761.3333333432674,"width":97.66666412353516,"height":48.66666793823242},"state":{"selected":true}},
+                 {"role":"button","testId":"tab-cart","text":"Cart, tab, 2 of 4","rect":{"x":97.66666412353516,"y":761.3333333432674,"width":97.33333587646484,"height":48.66666793823242}},
+                 {"role":"button","testId":"tab-orders","text":"Orders, tab, 3 of 4","rect":{"x":195,"y":761.3333333432674,"width":97.66666412353516,"height":48.66666793823242}},
+                 {"role":"button","testId":"tab-profile","text":"Profile, tab, 4 of 4","rect":{"x":292.6666564941406,"y":761.3333333432674,"width":97.33333587646484,"height":48.66666793823242}}]}]}]}]}]}]},
+           {"role":"group","testId":"Toolbar","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+            {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844}}]}]}]}]}]}]}]}]}]}]}]}]}}}

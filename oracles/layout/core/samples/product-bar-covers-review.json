@@ -1,0 +1,80 @@
+{"test":"[P2] a sold-out product offers a back-in-stock alert instead of add to cart","bugs":["bar-covers-review"],"scrolledSinceFocus":false,
+"tree":{"platform":"ios","root":
+{"role":"group","text":"Shop","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+ {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+  {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+   {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+    {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+     {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+      {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+       {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+        {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+         {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+          {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+           {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+            {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+             {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+              {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+               {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+                {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                 {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                  {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                   {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                    {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                     {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                      {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                       {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                        {"role":"header","testId":"Minimalist Watch","rect":{"x":0,"y":47,"width":390,"height":54},"children":[
+                         {"role":"button","testId":"BackButton","text":"Shop","rect":{"x":16,"y":47,"width":92,"height":44}},
+                         {"role":"text","text":"Minimalist Watch","rect":{"x":127,"y":58.666666666666664,"width":136,"height":20.666666666666664}}]},
+                        {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                         {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                          {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                           {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                            {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                             {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761}},
+                             {"role":"group","testId":"product-scroll","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                              {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"scroll":{"axis":"vertical"},"children":[
+                               {"role":"group","rect":{"x":0,"y":-23.333333333333332,"width":390,"height":784.3333129882812},"children":[
+                                {"role":"group","rect":{"x":0,"y":-23.333333333333332,"width":390,"height":784.3333129882812},"children":[
+                                 {"role":"group","testId":"product-image","text":"Minimalist Watch","rect":{"x":0,"y":-23.333333333333332,"width":390,"height":390},"children":[
+                                  {"role":"image","text":"Minimalist Watch","rect":{"x":0,"y":-23.333333333333332,"width":390,"height":390}}]},
+                                 {"role":"text","testId":"product-name","text":"Minimalist Watch","rect":{"x":16,"y":382.6666666666667,"width":306,"height":26.33333396911621}},
+                                 {"role":"button","testId":"wishlist-toggle","text":"Add to wishlist","rect":{"x":330,"y":382.6666666666667,"width":44,"height":44},"children":[
+                                  {"role":"text","text":"♡","rect":{"x":342,"y":391.3333336512248,"width":19.66666603088379,"height":26.33333396911621}}]},
+                                 {"role":"text","testId":"product-price","text":"$169.00","rect":{"x":16,"y":434.6666666666667,"width":358,"height":32.33333206176758}},
+                                 {"role":"text","testId":"product-sold-out","text":"Out of stock","rect":{"x":16,"y":475.00000254313153,"width":358,"height":20.33333396911621}},
+                                 {"role":"text","text":"Free shipping on orders over $100.00","rect":{"x":16,"y":503.3333384195964,"width":358,"height":20.333333969116268}},
+                                 {"role":"text","text":"Description","rect":{"x":16,"y":547.6666666666666,"width":358,"height":20.33333396911621}},
+                                 {"role":"text","testId":"product-description","text":"Sapphire crystal, stainless steel case and a leather strap.","rect":{"x":16,"y":576.0000006357828,"width":358,"height":40.33333206176758}},
+                                 {"role":"group","testId":"reviews","rect":{"x":16,"y":640.3333231608073,"width":358,"height":104.66666412353516}},
+                                 {"role":"text","text":"Reviews","rect":{"x":16,"y":640.3333231608073,"width":358,"height":20.33333396911621}},
+                                 {"role":"text","testId":"reviews-summary","text":"No reviews yet","rect":{"x":16,"y":668.6666571299235,"width":358,"height":20.33333396911621}},
+                                 {"role":"button","testId":"write-review","text":"Sign in to write a review","rect":{"x":16,"y":696.9999910990397,"width":358,"height":48}}]}]},
+                               {"role":"group","rect":{"x":0,"y":-1.7763568394002505e-14,"width":390,"height":761},"children":[
+                                {"role":"group","rect":{"x":0,"y":-3.552713678800501e-15,"width":390,"height":141}}]},
+                               {"role":"group","rect":{"x":0,"y":-1.7763568394002505e-14,"width":390,"height":761},"children":[
+                                {"role":"group","rect":{"x":0,"y":-3.552713678800501e-15,"width":390,"height":141}}]},
+                               {"role":"group","text":"Vertical scroll bar, 2 pages","rect":{"x":357,"y":101,"width":30,"height":660},"children":[
+                                {"role":"group","rect":{"x":384,"y":196.00000000000003,"width":3,"height":562}}]},
+                               {"role":"group","text":"Horizontal scroll bar, 1 page","rect":{"x":0,"y":728,"width":390,"height":30},"children":[
+                                {"role":"group","rect":{"x":3,"y":755,"width":381,"height":3}}]},
+                               {"role":"group","text":"Vertical scroll bar, 2 pages","rect":{"x":357,"y":101,"width":30,"height":660},"children":[
+                                {"role":"group","rect":{"x":384,"y":196.00000000000003,"width":3,"height":562}}]},
+                               {"role":"group","text":"Horizontal scroll bar, 1 page","rect":{"x":0,"y":728,"width":390,"height":30},"children":[
+                                {"role":"group","rect":{"x":3,"y":755,"width":381,"height":3}}]}]}]},
+                             {"role":"group","testId":"product-bar","rect":{"x":0,"y":685,"width":390,"height":76}},
+                             {"role":"button","testId":"notify-me","text":"We'll let you know when it's back","rect":{"x":16,"y":697.3333330154419,"width":358,"height":48},"children":[
+                              {"role":"text","text":"We'll let you know when it's back","rect":{"x":77,"y":711,"width":235.6666717529297,"height":20.33333396911621}}]}]}]}]}]}]},
+                        {"role":"group","testId":"Toolbar","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                         {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761}}]}]}]}]}]}]}]},
+                  {"role":"group","testId":"Toolbar","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                   {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761}}]}]}]},
+                {"role":"tab-bar","rect":{"x":0,"y":761,"width":390,"height":83},"children":[
+                 {"role":"group","rect":{"x":0,"y":761.3333333432674,"width":390,"height":82.66666412353516}},
+                 {"role":"button","testId":"tab-shop","text":"Shop, tab, 1 of 4","rect":{"x":0,"y":761.3333333432674,"width":97.66666412353516,"height":48.66666793823242},"state":{"selected":true}},
+                 {"role":"button","testId":"tab-cart","text":"Cart, tab, 2 of 4","rect":{"x":97.66666412353516,"y":761.3333333432674,"width":97.33333587646484,"height":48.66666793823242}},
+                 {"role":"button","testId":"tab-orders","text":"Orders, tab, 3 of 4","rect":{"x":195,"y":761.3333333432674,"width":97.66666412353516,"height":48.66666793823242}},
+                 {"role":"button","testId":"tab-profile","text":"Profile, tab, 4 of 4","rect":{"x":292.6666564941406,"y":761.3333333432674,"width":97.33333587646484,"height":48.66666793823242}}]}]}]}]}]}]},
+           {"role":"group","testId":"Toolbar","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+            {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844}}]}]}]}]}]}]}]}]}]}]}]}]}}}

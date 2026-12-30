@@ -1,6 +1,6 @@
 import type { E2EConfig } from 'e2e';
 import { mobile } from '@e2e-dev/mobile';
-import { layoutRunReporter, withLayoutCapture } from '@oracles/layout/capture';
+import { layoutRunReporter, withLayoutCapture } from '@layout-oracle/adapter-agent-device/capture';
 
 import pool from './devices.json' with { type: 'json' };
 import { launchArguments } from './launch-arguments.ts';

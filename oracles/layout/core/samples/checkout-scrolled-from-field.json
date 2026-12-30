@@ -1,0 +1,101 @@
+{"test":"[P0] checkout shows validation errors for missing and invalid fields","bugs":[],"scrolledSinceFocus":true,
+"tree":{"platform":"ios","keyboard":{"x":0,"y":516,"width":390,"height":328},"root":
+{"role":"group","text":"Shop","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+ {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+  {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+   {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+    {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+     {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+      {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+       {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+        {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+         {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+          {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+           {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+            {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+             {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+              {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+               {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+                {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                 {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                  {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                   {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                    {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                     {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                      {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                       {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                        {"role":"header","testId":"Checkout","rect":{"x":0,"y":47,"width":390,"height":54},"children":[
+                         {"role":"button","testId":"BackButton","text":"Cart","rect":{"x":16,"y":47,"width":85.33333333333333,"height":44}},
+                         {"role":"text","text":"Checkout","rect":{"x":156.66666666666666,"y":58.666666666666664,"width":76.33333333333334,"height":20.666666666666664}}]},
+                        {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                         {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                          {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                           {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                            {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                             {"role":"group","testId":"checkout-scroll","rect":{"x":0,"y":0,"width":390,"height":516},"children":[
+                              {"role":"group","rect":{"x":0,"y":0,"width":390,"height":516},"scroll":{"axis":"vertical"},"children":[
+                               {"role":"group","rect":{"x":0,"y":0,"width":390,"height":516},"children":[
+                                {"role":"group","rect":{"x":0,"y":0,"width":390,"height":141}}]},
+                               {"role":"group","rect":{"x":0,"y":0,"width":390,"height":516},"children":[
+                                {"role":"group","rect":{"x":0,"y":0,"width":390,"height":141}}]},
+                               {"role":"group","rect":{"x":0,"y":49,"width":390,"height":947},"children":[
+                                {"role":"group","rect":{"x":0,"y":49,"width":390,"height":947},"children":[
+                                 {"role":"text","text":"CONTACT","rect":{"x":16,"y":73,"width":358,"height":16.33333396911621}},
+                                 {"role":"group","rect":{"x":16,"y":97.33333206176758,"width":358,"height":97},"children":[
+                                  {"role":"text","text":"Full name","rect":{"x":32.33333396911621,"y":113.66666603088379,"width":325.3333435058594,"height":16.33333396911621}},
+                                  {"role":"group","rect":{"x":32.33333396911621,"y":134,"width":325.3333435058594,"height":44},"children":[
+                                   {"role":"text-field","testId":"checkout-name","text":"Full name","rect":{"x":33.33333396911621,"y":135,"width":323.3333435058594,"height":42}}]}]},
+                                 {"role":"text","text":"DELIVERY ADDRESS","rect":{"x":16,"y":218.3333282470703,"width":358,"height":16.33333396911621}},
+                                 {"role":"group","rect":{"x":16,"y":242.6666717529297,"width":358,"height":358.6666564941406},"children":[
+                                  {"role":"button","testId":"checkout-address-a1","text":"Home","rect":{"x":32.33333396911621,"y":259.0000057220459,"width":76.33333587646484,"height":36}},
+                                  {"role":"button","testId":"checkout-address-a2","text":"Work","rect":{"x":116.66666984558105,"y":259.0000057220459,"width":71.33333587646484,"height":36}},
+                                  {"role":"button","testId":"checkout-address-new","text":"New address","rect":{"x":196.0000057220459,"y":259.0000057220459,"width":127,"height":36},"state":{"selected":true}},
+                                  {"role":"text","text":"Street and number","rect":{"x":32.33333396911621,"y":307.00000762939453,"width":325.3333435058594,"height":16.33333396911621}},
+                                  {"role":"group","rect":{"x":32.33333396911621,"y":327.33334159851074,"width":325.3333435058594,"height":44},"children":[
+                                   {"role":"text-field","testId":"checkout-street","text":"Street and number","rect":{"x":33.33333396911621,"y":328.33334159851074,"width":323.3333435058594,"height":42}}]},
+                                  {"role":"text","testId":"checkout-street-error","text":"This field is required","rect":{"x":32.33333396911621,"y":375.3333435058594,"width":325.3333435058594,"height":16.33333396911621}},
+                                  {"role":"text","text":"City","rect":{"x":32.33333396911621,"y":403.6666717529297,"width":325.3333435058594,"height":16.33333396911621}},
+                                  {"role":"group","rect":{"x":32.33333396911621,"y":424.0000057220459,"width":325.3333435058594,"height":44},"children":[
+                                   {"role":"text-field","testId":"checkout-city","text":"City","rect":{"x":33.33333396911621,"y":425.0000057220459,"width":323.3333435058594,"height":42}}]},
+                                  {"role":"text","testId":"checkout-city-error","text":"This field is required","rect":{"x":32.33333396911621,"y":472.00000762939453,"width":325.3333435058594,"height":16.33333396911621}},
+                                  {"role":"text","text":"Postal code","rect":{"x":32.33333396911621,"y":500.3333282470703,"width":325.3333435058594,"height":16.33333396911621}},
+                                  {"role":"group","rect":{"x":32.33333396911621,"y":520.6666622161865,"width":325.3333435058594,"height":44},"children":[
+                                   {"role":"text-field","testId":"checkout-postal-code","text":"Postal code","rect":{"x":33.33333396911621,"y":521.6666622161865,"width":323.3333435058594,"height":42}}]},
+                                  {"role":"text","testId":"checkout-postal-code-error","text":"This field is required","rect":{"x":32.33333396911621,"y":568.6666641235352,"width":325.3333435058594,"height":16.33333396911621}}]},
+                                 {"role":"text","text":"PAYMENT","rect":{"x":16,"y":625.3333129882812,"width":358,"height":16.33333396911621}},
+                                 {"role":"group","rect":{"x":16,"y":649.6666870117188,"width":358,"height":214},"children":[
+                                  {"role":"text","text":"Card number","rect":{"x":32.33333396911621,"y":666.000020980835,"width":325.3333435058594,"height":16.33333396911621}},
+                                  {"role":"group","rect":{"x":32.33333396911621,"y":686.3333549499512,"width":325.3333435058594,"height":44},"children":[
+                                   {"role":"text-field","testId":"checkout-card","text":"Card number","rect":{"x":33.33333396911621,"y":687.3333549499512,"width":323.3333435058594,"height":42}}]},
+                                  {"role":"text","testId":"checkout-card-error","text":"Enter a 16-digit card number","rect":{"x":32.33333396911621,"y":734.3333568572998,"width":325.3333435058594,"height":16.33333396911621}},
+                                  {"role":"text","text":"Expiry (MM/YY)","rect":{"x":32.33333396911621,"y":762.6666870117188,"width":156.6666717529297,"height":16.33333396911621}},
+                                  {"role":"text","text":"CVC","rect":{"x":201.0000057220459,"y":762.6666870117188,"width":156.6666717529297,"height":16.33333396911621}},
+                                  {"role":"group","rect":{"x":32.33333396911621,"y":783.000020980835,"width":156.6666717529297,"height":44},"children":[
+                                   {"role":"text-field","testId":"checkout-expiry","text":"Expiry (MM/YY)","rect":{"x":33.33333396911621,"y":784.000020980835,"width":154.6666717529297,"height":42},"state":{"focused":true}}]},
+                                  {"role":"group","rect":{"x":201.0000057220459,"y":783.000020980835,"width":156.6666717529297,"height":44},"children":[
+                                   {"role":"password-field","testId":"checkout-cvc","text":"CVC","rect":{"x":202.0000057220459,"y":784.000020980835,"width":154.6666717529297,"height":42}}]},
+                                  {"role":"text","testId":"checkout-expiry-error","text":"Use the format MM/YY","rect":{"x":32.33333396911621,"y":831.0000228881836,"width":156.6666717529297,"height":16.33333396911621}},
+                                  {"role":"text","testId":"checkout-cvc-error","text":"This field is required","rect":{"x":201.0000057220459,"y":831.0000228881836,"width":156.6666717529297,"height":16.33333396911621}}]},
+                                 {"role":"text","testId":"checkout-error-summary","text":"Please fix the highlighted fields","rect":{"x":16,"y":879.6666870117188,"width":358,"height":20.33333396911621}},
+                                 {"role":"button","testId":"checkout-place-order","text":"Place order · $21.99","rect":{"x":16,"y":916,"width":358,"height":48}}]}]},
+                               {"role":"group","text":"Vertical scroll bar, 3 pages","rect":{"x":357,"y":101,"width":30,"height":415},"children":[
+                                {"role":"group","rect":{"x":384,"y":124.33333333333333,"width":3,"height":201.33333333333337}}]},
+                               {"role":"group","text":"Horizontal scroll bar, 1 page","rect":{"x":0,"y":483,"width":390,"height":30},"children":[
+                                {"role":"group","rect":{"x":3,"y":510,"width":381,"height":3}}]},
+                               {"role":"group","text":"Vertical scroll bar, 3 pages","rect":{"x":357,"y":101,"width":30,"height":415},"children":[
+                                {"role":"group","rect":{"x":384,"y":124.33333333333333,"width":3,"height":201.33333333333337}}]},
+                               {"role":"group","text":"Horizontal scroll bar, 1 page","rect":{"x":0,"y":483,"width":390,"height":30},"children":[
+                                {"role":"group","rect":{"x":3,"y":510,"width":381,"height":3}}]}]}]},
+                             {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761}}]}]}]}]}]},
+                        {"role":"group","testId":"Toolbar","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                         {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761}}]}]}]}]}]}]}]},
+                  {"role":"group","testId":"Toolbar","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
+                   {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761}}]}]}]},
+                {"role":"tab-bar","rect":{"x":0,"y":761,"width":390,"height":83},"children":[
+                 {"role":"group","rect":{"x":0,"y":761.3333333432674,"width":390,"height":82.66666412353516}},
+                 {"role":"button","testId":"tab-shop","text":"Shop, tab, 1 of 4","rect":{"x":0,"y":761.3333333432674,"width":97.66666412353516,"height":48.66666793823242}},
+                 {"role":"button","testId":"tab-cart","text":"Cart, 1 item","rect":{"x":97.66666412353516,"y":761.3333333432674,"width":97.33333587646484,"height":48.66666793823242},"state":{"selected":true}},
+                 {"role":"button","testId":"tab-orders","text":"Orders, tab, 3 of 4","rect":{"x":195,"y":761.3333333432674,"width":97.66666412353516,"height":48.66666793823242}},
+                 {"role":"button","testId":"tab-profile","text":"Profile, tab, 4 of 4","rect":{"x":292.6666564941406,"y":761.3333333432674,"width":97.33333587646484,"height":48.66666793823242}}]}]}]}]}]}]},
+           {"role":"group","testId":"Toolbar","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
+            {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844}}]}]}]}]}]}]}]}]}]}]}]}]}}}

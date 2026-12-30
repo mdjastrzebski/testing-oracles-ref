@@ -1,0 +1,17 @@
+{
+  "name": "@layout-oracle/cli",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'tests/*.test.ts'",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@layout-oracle/adapter-agent-device": "workspace:*",
+    "@layout-oracle/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  }
+}

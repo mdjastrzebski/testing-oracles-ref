@@ -1,0 +1,120 @@
+{"test":"[P2] promo code in a full cart, submitted from the keyboard","bugs":[],"scrolledSinceFocus":false,
+"tree":{"platform":"android","textScale":1,"root":
+{"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":914.2857142857143},"children":[
+ {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":914.2857142857143},"children":[
+  {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":914.2857142857143},"children":[
+   {"role":"group","testId":"dev.testingoracles.shop:id/action_bar_root","rect":{"x":0,"y":0,"width":411.42857142857144,"height":914.2857142857143},"children":[
+    {"role":"group","testId":"android:id/content","rect":{"x":0,"y":0,"width":411.42857142857144,"height":914.2857142857143},"children":[
+     {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":914.2857142857143},"children":[
+      {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":914.2857142857143},"children":[
+       {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":914.2857142857143},"children":[
+        {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":914.2857142857143},"children":[
+         {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":914.2857142857143},"scroll":{"axis":"vertical"},"children":[
+          {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":0}},
+          {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":914.2857142857143},"children":[
+           {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":0}},
+           {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":914.2857142857143},"children":[
+            {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":841.1428571428571},"children":[
+             {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":841.1428571428571},"children":[
+              {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":841.1428571428571},"children":[
+               {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":841.1428571428571},"children":[
+                {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":841.1428571428571},"children":[
+                 {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":841.1428571428571},"scroll":{"axis":"vertical"},"children":[
+                  {"role":"header","rect":{"x":0,"y":0,"width":411.42857142857144,"height":107.80952380952381},"children":[
+                   {"role":"group","rect":{"x":0,"y":0,"width":411.42857142857144,"height":107.80952380952381},"children":[
+                    {"role":"text","text":"Cart","rect":{"x":16,"y":66.28571428571429,"width":39.23809523809524,"height":27.047619047619047}},
+                    {"role":"group","rect":{"x":411.42857142857144,"y":51.80952380952381,"width":0,"height":56},"clippedEdges":["right"]}]}]},
+                  {"role":"group","rect":{"x":0,"y":107.80952380952381,"width":411.42857142857144,"height":733.3333333333334},"children":[
+                   {"role":"group","rect":{"x":0,"y":107.80952380952381,"width":411.42857142857144,"height":0}},
+                   {"role":"group","rect":{"x":0,"y":107.80952380952381,"width":411.42857142857144,"height":733.3333333333334},"children":[
+                    {"role":"group","rect":{"x":0,"y":107.80952380952381,"width":411.42857142857144,"height":733.3333333333334}},
+                    {"role":"group","testId":"cart-list","rect":{"x":0,"y":107.80952380952381,"width":411.42857142857144,"height":566.4761904761905},"scroll":{"axis":"vertical"},"children":[
+                     {"role":"group","rect":{"x":0,"y":107.80952380952381,"width":411.42857142857144,"height":550.0952380952381},"children":[
+                      {"role":"group","testId":"cart-line-p01-M","rect":{"x":16,"y":123.80952380952381,"width":379.42857142857144,"height":143.23809523809524}},
+                      {"role":"group","rect":{"x":28.571428571428573,"y":136.38095238095238,"width":72,"height":72},"children":[
+                       {"role":"group","rect":{"x":28.571428571428573,"y":136.38095238095238,"width":72,"height":72},"children":[
+                        {"role":"image","rect":{"x":28.571428571428573,"y":136.38095238095238,"width":72,"height":72}}]}]},
+                      {"role":"text","testId":"cart-line-p01-M-name","text":"Classic Cotton Tee","rect":{"x":112.38095238095238,"y":136.38095238095238,"width":270.85714285714283,"height":20.19047619047619}},
+                      {"role":"text","text":"Size M","rect":{"x":112.38095238095238,"y":160.38095238095238,"width":270.85714285714283,"height":16}},
+                      {"role":"text","testId":"cart-line-p01-M-price","text":"$19.00","rect":{"x":112.38095238095238,"y":180.57142857142858,"width":270.85714285714283,"height":20.19047619047619}},
+                      {"role":"group","rect":{"x":112.38095238095238,"y":208.76190476190476,"width":118.0952380952381,"height":45.714285714285715}},
+                      {"role":"button","testId":"cart-line-p01-M-quantity-decrease","text":"Decrease quantity of Classic Cotton Tee","rect":{"x":113.52380952380952,"y":209.9047619047619,"width":43.80952380952381,"height":44.19047619047619},"state":{"disabled":true},"children":[
+                       {"role":"text","text":"−","rect":{"x":129.52380952380952,"y":218.66666666666666,"width":11.428571428571429,"height":26.285714285714285}}]},
+                      {"role":"text","testId":"cart-line-p01-M-quantity-value","text":"1","rect":{"x":157.33333333333334,"y":221.33333333333334,"width":28.19047619047619,"height":20.19047619047619}},
+                      {"role":"button","testId":"cart-line-p01-M-quantity-increase","text":"Increase quantity of Classic Cotton Tee","rect":{"x":185.52380952380952,"y":209.9047619047619,"width":43.80952380952381,"height":44.19047619047619},"children":[
+                       {"role":"text","text":"+","rect":{"x":201.9047619047619,"y":218.66666666666666,"width":11.047619047619047,"height":26.285714285714285}}]},
+                      {"role":"button","testId":"cart-line-p01-M-remove","text":"Remove Classic Cotton Tee","rect":{"x":339.04761904761904,"y":209.9047619047619,"width":44.19047619047619,"height":44.19047619047619},"children":[
+                       {"role":"text","text":"✕","rect":{"x":352,"y":218.66666666666666,"width":17.523809523809526,"height":26.285714285714285}}]},
+                      {"role":"group","testId":"cart-line-p13","rect":{"x":16,"y":278.85714285714283,"width":379.42857142857144,"height":123.42857142857143}},
+                      {"role":"group","rect":{"x":28.571428571428573,"y":291.42857142857144,"width":72,"height":72},"children":[
+                       {"role":"group","rect":{"x":28.571428571428573,"y":291.42857142857144,"width":72,"height":72},"children":[
+                        {"role":"image","rect":{"x":28.571428571428573,"y":291.42857142857144,"width":72,"height":72}}]}]},
+                      {"role":"text","testId":"cart-line-p13-name","text":"Ceramic Mug","rect":{"x":112.38095238095238,"y":291.42857142857144,"width":270.85714285714283,"height":20.19047619047619}},
+                      {"role":"text","testId":"cart-line-p13-price","text":"$16.00","rect":{"x":112.38095238095238,"y":315.42857142857144,"width":270.85714285714283,"height":20.19047619047619}},
+                      {"role":"group","rect":{"x":112.38095238095238,"y":344,"width":118.0952380952381,"height":46.095238095238095}},
+                      {"role":"button","testId":"cart-line-p13-quantity-decrease","text":"Decrease quantity of Ceramic Mug","rect":{"x":113.52380952380952,"y":345.14285714285717,"width":43.80952380952381,"height":43.80952380952381},"state":{"disabled":true},"children":[
+                       {"role":"text","text":"−","rect":{"x":129.52380952380952,"y":353.9047619047619,"width":11.428571428571429,"height":26.285714285714285}}]},
+                      {"role":"text","testId":"cart-line-p13-quantity-value","text":"1","rect":{"x":157.33333333333334,"y":356.57142857142856,"width":28.19047619047619,"height":20.19047619047619}},
+                      {"role":"button","testId":"cart-line-p13-quantity-increase","text":"Increase quantity of Ceramic Mug","rect":{"x":185.52380952380952,"y":345.14285714285717,"width":43.80952380952381,"height":43.80952380952381},"children":[
+                       {"role":"text","text":"+","rect":{"x":201.9047619047619,"y":353.9047619047619,"width":11.047619047619047,"height":26.285714285714285}}]},
+                      {"role":"button","testId":"cart-line-p13-remove","text":"Remove Ceramic Mug","rect":{"x":339.04761904761904,"y":345.14285714285717,"width":44.19047619047619,"height":43.80952380952381},"children":[
+                       {"role":"text","text":"✕","rect":{"x":352,"y":353.9047619047619,"width":17.523809523809526,"height":26.285714285714285}}]},
+                      {"role":"group","testId":"cart-line-p07-42","rect":{"x":16,"y":414.0952380952381,"width":379.42857142857144,"height":143.23809523809524}},
+                      {"role":"group","rect":{"x":28.571428571428573,"y":426.6666666666667,"width":72,"height":72},"children":[
+                       {"role":"group","rect":{"x":28.571428571428573,"y":426.6666666666667,"width":72,"height":72},"children":[
+                        {"role":"image","rect":{"x":28.571428571428573,"y":426.6666666666667,"width":72,"height":72}}]}]},
+                      {"role":"text","testId":"cart-line-p07-42-name","text":"Everyday Runner","rect":{"x":112.38095238095238,"y":426.6666666666667,"width":270.85714285714283,"height":20.19047619047619}},
+                      {"role":"text","text":"Size 42","rect":{"x":112.38095238095238,"y":450.6666666666667,"width":270.85714285714283,"height":16}},
+                      {"role":"text","testId":"cart-line-p07-42-price","text":"$119.00","rect":{"x":112.38095238095238,"y":470.85714285714283,"width":270.85714285714283,"height":20.19047619047619}},
+                      {"role":"group","rect":{"x":112.38095238095238,"y":499.04761904761904,"width":118.0952380952381,"height":45.714285714285715}},
+                      {"role":"button","testId":"cart-line-p07-42-quantity-decrease","text":"Decrease quantity of Everyday Runner","rect":{"x":113.52380952380952,"y":500.1904761904762,"width":43.80952380952381,"height":44.19047619047619},"state":{"disabled":true},"children":[
+                       {"role":"text","text":"−","rect":{"x":129.52380952380952,"y":508.95238095238096,"width":11.428571428571429,"height":26.285714285714285}}]},
+                      {"role":"text","testId":"cart-line-p07-42-quantity-value","text":"1","rect":{"x":157.33333333333334,"y":511.6190476190476,"width":28.19047619047619,"height":20.19047619047619}},
+                      {"role":"button","testId":"cart-line-p07-42-quantity-increase","text":"Increase quantity of Everyday Runner","rect":{"x":185.52380952380952,"y":500.1904761904762,"width":43.80952380952381,"height":44.19047619047619},"children":[
+                       {"role":"text","text":"+","rect":{"x":201.9047619047619,"y":508.95238095238096,"width":11.047619047619047,"height":26.285714285714285}}]},
+                      {"role":"button","testId":"cart-line-p07-42-remove","text":"Remove Everyday Runner","rect":{"x":339.04761904761904,"y":500.1904761904762,"width":44.19047619047619,"height":44.19047619047619},"children":[
+                       {"role":"text","text":"✕","rect":{"x":352,"y":508.95238095238096,"width":17.523809523809526,"height":26.285714285714285}}]},
+                      {"role":"group","rect":{"x":16,"y":569.1428571428571,"width":379.42857142857144,"height":72.76190476190476}},
+                      {"role":"text-field","testId":"promo-input","text":"SAVE10","rect":{"x":28.571428571428573,"y":583.2380952380952,"width":275.8095238095238,"height":44.95238095238095},"state":{"focused":true}},
+                      {"role":"button","testId":"promo-apply","text":"Apply","rect":{"x":312.3809523809524,"y":581.7142857142857,"width":70.85714285714286,"height":48},"children":[
+                       {"role":"text","text":"Apply","rect":{"x":328.3809523809524,"y":595.4285714285714,"width":38.857142857142854,"height":20.19047619047619}}]}]}]},
+                    {"role":"group","testId":"cart-summary","rect":{"x":0,"y":674.2857142857143,"width":411.42857142857144,"height":166.85714285714286}},
+                    {"role":"text","text":"Subtotal","rect":{"x":16,"y":690.6666666666666,"width":313.14285714285717,"height":20.19047619047619}},
+                    {"role":"text","testId":"cart-subtotal","text":"$154.00","rect":{"x":340.95238095238096,"y":690.6666666666666,"width":54.476190476190474,"height":20.19047619047619}},
+                    {"role":"text","text":"Shipping","rect":{"x":16,"y":718.8571428571429,"width":337.9047619047619,"height":20.19047619047619}},
+                    {"role":"text","testId":"cart-shipping","text":"Free","rect":{"x":365.7142857142857,"y":718.8571428571429,"width":29.714285714285715,"height":20.19047619047619}},
+                    {"role":"text","text":"Total","rect":{"x":16,"y":747.8095238095239,"width":303.6190476190476,"height":20.19047619047619}},
+                    {"role":"text","testId":"cart-total","text":"$154.00","rect":{"x":331.42857142857144,"y":747.047619047619,"width":64,"height":22.095238095238095}},
+                    {"role":"button","testId":"cart-checkout","text":"Checkout","rect":{"x":16,"y":777.1428571428571,"width":379.42857142857144,"height":48},"children":[
+                     {"role":"text","text":"Checkout","rect":{"x":172.95238095238096,"y":790.8571428571429,"width":65.14285714285714,"height":20.19047619047619}}]}]}]}]}]}]}]}]}]},
+            {"role":"tab-bar","rect":{"x":0,"y":841.1428571428571,"width":411.42857142857144,"height":73.14285714285714},"children":[
+             {"role":"group","rect":{"x":0,"y":841.5238095238095,"width":411.42857142857144,"height":72.76190476190476}},
+             {"role":"button","testId":"tab-shop","text":"Shop","rect":{"x":0,"y":841.5238095238095,"width":102.85714285714286,"height":48.76190476190476},"children":[
+              {"role":"group","rect":{"x":35.80952380952381,"y":846.4761904761905,"width":31.238095238095237,"height":27.80952380952381},"children":[
+               {"role":"group","rect":{"x":38.857142857142854,"y":848,"width":25.142857142857142,"height":25.142857142857142},"children":[
+                {"role":"image","text":"","rect":{"x":38.857142857142854,"y":848,"width":25.142857142857142,"height":25.142857142857142}}]}]},
+              {"role":"group","rect":{"x":38.857142857142854,"y":848,"width":25.142857142857142,"height":25.142857142857142},"children":[
+               {"role":"image","text":"","rect":{"x":38.857142857142854,"y":848,"width":25.142857142857142,"height":25.142857142857142}}]},
+              {"role":"text","text":"Shop","rect":{"x":39.61904761904762,"y":874.2857142857143,"width":23.61904761904762,"height":14.095238095238095}}]},
+             {"role":"button","testId":"tab-cart","text":"Cart, 3 items","rect":{"x":102.85714285714286,"y":841.5238095238095,"width":102.85714285714286,"height":48.76190476190476},"state":{"selected":true},"children":[
+              {"role":"group","rect":{"x":138.66666666666666,"y":846.4761904761905,"width":31.238095238095237,"height":27.80952380952381},"state":{"selected":true},"children":[
+               {"role":"group","rect":{"x":141.71428571428572,"y":848,"width":25.142857142857142,"height":25.142857142857142},"state":{"selected":true},"children":[
+                {"role":"image","text":"","rect":{"x":141.71428571428572,"y":848,"width":25.142857142857142,"height":25.142857142857142},"state":{"selected":true}}]}]},
+              {"role":"group","rect":{"x":141.71428571428572,"y":848,"width":25.142857142857142,"height":25.142857142857142},"state":{"selected":true},"children":[
+               {"role":"image","text":"","rect":{"x":141.71428571428572,"y":848,"width":25.142857142857142,"height":25.142857142857142},"state":{"selected":true}}]},
+              {"role":"text","text":"3","rect":{"x":153.9047619047619,"y":843.4285714285714,"width":19.047619047619047,"height":19.047619047619047},"state":{"selected":true}},
+              {"role":"text","text":"Cart","rect":{"x":144.38095238095238,"y":874.2857142857143,"width":19.80952380952381,"height":14.095238095238095},"state":{"selected":true}}]},
+             {"role":"button","testId":"tab-orders","text":"Orders","rect":{"x":205.71428571428572,"y":841.5238095238095,"width":102.85714285714286,"height":48.76190476190476},"children":[
+              {"role":"group","rect":{"x":241.52380952380952,"y":846.4761904761905,"width":31.238095238095237,"height":27.80952380952381},"children":[
+               {"role":"group","rect":{"x":244.57142857142858,"y":848,"width":25.142857142857142,"height":25.142857142857142},"children":[
+                {"role":"image","text":"","rect":{"x":244.57142857142858,"y":848,"width":25.142857142857142,"height":25.142857142857142}}]}]},
+              {"role":"group","rect":{"x":244.57142857142858,"y":848,"width":25.142857142857142,"height":25.142857142857142},"children":[
+               {"role":"image","text":"","rect":{"x":244.57142857142858,"y":848,"width":25.142857142857142,"height":25.142857142857142}}]},
+              {"role":"text","text":"Orders","rect":{"x":241.52380952380952,"y":874.2857142857143,"width":31.238095238095237,"height":14.095238095238095}}]},
+             {"role":"button","testId":"tab-profile","text":"Profile","rect":{"x":308.57142857142856,"y":841.5238095238095,"width":102.85714285714286,"height":48.76190476190476},"children":[
+              {"role":"group","rect":{"x":344.3809523809524,"y":846.4761904761905,"width":31.238095238095237,"height":27.80952380952381},"children":[
+               {"role":"group","rect":{"x":347.42857142857144,"y":848,"width":25.142857142857142,"height":25.142857142857142},"children":[
+                {"role":"image","text":"","rect":{"x":347.42857142857144,"y":848,"width":25.142857142857142,"height":25.142857142857142}}]}]},
+              {"role":"group","rect":{"x":347.42857142857144,"y":848,"width":25.142857142857142,"height":25.142857142857142},"children":[
+               {"role":"image","text":"","rect":{"x":347.42857142857144,"y":848,"width":25.142857142857142,"height":25.142857142857142}}]},
+              {"role":"text","text":"Profile","rect":{"x":344.76190476190476,"y":874.2857142857143,"width":30.095238095238095,"height":14.095238095238095}}]}]}]}]}]}]}]}]}]}]}]}]}]}]}}}

@@ -1,0 +1,74 @@
+/**
+ * What a screen shows, in one form for every source: agent-device, a browser,
+ * another test tool. Adapters write it and the checks read it, so neither knows
+ * about the other. See the README for the rules of the format.
+ */
+
+/** The UI of one captured screen: only the app's own, without the keyboard and the system's windows. */
+export interface UiTree {
+  readonly platform: Platform;
+  /** Its rect is the screen. */
+  readonly root: UiNode;
+  /** The area that the on-screen keyboard covers. */
+  readonly keyboard?: Rect;
+  /** What the text size setting multiplies sizes by. 1 is the normal size. */
+  readonly textScale?: number;
+}
+
+/** One element. Draw order is tree order: a node, then its children, each later one on top. */
+export interface UiNode {
+  readonly role: UiRole;
+  readonly testId?: string;
+  readonly text?: string;
+  /** The whole element, also where it is out of view, except at its `clippedEdges`. */
+  readonly rect: Rect;
+  /** The edges of `rect` that are not real edges, as the source only gives the part in view. With no size, the element is completely past that edge. */
+  readonly clippedEdges?: readonly Edge[];
+  /** The names of what lies on top of it, each once. An empty list is that nothing does, and missing is that the source does not know. */
+  readonly coveredBy?: readonly string[];
+  readonly state?: UiState;
+  readonly scroll?: UiScrollArea;
+  readonly children?: readonly UiNode[];
+}
+
+/** A state that is missing is false. */
+export interface UiState {
+  readonly disabled?: boolean;
+  readonly selected?: boolean;
+  readonly checked?: boolean;
+  readonly focused?: boolean;
+}
+
+/** For an element whose content scrolls. */
+export interface UiScrollArea {
+  readonly axis: 'vertical' | 'horizontal';
+  /** All the content, where it is at this scroll position. Without it, the direct child that holds an element stands for it. */
+  readonly content?: Rect;
+}
+
+/**
+ * What an element is. `control` is one that is no button or field, such as a
+ * switch or a link. `sheet` is a system sheet over the page. What an adapter
+ * does not know is a `group`.
+ */
+export const ROLES = ['text', 'image', 'button', 'control', 'text-field', 'password-field', 'header', 'tab-bar', 'sheet', 'group'] as const;
+export type UiRole = (typeof ROLES)[number];
+
+/** Physical directions: they do not change with the direction of the text. */
+export const EDGES = ['left', 'right', 'top', 'bottom'] as const;
+export type Edge = (typeof EDGES)[number];
+
+/** Only for what differs in the design: fonts and how text scales. Every other difference is a fact in the tree. */
+export const PLATFORMS = ['ios', 'android', 'web'] as const;
+export type Platform = (typeof PLATFORMS)[number];
+
+export interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** In points on iOS, dp on Android and CSS px in a browser, from the top left of the screen. */
+export interface Rect extends Size {
+  readonly x: number;
+  readonly y: number;
+}

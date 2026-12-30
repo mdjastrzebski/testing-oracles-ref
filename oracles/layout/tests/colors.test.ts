@@ -137,7 +137,7 @@ test('contrast: the label of a button that iOS does not list, held to the limit 
 test('contrast: large text may have less, but only in a box of just its size', () => {
   // 3.5:1, between the two limits.
   const gray = parseHex('#8A8A8A');
-  const [body, title] = ['body', 'title'].map((name) => design.styles.ios.find((style) => style.name === name)!);
+  const [body, title, display] = ['body', 'title', 'display'].map((name) => design.styles.ios.find((style) => style.name === name)!);
   const least = (height: number, style = title!, wider = 0, label = 'Save') => {
     const screen = toScreen(loadSample('product-sold-out-end').snapshot);
     const element = screen.elements.find((e) => e.id === 'product-name')!;
@@ -152,6 +152,8 @@ test('contrast: large text may have less, but only in a box of just its size', (
     return readable(design).check(screen).findings[0]?.data.min;
   };
   assert.equal(least(26), undefined, 'a line of the 20 pt bold title');
+  assert.equal(least(32, display), undefined, 'a line of the 26 pt display, too short to be two lines of caption');
+  assert.equal(least(32, display, 40), 4.5, 'but not when stretched wider than its text');
   assert.equal(least(20, body), 4.5, 'a line of body text');
   assert.equal(least(80), 4.5, 'no title has this height, but four lines of body text do');
   assert.equal(least(26, body), 4.5, 'body text with 3 pt of padding above and below');

@@ -76,6 +76,11 @@ export function isOneLineOf({ box, label }: Element, style: TextStyle): boolean 
   return width <= box.width * SLACK + TOLERANCE && box.width <= width + TOLERANCE;
 }
 
+/** Whether the text can take all the lines of this style that its box holds. When its width is unknown, it might. */
+export function canFillLines({ box, label }: Element, style: TextStyle): boolean {
+  return widthOf(label, style) === undefined || linesOf(label, style, box.width) >= Math.round(box.height / style.lineHeight);
+}
+
 function isChecked(element: Element, screen: Screen, design: Design): boolean {
   const { box, label, seen } = element;
   if (box.width < 1 || box.height < 1 || seen.state !== 'whole') return false;

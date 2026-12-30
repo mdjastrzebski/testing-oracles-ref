@@ -3,7 +3,7 @@ import { isControl, isDisabled, isText, nameOf, type Element, type Screen } from
 import type { Design } from '../design.ts';
 import type { TextStyle } from '../text.ts';
 import { DEFAULTS, type Finding, type Rule } from './rule.ts';
-import { isOneLineOf, possibleStyles } from './text-fit.ts';
+import { canFillLines, isOneLineOf, possibleStyles } from './text-fit.ts';
 
 /** What WCAG asks of normal text. */
 const TEXT = 4.5;
@@ -55,7 +55,8 @@ function leastFor(screen: Screen, element: Element, stylesFor: (element: Element
     if (!/[\p{L}\p{N}]/u.test(element.label)) return undefined;
     // A capture does not say the style, and padding makes the box of a small text as high as that of a large one.
     // So unless the box is just the size of the text in a large style, the text is held to the limit for a small one.
-    const styles = stylesFor(element);
+    // A style is not one of the text's when the box holds more of its lines than the text wraps to.
+    const styles = stylesFor(element).filter((style) => canFillLines(element, style));
     return styles.length && styles.every((style) => isLarge(style) && isOneLineOf(element, style)) ? LARGE : TEXT;
   }
   // What is typed in a field, or its hint. In the one that has the focus, the cursor and a selection have colours too.

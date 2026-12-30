@@ -111,10 +111,11 @@ test('the core and the adapters name no file of the shop or of the test page, an
   const shop = [
     ...readdirSync(SHOP, { withFileTypes: true }).filter((entry) => entry.isFile() && !['package.json', 'README.md'].includes(entry.name)).map(({ name }) => name),
     ...['specs', 'fonts', 'scripts'].flatMap((dir) => readdirSync(join(SHOP, dir)).map((file) => file.replace(/\..*$/, ''))).filter((name) => name.includes('-') || name === 'roboto'),
+    ...readdirSync(join(SHOP, 'specs')),
   ];
   const page = readdirSync(join(SHOP, 'adapter-dom/tests/page')).flatMap((file) => [file, file.replace(/\..*$/, '')]).filter((name) => !['design', 'tokens'].includes(name));
   assert.ok(page.includes('basket.html') && page.includes('basket'));
-  assert.ok(shop.includes('design.yaml') && shop.includes('product-in-stock') && shop.includes('san-francisco'));
+  assert.ok(shop.includes('design.yaml') && shop.includes('cart.layout.yaml') && shop.includes('product-in-stock') && shop.includes('san-francisco'));
   const named = (list: Source[], words: string[]) => list.flatMap(({ path, code }) => words.filter((word) => code.includes(word)).map((word) => `${path}: ${word}`));
   assert.deepEqual(named(sources.filter(({ path }) => !path.startsWith('cli/')), [...shop, ...page]), []);
   assert.deepEqual(named(sources.filter(({ path }) => path.startsWith('core/')), ['RawNode', 'RawSnapshot']), []);

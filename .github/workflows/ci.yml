@@ -187,17 +187,6 @@ jobs:
             > "$RUNNER_TEMP/report.md" || code=$?
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
           exit $code
-      - name: TEMPORARY, compare findings with the oracle before the split
-        # Remove before the merge.
-        if: ${{ !cancelled() }}
-        run: |
-          git fetch --quiet --depth 1 origin b9dcf0acbd9e7193e1e8d533a67e83d3693df354
-          git worktree add --quiet "$RUNNER_TEMP/old" FETCH_HEAD
-          (cd "$RUNNER_TEMP/old" && bun install --frozen-lockfile > /dev/null)
-          cp -r "$RUNNER_TEMP/screens" "$RUNNER_TEMP/screens-old"
-          rm -f "$RUNNER_TEMP"/screens-old/*/findings.json
-          (cd "$RUNNER_TEMP/old/oracles/layout" && node src/cli.ts check "$RUNNER_TEMP"/screens-old/* | tail -3) || true
-          node .github/compare-findings.tmp.mjs "$RUNNER_TEMP/screens-old" "$RUNNER_TEMP/screens"
       - name: Comment on the pull request
         # A pull request from a fork gets a read-only token, so it has the report in the summary only.
         if: >-

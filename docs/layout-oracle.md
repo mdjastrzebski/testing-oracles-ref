@@ -81,8 +81,10 @@ Report what is listed as "not checked".
 The rule about spec files matters. An agent that may edit the rules can make the
 check pass without fixing the app.
 
-If your app has known false alarms, tell the agent about them, or it will try to
-fix them.
+If your app has findings that you accept, the agent will try to fix them. Adjust
+the check with an [`automatic` setting](checks.md#turn-off-or-adjust-an-automatic-check)
+when the design wants it that way, or add a
+[waiver](../oracles/layout/README.md#waivers) when you fix it later.
 
 ## How it works
 

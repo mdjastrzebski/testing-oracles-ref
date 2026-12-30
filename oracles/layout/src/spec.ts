@@ -3,9 +3,7 @@ import { basename, join } from 'node:path';
 import { parse } from 'yaml';
 
 import type { Design } from './design.ts';
-import { genericRules } from './rules/generic.ts';
-import { readable } from './rules/contrast.ts';
-import { textFit } from './rules/text-fit.ts';
+import { automaticChecks } from './rules/automatic.ts';
 import { EDGES_OF, edges, same, type Arrangement, type Edge, type Gap } from './rules/relations.ts';
 
 /** The states of a control that can have a colour of their own. `default` is for all the others. */
@@ -109,7 +107,7 @@ export function parseSpec(text: string, file: string, design: Design): Spec {
   if (spec.version !== 0) fail(`needs "version: 0", got ${JSON.stringify(spec.version)}`);
   if (typeof spec.name !== 'string' || !spec.name) return fail('needs a "name"');
   // A spec is listed as not checked under its name, as the generic rules are.
-  if ([...genericRules, readable, textFit(design)].some(({ name }) => name === spec.name)) fail(`"${spec.name}" is the name of a generic rule, pick another name`);
+  if (automaticChecks(design).some(({ name }) => name === spec.name)) fail(`"${spec.name}" is the name of an automatic check, pick another name`);
 
   const elements = new Map<string, Declared>();
   if (!isRecord(spec.elements)) return fail('needs "elements"');

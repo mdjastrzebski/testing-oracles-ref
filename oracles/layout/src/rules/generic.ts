@@ -40,6 +40,7 @@ const noOverlap: Rule = {
         // Titles in two navigation bars are on two screens: a modal sheet and the page behind it.
         const [barA, barB] = [barOf(a), barOf(b)];
         if (barA && barB && barA !== barB) return [];
+        if (isBadgeOn(a, b) || isBadgeOn(b, a)) return [];
         return [{
           rule: 'overlap',
           elements: { [nameOf(a)]: a.box, [nameOf(b)]: b.box },
@@ -51,6 +52,15 @@ const noOverlap: Rule = {
     return { findings };
   },
 };
+
+/** A count on the corner of a control, such as the 3 on a cart button. It is meant to lie there. */
+function isBadgeOn(badge: Element, control: Element): boolean {
+  if (!isText(badge) || !isControl(control) || !/^(\d{1,3}\+?|!)$/.test(badge.label.trim())) return false;
+  const [{ box: small }, { box: large }] = [badge, control];
+  const [x, y] = [small.x + small.width / 2, small.y + small.height / 2];
+  const outer = (at: number, start: number, length: number) => at <= start + length / 3 || at >= start + (length * 2) / 3;
+  return small.height <= large.height / 2 && small.width <= large.width * 0.75 && outer(x, large.x, large.width) && outer(y, large.y, large.height);
+}
 
 const FIELDS = new Set(['text-field', 'securetextfield', 'search-field']);
 
@@ -165,6 +175,9 @@ function bottomBar(screen: Screen, scroller: Element): Element | undefined {
 /** How many rows of a label and a value make a table, where a reader compares the values. */
 const TABLE_ROWS = 3;
 
+/** An amount of money, such as "$12.50", "PLN 7" or "1.234,50 zł". Values of other kinds, such as a name after "Name:", need not line up. */
+const isAmount = ({ label }: Element) => /\d/.test(label) && (/\p{Sc}|\b[A-Z]{3}\b/u.test(label) || /\d[.,]\d{2}(?![.,]?\d)/.test(label));
+
 const alignedValues: Rule = {
   name: 'ragged-values',
   check(screen) {
@@ -178,7 +191,8 @@ const alignedValues: Rule = {
         return others.length === 1 && others[0]!.box.x >= right(label.box) - TOLERANCE ? [{ label, value: others[0]! }] : [];
       });
       const left = values[0]?.label.box.x;
-      if (values.length < TABLE_ROWS || values.some(({ label }) => Math.abs(label.box.x - left!) > TOLERANCE)) continue;
+      // A total can have a row such as "Shipping: Free", but most rows are amounts.
+      if (values.length < TABLE_ROWS || values.filter(({ value }) => isAmount(value)).length <= values.length / 2 || values.some(({ label }) => Math.abs(label.box.x - left!) > TOLERANCE)) continue;
       checked = true;
       const spread = (edge: (box: Rect) => number) => {
         const edges = values.map(({ value }) => edge(value.box));
@@ -194,7 +208,7 @@ const alignedValues: Rule = {
         data: { labels: names, apart: tenth(ragged) },
       });
     }
-    return checked ? { findings } : { findings, notChecked: 'no table of labels and values was on the screen' };
+    return checked ? { findings } : { findings, notChecked: 'no table of labels and amounts was on the screen' };
   },
 };
 

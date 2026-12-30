@@ -2,9 +2,7 @@ import { join } from 'node:path';
 
 import { isAndroid } from './android.ts';
 import { readRun, type Capture, type CaptureRecord } from './capture/format.ts';
-import { genericRules } from './rules/generic.ts';
-import { readable } from './rules/contrast.ts';
-import { textFit } from './rules/text-fit.ts';
+import { automaticChecks } from './rules/automatic.ts';
 import type { Finding, FindingData, Result, Rule } from './rules/rule.ts';
 import { readPixels } from './colors.ts';
 import { toScreen, transition } from './screen.ts';
@@ -57,7 +55,7 @@ export interface RunReport {
 /** Checks every saved screen of a run. The same captures and rules always give the same report. */
 export function checkRun(dir: string, specs: Spec[], design: Design): RunReport {
   const { info, records } = readRun(dir);
-  const everywhere = [...genericRules, textFit(design), readable];
+  const everywhere = automaticChecks(design);
   // Where an element usually is tells whether it may be scrolled away when it is missing, so all screens are read first.
   const screensFor = new Map(records.flatMap((record) => ('snapshot' in record && !unusable(record, design) ? [[record, toScreen(record.snapshot, record.scrolled)] as const] : [])));
   const specified = specs.map((spec) => ({ spec, rules: specRules(spec, design, scrolledIn(spec, [...screensFor.values()])) }));

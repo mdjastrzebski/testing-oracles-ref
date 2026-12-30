@@ -12,9 +12,7 @@ import { score } from './score.ts';
 import { loadSpecs, parseSpec, specFiles } from './spec.ts';
 import { loadDesign } from './design.ts';
 import { applyWaivers, describeWaiver, loadWaivers, namesRule, WAIVERS_FILE, type Waiver } from './waivers.ts';
-import { genericRules } from './rules/generic.ts';
-import { readable } from './rules/contrast.ts';
-import { textFit } from './rules/text-fit.ts';
+import { automaticChecks } from './rules/automatic.ts';
 import { specRules } from './spec-rules.ts';
 
 const USAGE = `node src/cli.ts validate             whether the spec files are right, without a run
@@ -148,7 +146,7 @@ function validate(dir: string): boolean {
 /** The waivers file is valid, and each waiver names a rule there is. */
 function checkWaivers(specs: ReturnType<typeof loadSpecs>): string {
   const list: Waiver[] = loadWaivers(waiversFile, today);
-  const rules = [...genericRules, textFit(design), readable, ...specs.flatMap((spec) => specRules(spec, design))].map(({ name }) => name);
+  const rules = [...automaticChecks(design), ...specs.flatMap((spec) => specRules(spec, design))].map(({ name }) => name);
   for (const waiver of list) {
     if (!rules.some((rule) => namesRule(waiver, rule))) throw new Error(`${basename(waiversFile)}: the waiver for ${describeWaiver(waiver)} names no rule there is`);
   }

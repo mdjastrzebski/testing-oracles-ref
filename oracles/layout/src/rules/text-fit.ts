@@ -61,6 +61,13 @@ function fills(height: number, { lineHeight }: TextStyle): boolean {
   return lines > 0 && Math.abs(height - lines * lineHeight) < lines * ROUNDING;
 }
 
+/** The text styles that a text can have on this screen: those whose lines fill its box. None when it is cut off, or the text size is unknown. */
+export function possibleStyles(screen: Screen, design: Design): (element: Element) => TextStyle[] {
+  const texts = screen.elements.filter((element) => isText(element) && isChecked(element, screen, design));
+  const styles = texts.length ? stylesOn(screen, texts, design) : undefined;
+  return ({ box }) => (styles ?? []).filter((style) => fills(box.height, style));
+}
+
 function isChecked(element: Element, screen: Screen, design: Design): boolean {
   const { box, label, seen } = element;
   if (box.width < 1 || box.height < 1 || seen.state !== 'whole') return false;

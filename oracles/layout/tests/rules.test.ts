@@ -256,6 +256,33 @@ test('generic: amounts that line up on neither side', () => {
   includes(findings(toScreen(loadSample('android-order-totals-misaligned').snapshot)), 'ragged-values');
 });
 
+/** A screen of its own, for layouts the shop does not have. Boxes are x, y, width, height. */
+function drawn(...nodes: [kind: string, label: string, box: number[], parent?: number, id?: string][]) {
+  const screen = toScreen({
+    nodes: [['application', '', [0, 0, 402, 874]] as (typeof nodes)[number], ...nodes].map(([kind, label, [x, y, width, height], parentIndex = 0, identifier], index) => ({
+      index, kind, label, rect: { x: x!, y: y!, width: width!, height: height! }, ...(index ? { parentIndex } : {}), ...(identifier ? { identifier } : {}),
+    })),
+  });
+  return genericRules.flatMap((rule) => rule.check(screen).findings.map((f) => `${f.rule}: ${Object.keys(f.elements).join(', ')}`));
+}
+
+test('generic: only amounts have to line up', () => {
+  const rows = (...values: [string, string][]) =>
+    drawn(...values.flatMap(([label, value], i): Parameters<typeof drawn> => [['text', label, [16, 100 + i * 24, label.length * 8, 20]], ['text', value, [24 + label.length * 8, 100 + i * 24, value.length * 8, 20]]]));
+  assert.deepEqual(rows(['Name:', 'Ann'], ['Email address:', 'ann@example.com'], ['City:', 'Berlin']), []);
+  assert.deepEqual(rows(['Ordered', '30.12.2026'], ['Order number', '1042'], ['Items', '3']), []);
+  assert.deepEqual(rows(['Subtotal', '$120.00'], ['Shipping', 'Free'], ['Total amount', '$120.00']), ['ragged-values: text "Subtotal", text "Shipping", text "Total amount"']);
+  assert.deepEqual(rows(['Zwischensumme', '1.234,50 zł'], ['Versand', 'PLN 7'], ['Summe', '1.241,50 zł']).length, 1);
+});
+
+test('generic: a count on the corner of a button is a badge, other text over a button is not', () => {
+  const cart = ['button', 'Cart', [300, 64, 44, 44], 0, 'cart'] as [string, string, number[], number, string];
+  assert.deepEqual(drawn(cart, ['text', '3', [330, 60, 16, 16]]), []);
+  assert.deepEqual(drawn(cart, ['text', '99+', [322, 60, 28, 16]]), []);
+  assert.deepEqual(drawn(cart, ['text', '3', [314, 78, 16, 16]]), ['overlap: cart, text "3"'], 'in the middle it hides the icon');
+  assert.deepEqual(drawn(cart, ['text', 'Sale', [330, 60, 16, 16]]), ['overlap: cart, text "Sale"']);
+});
+
 test('generic: a title and the title of the sheet over it are on two screens', () => {
   const screen = toScreen(loadSample('product-sold-out-end').snapshot);
   const bar = screen.elements.find((e) => e.kind === 'navigation-bar')!;

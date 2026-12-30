@@ -360,6 +360,30 @@ test('generic: a floating button over the last row', () => {
   assert.deepEqual(drawn(...list(874, [0, 0, 0, 0]), ['other', '', [0, 400, 402, 474]], ['other', '', [0, 400, 402, 474], 6], ['other', '', [0, 400, 402, 474], 7], ['button', 'OK', [320, 800, 56, 56], 8, 'ok']), []);
 });
 
+test('generic: a button of a dialog or a menu over the list is no floating button', () => {
+  type Node = Parameters<typeof drawn>[number];
+  const over = (...nodes: Node[]) =>
+    drawn(
+      ['other', '', [0, 0, 402, 874]],
+      ['scroll-area', '', [0, 100, 402, 774], 1, 'list'],
+      ['other', '', [0, 100, 402, 774], 2],
+      ['button', 'Delete', [150, 400, 100, 48], 3, 'delete'],
+      ...nodes,
+    ).filter((finding) => finding.startsWith('stuck-under-bar'));
+  const ok = (parent: number, box = [60, 390, 282, 60]): Node => ['button', 'OK', box, parent, 'ok'];
+  for (const view of [[40, 300, 322, 300], [0, 0, 402, 874]]) {
+    assert.deepEqual(over(['other', '', view, 1, 'dialog'], ok(5)), []);
+    assert.deepEqual(over(['other', '', view, 1, 'dialog'], ok(1)), [], 'iOS lists its content next to it');
+  }
+  assert.deepEqual(over(ok(1, [40, 390, 282, 60]), ['other', '', [40, 390, 322, 300], 1, 'menu']), [], 'iOS lists what is in its corner before it');
+  assert.deepEqual(over(['button', 'Close', [0, 0, 402, 874], 1, 'backdrop']), []);
+  const add = (parent: number): Node => ['button', '+', [180, 396, 56, 56], parent, 'add'];
+  const wrapper: Node = ['other', '', [168, 384, 80, 80], 1];
+  assert.deepEqual(over(add(1)), ['stuck-under-bar: delete, add']);
+  assert.deepEqual(over(wrapper, add(5)), ['stuck-under-bar: delete, add'], 'in a wrapper that fits closely');
+  assert.deepEqual(over(wrapper, add(1)), ['stuck-under-bar: delete, add'], 'iOS lists it next to the wrapper');
+});
+
 test('generic: a title and the title of the sheet over it are on two screens', () => {
   const screen = toScreen(loadSample('product-sold-out-end').snapshot);
   const bar = screen.elements.find((e) => e.kind === 'navigation-bar')!;

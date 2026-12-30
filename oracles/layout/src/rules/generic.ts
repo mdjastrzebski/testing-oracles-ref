@@ -1,5 +1,5 @@
 import type { Rect } from '../capture/format.ts';
-import { barOf, bottom, headerOf, isAncestor, isControl, isEmpty, isText, nameOf, overlap, right, type Element, type Screen } from '../screen.ts';
+import { barOf, bottom, drawnOn, drawnOnCorner, headerOf, isAncestor, isControl, isEmpty, isText, nameOf, overlap, right, type Element, type Screen } from '../screen.ts';
 import { DEFAULTS, points, tenth, TOLERANCE, type Finding, type FindingData, type Rule } from './rule.ts';
 
 /** Rules that hold on any screen of any app. They must not name elements of this one. */
@@ -200,12 +200,29 @@ function bottomBar(screen: Screen, scroller: Element): Element | undefined {
 
 /** Buttons that float over a scroll view, such as a round "+". They are next to it in the tree; those of a sheet over the page are not. */
 function floatingOver(screen: Screen, scroller: Element, bar: Element | undefined): Element[] {
-  return screen.elements.slice(screen.elements.indexOf(scroller) + 1).filter(
+  const outside = screen.elements.slice(screen.elements.indexOf(scroller) + 1).filter((element) => !isAncestor(scroller, element));
+  return outside.filter(
     (element) =>
-      isControl(element) && !isEmpty(element.box) && !isAncestor(scroller, element) && !barOf(element) &&
+      isControl(element) && !isEmpty(element.box) && !barOf(element) &&
+      // What is taller is a backdrop.
+      element.box.height < scroller.box.height / 2 &&
       [element.parent, element.parent?.parent].some((near) => near && isAncestor(near, scroller)) &&
       !(bar && overlap(element.box, bar.box) > 0) && !(screen.tabBar && overlap(element.box, screen.tabBar) > 0) &&
-      overlap(element.box, scroller.box) > TOLERANCE,
+      overlap(element.box, scroller.box) > TOLERANCE &&
+      !inPanel(screen, outside, element),
+  );
+}
+
+/**
+ * Whether a control is part of a bigger view over the page, such as a dialog or a menu. A floating button has at most
+ * a wrapper that fits closely around it. iOS may list what is in a view next to it.
+ */
+function inPanel(screen: Screen, views: Element[], control: Element): boolean {
+  const { width, height } = control.box;
+  return views.some(
+    (view) =>
+      (view.box.width > width * 2 || view.box.height > height * 2) &&
+      (isAncestor(view, control) || drawnOn(screen, view).includes(control) || drawnOnCorner(screen, view).includes(control)),
   );
 }
 

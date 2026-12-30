@@ -8,6 +8,7 @@ import { readable } from '../src/rules/contrast.ts';
 import { loadSample } from '../src/sample.ts';
 import { classifyElements, bottom, right, toScreen } from '../src/screen.ts';
 import { specRules } from '../src/spec-rules.ts';
+import { widthOf } from '../src/text.ts';
 import { parseSpec } from '../src/spec.ts';
 
 const design = await loadDesign(new URL('../design.yaml', import.meta.url).pathname);
@@ -133,13 +134,15 @@ test('contrast: the label of a button that iOS does not list, held to the limit 
   assert.deepEqual(unreadable('cart-full-discount', 'cart-checkout', light.badge!, light.background!), []);
 });
 
-test('contrast: large text may have less, unless its box fits a small style too', () => {
+test('contrast: large text may have less, but only in a box of just its size', () => {
   // 3.5:1, between the two limits.
   const gray = parseHex('#8A8A8A');
-  const least = (id: string, height: number) => {
+  const [body, title] = ['body', 'title'].map((name) => design.styles.ios.find((style) => style.name === name)!);
+  const least = (height: number, style = title!, wider = 0, label = 'Save') => {
     const screen = toScreen(loadSample('product-sold-out-end').snapshot);
-    const element = screen.elements.find((e) => e.id === id)!;
-    element.box = { ...element.box, y: 300, height };
+    const element = screen.elements.find((e) => e.id === 'product-name')!;
+    element.label = label;
+    element.box = { ...element.box, y: 300, width: widthOf(label, style)! + wider, height };
     classifyElements(screen);
     // Alone on the screen, so that nothing lies over it.
     screen.elements = screen.elements.filter((e) => e === element);
@@ -148,9 +151,13 @@ test('contrast: large text may have less, unless its box fits a small style too'
     screen.pixels = painted(light.surface!, gray);
     return readable(design).check(screen).findings[0]?.data.min;
   };
-  assert.equal(least('product-name', 26), undefined, 'a line of the 20 pt bold title');
-  assert.equal(least('product-name', 20), 4.5, 'a line of body text');
-  assert.equal(least('product-name', 80), 4.5, 'no title has this height, but four lines of body text do');
+  assert.equal(least(26), undefined, 'a line of the 20 pt bold title');
+  assert.equal(least(20, body), 4.5, 'a line of body text');
+  assert.equal(least(80), 4.5, 'no title has this height, but four lines of body text do');
+  assert.equal(least(26, body), 4.5, 'body text with 3 pt of padding above and below');
+  assert.equal(least(26, body, 40), 4.5, 'and stretched wider than its text');
+  assert.equal(least(26, title, 40), 4.5, 'so a stretched title cannot be told from it');
+  assert.equal(least(52, title, 0, 'Save all of these for later'), 4.5, 'nor a wrapped one');
 });
 
 test('spec: the background of a bar is not the colour of the button on it', () => {

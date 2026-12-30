@@ -94,7 +94,10 @@ limit](../../docs/layout-format.md#automatic). `src/settings.ts` runs such a che
 with and without the setting, to count what the setting held back.
 
 Large text is 24 pt, or 18.66 pt in bold, as in WCAG. A capture doesn't say the
-style of a text, so a text gets 3:1 only when no smaller style fits its box.
+style of a text, and padding makes the box of a small text as high as that of a
+large one. So a text gets 3:1 only when no smaller style fits the height of its
+box, and the box is as wide as the text on one line of the large style. A large
+title that is stretched wider than its text, or that wraps, is held to 4.5:1.
 
 `touch-target` leaves out WCAG's exception for a small control with enough space
 around it. That exception would allow the planted 20 pt "−" button, which is hard

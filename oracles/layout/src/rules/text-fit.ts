@@ -69,6 +69,13 @@ export function possibleStyles(screen: Screen, design: Design): (element: Elemen
   return ({ box }) => (styles ?? []).filter((style) => fills(box.height, style));
 }
 
+/** Whether the box is as wide as the text on one line of this style, which leaves no room for padding around a smaller one. */
+export function isOneLineOf({ box, label }: Element, style: TextStyle): boolean {
+  const width = widthOf(label, style);
+  if (width === undefined || Math.round(box.height / style.lineHeight) !== 1) return false;
+  return width <= box.width * SLACK + TOLERANCE && box.width <= width + TOLERANCE;
+}
+
 function isChecked(element: Element, screen: Screen, design: Design): boolean {
   const { box, label, seen } = element;
   if (box.width < 1 || box.height < 1 || seen.state !== 'whole') return false;

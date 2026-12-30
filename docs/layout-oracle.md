@@ -210,7 +210,8 @@ The capture relies on parts of e2e that may change between versions, so check it
 when you upgrade. The adapter's README explains [which
 parts](../oracles/layout/adapter-agent-device/README.md#how-it-captures).
 
-For another source of UI, such as a browser or another test tool, [write an
+A prototype [reads web pages](../oracles/layout/adapter-dom/README.md). For
+another source of UI, such as another test tool, [write an
 adapter](../oracles/layout/core/README.md#write-an-adapter). The checks stay the
 same.
 

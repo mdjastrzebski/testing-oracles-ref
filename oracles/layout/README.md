@@ -10,7 +10,8 @@ e2e run → saved screens → UI trees → automatic checks + cart.layout.yaml �
 
 The cart, the catalog and the product page have a spec so far. Automatic checks run on every screen.
 
-It works on iOS and Android, with the same rules and the same spec files.
+It works on iOS and Android, with the same rules and the same spec files. A
+prototype reads web pages too.
 
 ## Packages
 
@@ -18,6 +19,7 @@ It works on iOS and Android, with the same rules and the same spec files.
 |---|---|---|
 | [`core`](core/README.md) | `@layout-oracle/core` | The UI tree format, the contract of the adapters, the checks, specs, waivers and reports |
 | [`adapter-agent-device`](adapter-agent-device/README.md) | `@layout-oracle/adapter-agent-device` | Saves the screens during an e2e run, and translates them to UI trees |
+| [`adapter-dom`](adapter-dom/README.md) | `@layout-oracle/adapter-dom` | A prototype: saves what a web page shows, through Playwright, and translates it to UI trees |
 | [`cli`](cli/README.md) | `@layout-oracle/cli` | The commands. It picks the adapter for a run |
 
 The core never imports an adapter, so a new source of UI needs only a new
@@ -181,6 +183,9 @@ texts, and their 22 pt passed for a smaller size, at which the text fits. The
 e2e tests therefore change the phone's own setting, also on iOS, and never start
 the app at a size of its own.
 
+A source that measures its texts, such as a browser, gives `textMetrics`. The
+check then compares what a text needs with what its box has, and needs no font.
+
 ### Findings carry data
 
 Each finding has a `message` for people and `data` with what the rule measured,
@@ -208,6 +213,10 @@ A spec's `background` leaves out what lies on top, such as the button on a bar.
 Only elements in full view are read. A text over a photo, under a bar or behind
 a sheet is skipped, and so is a disabled one, as in WCAG.
 
+A source that knows the exact colours and the size of a text gives them in
+`style`. Those count before the screenshot, and `contrast` and the colours of a
+spec then work without one.
+
 ## Design tokens
 
 `tokens.json` holds the app's colours for each scheme, its lengths and its text
@@ -234,7 +243,8 @@ bun run validate
 ```
 
 The screenshot shows whether the screen is in light or dark mode, so a rule
-with a colour covers both. Reports say "pt" for points on iOS and dp on Android.
+with a colour covers both. Reports say "pt" for points on iOS, dp on Android and
+CSS px on the web.
 
 ## What a screen shows of each element
 
@@ -272,7 +282,7 @@ translates](adapter-agent-device/README.md#how-it-translates).
 | Change fonts or what may be shortened | `design.yaml` |
 | Plant another bug | `planted.yaml`, next to the steps in [`docs/bugs.md`](../../docs/bugs.md) |
 | Change what counts as visible | `core/src/layout/screen.ts` |
-| Read more from a capture | `adapter-agent-device/src/translate.ts`, or `android.ts` for what Android does differently |
+| Read more from a capture | `adapter-agent-device/src/translate.ts`, or `android.ts` for what Android does differently. For a web page, `adapter-dom/src/` |
 | Check another source of UI | [A new adapter](core/README.md#write-an-adapter), and `cli/src/adapters.ts` |
 
 `adapter-agent-device/samples/` holds a few saved screens for the tests, and
@@ -285,7 +295,7 @@ bun run sample <run> "full cart" 18 cart-full-keyboard
 
 After a change to the adapter, `bun run sample` without arguments translates them
 again. The diff shows what the change does. `bun run test` runs the tests of all
-packages.
+packages. Those of `adapter-dom` need [a browser](adapter-dom/README.md#tests).
 
 ## Limits
 

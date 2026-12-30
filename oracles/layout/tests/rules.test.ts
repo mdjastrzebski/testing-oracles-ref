@@ -292,10 +292,47 @@ test('generic: a button below a screen that does not scroll', () => {
   const page: Parameters<typeof drawn>[number] = ['other', '', [0, 0, 402, 960]];
   assert.deepEqual(drawn(page, ['button', 'Pay', [16, 850, 370, 48], 1, 'pay']), ['off-screen: pay']);
   assert.deepEqual(drawn(page, ['button', 'Pay', [16, 900, 370, 48], 1, 'pay']), ['off-screen: pay']);
+  assert.deepEqual(drawn(page, ['button', 'Pay', [16, 900, 370, 48], 0, 'pay']), ['off-screen: pay'], 'iOS lists it next to the page');
+  assert.deepEqual(drawn(['navigation-bar', '', [0, 62, 402, 54]], ['other', '', [0, 116, 402, 850]], ['button', 'Pay', [16, 900, 370, 48], 2, 'pay']), ['off-screen: pay'], 'a page below its header');
+  assert.deepEqual(drawn(['button', 'Pay', [16, 850, 370, 48], 0, 'pay']), ['off-screen: pay'], 'cut, in no view');
   assert.deepEqual(drawn(['scroll-area', '', [0, 100, 402, 774]], ['button', 'Pay', [16, 900, 370, 48], 1, 'pay']), [], 'scrolling brings it in view');
-  assert.deepEqual(drawn(['other', '', [0, 874, 402, 300]], ['button', 'Close', [16, 900, 370, 48], 1, 'close']), [], 'a sheet that waits below the screen');
-  assert.deepEqual(drawn(['other', '', [0, 600, 402, 600]], ['button', 'Pay', [16, 1000, 370, 48], 1, 'pay']), [], 'a sheet that is partly open');
   assert.deepEqual(drawn(['other', '', [0, 840, 402, 60]], ['button', 'Pay', [16, 845, 370, 48], 1, 'pay']), ['off-screen: pay'], 'a row that is cut');
+});
+
+test('generic: what waits below the screen to slide in', () => {
+  const toast: Parameters<typeof drawn>[number] = ['text', 'Saved to your list', [16, 894, 370, 17]];
+  assert.deepEqual(drawn(['other', '', [0, 874, 402, 300]], ['button', 'Close', [16, 900, 370, 48], 1, 'close']), []);
+  assert.deepEqual(drawn(['other', '', [0, 0, 402, 874]], toast), [], 'iOS leaves out its view');
+  assert.deepEqual(drawn(toast, ['other', '', [16, 894, 370, 48], 0, 'toast']), [], 'iOS lists its view next to it');
+});
+
+test('generic: a sheet that is partly open', () => {
+  const pay = (y: number, parent: number): Parameters<typeof drawn>[number] => ['button', 'Pay', [16, y, 370, 48], parent, 'pay'];
+  for (const y of [850, 900]) {
+    assert.deepEqual(drawn(['other', '', [0, 600, 402, 600]], pay(y, 1)), []);
+    assert.deepEqual(drawn(['other', '', [0, 131, 402, 874]], pay(y, 1)), [], 'most of the way');
+    assert.deepEqual(drawn(['other', '', [0, 600, 402, 600], 0, 'sheet'], pay(y, 0)), [], 'iOS lists its content next to it');
+  }
+});
+
+test('generic: a system sheet ends at the bottom, and its content goes on below when it is partly open', () => {
+  const inSheet = (top: number, y: number, ...views: Parameters<typeof drawn>) =>
+    drawn(
+      ['window', '', [0, 0, 402, 874]],
+      ['other', '', [0, 0, 402, 874], 1],
+      ['other', '', [0, 0, 402, 874], 1],
+      ['other', 'dismiss popup', [-402, -874, 1206, 2622], 3, 'PopoverDismissRegion'],
+      ['other', '', [8, top, 386, 867 - top], 3],
+      ['button', 'Pay', [16, y, 370, 48], 5, 'pay'],
+      ...views,
+    );
+  assert.deepEqual(inSheet(438, 850), []);
+  assert.deepEqual(inSheet(438, 900), []);
+  assert.deepEqual(inSheet(62, 850), ['off-screen: pay'], 'it is open all the way');
+  assert.deepEqual(inSheet(62, 900), []);
+  assert.deepEqual(inSheet(62, 900, ['other', '', [8, 62, 386, 900], 5]), ['off-screen: pay'], 'its page goes on past the bottom');
+  // The same boxes in the page itself: a lower part that is too small for its content.
+  assert.deepEqual(drawn(['window', '', [0, 0, 402, 874]], ['other', '', [0, 0, 402, 874], 1], ['other', '', [0, 438, 402, 436], 2], ['button', 'Pay', [16, 850, 370, 48], 3, 'pay']), ['off-screen: pay']);
 });
 
 test('generic: a floating button over the last row', () => {

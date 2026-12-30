@@ -144,8 +144,8 @@ test('stuck-under-bar can be off but for some content or some bar', () => {
 });
 
 test('off-screen looks at the side and the bottom, each with the limit', () => {
-  const at = (box: number[], setting?: string) => {
-    const page: typeof MAP = [['other', '', [0, 0, 402, 874], 0, 'map'], ['button', 'Pay', box, 1, 'info']];
+  const at = (box: number[], setting?: string, height = 874) => {
+    const page: typeof MAP = [['other', '', [0, 0, 402, height], 0, 'map'], ['button', 'Pay', box, 1, 'info']];
     return checkOn(page, ...(setting ? [parse(`{ off-screen: { ${setting}, why: a } }`)] : [])).findings.map(({ message }) => message);
   };
   const corner = [304, 850, 100, 50];
@@ -153,7 +153,7 @@ test('off-screen looks at the side and the bottom, each with the limit', () => {
   assert.deepEqual(at(corner, 'allow: 5'), ['info runs 26 pt past the bottom of the screen']);
   assert.deepEqual(at(corner, 'allow: 26'), []);
   assert.deepEqual(at([410, 100, 40, 40], 'allow: 50'), ['info runs 48 pt past the side of the screen'], 'completely out of view');
-  assert.deepEqual(at([100, 880, 40, 40], 'allow: 50'), ['info runs 46 pt past the bottom of the screen'], 'completely out of view');
+  assert.deepEqual(at([100, 880, 40, 40], 'allow: 50', 1000), ['info runs 46 pt past the bottom of the screen'], 'completely out of view');
   // Half a point is ignored, unless the spec allows nothing.
   for (const [box, edge] of [[[302.5, 100, 100, 50], 'side'], [[100, 824.5, 100, 50], 'bottom']] as const) {
     assert.deepEqual(at([...box]), []);

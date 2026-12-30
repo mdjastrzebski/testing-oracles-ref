@@ -80,7 +80,7 @@ them. This is what each one reports and allows:
 
 | Check | Reports | Allows |
 |---|---|---|
-| `off-screen` | Text or a control past the side or the bottom of the screen | Content that scrolls there. A sheet that is partly open, or waits below the screen |
+| `off-screen` | Text or a control past the side or the bottom of the screen | Content that scrolls there. On iOS, a sheet that is partly open, and what waits below the screen (see [Limits](#limits)) |
 | `overlap` | Texts or controls drawn over each other | A count, such as 3 or 99+, on the corner of a control |
 | `touch-target` | A control under 24 × 24 pt | The unnamed clear button that iOS draws inside a text field |
 | `under-keyboard` | The keyboard over the field being typed in | A field that the test scrolled away from |
@@ -309,10 +309,17 @@ bun run sample <run> "full cart" 18 cart-full-keyboard
   before its next action, as the screen is only saved after that scroll.
 - Runs saved before captures told about scrolls are checked as if there were
   none, so `under-keyboard` can give false alarms there.
-- What is below the screen in a tall container that starts in the lower three
-  quarters of it is not reported, as a sheet that can be dragged up looks the same.
+- On iOS, content that is cut by the bottom of the screen is not reported in a
+  view that is at least a quarter as tall as the screen, goes on past the bottom
+  and starts more than a tenth of the way down, but not right below the header:
+  a sheet that can be dragged up looks the same. Neither is any content in a
+  system sheet that is not open all the way.
+- On iOS, content that is completely below the screen is only reported when its
+  page goes on past the bottom too. Else it looks the same as a message or a
+  button that waits there to slide in.
 - On Android, what runs past the left side is not seen: it is reported at 0.
-  Content past the bottom is only seen when it is completely below the screen.
+  Content past the bottom is only seen when it is completely below the screen,
+  and is then also reported in a sheet that is partly open.
 - On Android, e2e fills fields without opening the keyboard, so
   `under-keyboard` is not checked there.
 - Long content that starts under the header is not seen, as it looks the same as

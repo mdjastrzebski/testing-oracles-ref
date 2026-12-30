@@ -445,19 +445,59 @@ function pastTheSide(screen: Screen, element: Element): Visibility['offScreen'] 
   return past > ROUNDING ? { past } : undefined;
 }
 
+/** How far down a page can start, as a part of the height: below the status bar. Lower than that, it may be a sheet. */
+const PAGE_TOP = 0.1;
+
 /**
- * Whether an element that does not scroll reaches past the bottom of the screen. When its container is completely below
- * the screen too, it is most likely a sheet or a message that waits there to slide in. Below the edge of a sheet that is
- * partly open there is more to drag up: that is a tall view that starts well below the top and goes on past the bottom. A trimmed box that ends at the
- * bottom edge may just as well be a bar, so there only what is completely below counts.
+ * Whether an element that does not scroll reaches past the bottom of the screen. Not in a sheet that is partly open, as
+ * there is more to drag up. One that is completely below may wait there to slide in, so it only counts in a page that
+ * goes on past the bottom too. A trimmed box that ends at the bottom edge may just as well be a bar, so there only what
+ * is completely below counts, unless its parent is too.
  */
-function pastTheBottom(screen: Screen, { box, parent, scroller }: Element): Visibility['offBottom'] {
+function pastTheBottom(screen: Screen, element: Element): Visibility['offBottom'] {
+  const { box, parent, scroller } = element;
   const edge = bottom(screen.box);
-  const quarter = screen.box.height / 4;
-  for (let e = parent; e; e = e.parent) if (e.box.y >= screen.box.y + quarter && e.box.height >= quarter && bottom(e.box) > edge + 1) return undefined;
-  if (scroller || (parent && (isEmpty(parent.box) || parent.box.y >= edge - 1))) return undefined;
-  if (screen.trimmed) return box.width > 0 && box.height <= 0 && box.y >= edge ? { past: box.y - edge } : undefined;
-  return !isEmpty(box) && bottom(box) - edge > ROUNDING ? { past: bottom(box) - edge } : undefined;
+  if (scroller || (parent && isEmpty(parent.box))) return undefined;
+  if (screen.trimmed) return box.width > 0 && box.height <= 0 && box.y >= edge && !(parent && parent.box.y >= edge - 1) ? { past: box.y - edge } : undefined;
+  const past = bottom(box) - edge;
+  if (isEmpty(box) || past <= ROUNDING || inPartlyOpenSheet(screen, element)) return undefined;
+
+  const holders = holdersOf(screen, element).filter((holder) => bottom(holder.box) > edge + 1);
+  if (holders.some((holder) => !startsAsPage(screen, holder) && holder.box.height >= screen.box.height / 4)) return undefined;
+  // What closes a system sheet when tapped starts far above the screen, so it is no page.
+  const inPage = holders.some((holder) => startsAsPage(screen, holder) && holder.box.y >= screen.box.y - 1 && bottom(box) <= bottom(holder.box) + 1);
+  return box.y < edge - 1 || inPage ? { past } : undefined;
+}
+
+/** Whether a view starts where a page does: at the top of the screen, or right below its header. */
+function startsAsPage(screen: Screen, view: Element): boolean {
+  const header = headerOf(screen, view);
+  return view.box.y < screen.box.y + screen.box.height * PAGE_TOP || (header !== undefined && Math.abs(view.box.y - bottom(header)) <= 1);
+}
+
+/**
+ * Whether an element is in a system sheet that is not open all the way. Such a sheet ends at the bottom of the screen or
+ * just above it, while its content goes on below. iOS adds it to the window, after the branch of the page.
+ */
+function inPartlyOpenSheet(screen: Screen, element: Element): boolean {
+  let sheet: Element | undefined;
+  for (let e = element.parent; e?.parent; e = e.parent) {
+    if (e.box.y > screen.box.y + 1) sheet = e;
+    const { parent } = e;
+    if (parent.kind === 'window') return sheet !== undefined && !startsAsPage(screen, sheet) && screen.elements.find((other) => other.parent === parent) !== e;
+  }
+  return false;
+}
+
+/** The views an element is drawn in: its parents, and plain views around it, as iOS lists what is in those next to them. */
+function holdersOf(screen: Screen, element: Element): Element[] {
+  const { box } = element;
+  return screen.elements.filter(
+    (other) =>
+      isAncestor(other, element) ||
+      (other !== element && other.kind === 'other' && other.parent && isAncestor(other.parent, element) &&
+        box.x >= other.box.x - 1 && box.y >= other.box.y - 1 && right(box) <= right(other.box) + 1 && bottom(box) <= bottom(other.box) + 1),
+  );
 }
 
 const scrollViewName = (view: Element) => (view.id ? `scroll view ${view.id}` : 'a scroll view');

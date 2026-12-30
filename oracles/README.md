@@ -44,7 +44,9 @@ says nothing about an oracle.
 
 1. Pick one quality, and plant bugs that break it while the tests stay green.
    List them in [`docs/bugs.md`](../docs/bugs.md).
-2. Create `oracles/<name>/`. It becomes a workspace of its own.
+2. Create `oracles/<name>/`, and list its packages under `workspaces` in the
+   root `package.json`. An oracle about what is on the screen can read the same
+   [UI trees](layout/core/README.md) as the layout oracle.
 3. Collect what you need during an e2e run, and judge it afterwards. The layout
    oracle saves screens first, so a new rule can be tried on old runs in
    seconds.

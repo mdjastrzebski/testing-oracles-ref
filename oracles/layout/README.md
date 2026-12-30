@@ -5,12 +5,28 @@ tests stay unchanged and green. It is deterministic: no model and no baseline
 images. Screenshots are only read for colours.
 
 ```
-e2e run → saved screens → automatic checks + cart.layout.yaml → findings
+e2e run → saved screens → UI trees → automatic checks + cart.layout.yaml → findings
 ```
 
 The cart, the catalog and the product page have a spec so far. Automatic checks run on every screen.
 
 It works on iOS and Android, with the same rules and the same spec files.
+
+## Packages
+
+| Folder | Package | What it does |
+|---|---|---|
+| [`core`](core/README.md) | `@layout-oracle/core` | The UI tree format, the contract of the adapters, the checks, specs, waivers and reports |
+| [`adapter-agent-device`](adapter-agent-device/README.md) | `@layout-oracle/adapter-agent-device` | Saves the screens during an e2e run, and translates them to UI trees |
+| [`cli`](cli/README.md) | `@layout-oracle/cli` | The commands. It picks the adapter for a run |
+
+The core never imports an adapter, so a new source of UI needs only a new
+adapter. A test fails when an import breaks this. The packages are private for
+now.
+
+The rest of this folder is the shop's own: `specs/`, `design.yaml`,
+`tokens.json`, `fonts/`, `waivers.yaml` and `planted.yaml`. Its `package.json`
+only has the scripts below, which start the CLI here.
 
 ## Use
 
@@ -31,6 +47,14 @@ adds it to the summary of each run, and to the pull request as a comment:
 
 ```bash
 bun run --silent detection <run with bugs> <run without> > report.md   # here
+```
+
+`translate` only does the first step, and writes the UI trees of a run to its
+`ui-tree/`, to look at what the checks read. Every command that checks a run
+translates it first, so a better adapter can be tried on old runs:
+
+```bash
+bun run translate ../../e2e/.e2e/layout/my-run   # here
 ```
 
 `planted.yaml` says which finding proves each bug. Any other finding doesn't
@@ -74,9 +98,10 @@ there, and the page lists it under "waived".
 
 ## Automatic checks
 
-`src/rules/`, listed in `automatic.ts`. They hold for any app, so they never name
-an element. [Automatic checks and spec checks](../../docs/checks.md) introduces
-them. This is what each one reports and allows:
+`core/src/layout/rules/`, listed in `automatic.ts`. They hold for any app, so
+they never name an element. [Automatic checks and spec
+checks](../../docs/checks.md) introduces them. This is what each one reports and
+allows:
 
 | Check | Reports | Allows |
 |---|---|---|
@@ -90,8 +115,8 @@ them. This is what each one reports and allows:
 | `contrast` | Text, also in a field or as its hint, with a contrast under 4.5:1 | 3:1 for large text, and for what is inside a button on iOS. Anything that is disabled |
 
 A spec file can [turn a check off or change its
-limit](../../docs/layout-format.md#automatic). `src/settings.ts` runs such a check
-with and without the setting, to list what the setting held back.
+limit](../../docs/layout-format.md#automatic). `core/src/layout/settings.ts` runs
+such a check with and without the setting, to list what the setting held back.
 
 Large text is 24 pt, or 18.66 pt in bold, as in WCAG, before the phone's text
 size setting. A capture doesn't say the
@@ -107,7 +132,7 @@ around it. That exception would allow the planted 20 pt "−" button, which is h
 to tap.
 
 On iOS, the keyboard's reported frame starts 16 pt below the rounded top that
-people see, unless it shows suggestions. `src/screen.ts` adds that part.
+people see, unless it shows suggestions. The adapter adds that part.
 
 Content passes under bars while it scrolls, so `stuck-under-bar` only looks at
 the two places where scrolling can't help: content too short to scroll, and
@@ -132,15 +157,6 @@ On iOS, `ios-app-label` in `design.yaml` names the app as it appears on the
 root Application node. If the root names another app, the report lists a gap
 for that step. Captures without a root label are still checked. Omit the
 setting to check all iOS captures. Android uses each node's bundle id.
-
-The keyboard is not part of the app. Besides its letter keys, iOS has a globe
-and a microphone key (listed twice) that slide over the tab bar. They are
-Buttons in a branch next to the one that holds the `Keyboard`, and they carry
-the phone's language, so they are found by place: the whole branch up to the
-highest ancestor of the `Keyboard` that lies in the lower three quarters of the
-screen is left out. A branch that is as tall as the screen, or that holds a
-field, a label or a button outside that area, is never taken, so the app's own
-window and tab bar are still checked with the keyboard open.
 
 ### How `text-fit` knows what a text needs
 
@@ -220,28 +236,9 @@ bun run validate
 The screenshot shows whether the screen is in light or dark mode, so a rule
 with a colour covers both. Reports say "pt" for points on iOS and dp on Android.
 
-## How it captures
+## What a screen shows of each element
 
-`withLayoutCapture` wraps the e2e engine in `e2e.config.ts`. It reads the
-screen before every action except scrolling, and at the end of each test. The
-one scroll it does read the screen before is e2e's `scrollIntoView`, when no
-swipe came first: e2e sends it even when nothing has to move. It
-first waits until the screen has held still for half a second, as iOS reports
-leftovers of the previous screen until an animation ends.
-
-- It takes its own captures, in agent-device's `raw` mode. e2e's captures trim
-  every box to its visible part, so content that runs off-screen looks fine.
-- A capture makes agent-device forget the element e2e was about to act on, so
-  the wrapper answers `NODE_STALE` once and e2e finds it again.
-- Captures keep everything agent-device reports, so a better rule or screen
-  model can be tried on old runs.
-
-- Android captures are rewritten to look like iOS ones (`src/android.ts`): only
-  the app's own nodes, boxes in dp, the same kinds.
-
-### What a capture shows of each element
-
-`src/screen.ts` works out once per screen what the capture shows of every
+`core/src/layout/screen.ts` works out once per screen what it shows of every
 element, so each rule judges it the same way:
 
 | Field | Values |
@@ -259,42 +256,36 @@ container, or a start or end edge that a sideways cut moved past the others.
 Such a finding stands, and a pass is not complete. Reports group what was not
 checked by cause.
 
-All that the oracle knows about how a platform reports boxes is in this step.
-Rules never ask which platform a screen is from.
-
-### Android trims boxes
-
-Android reports only the visible part of a box, so an element never reaches
-past the screen. What gives it away instead:
-
-| Where the element is | What is left of its box |
-|---|---|
-| Completely past the right side | Its position, with no width |
-| Partly past the right side | It ends exactly at the edge |
-| Cut by its card | A sliver, which `touch-target` finds when under 24 |
-| Partly scrolled away | It ends where the scroll view does, which says it has more to scroll to. Its size is then not checked |
-
-This depends on `context.unstable_raw` and on how engines are put together in
-e2e 0.27 and `@e2e-dev/mobile` 0.14. Check it when upgrading either.
+How a platform reports boxes is only known in the adapter, which turns it into
+facts in the [UI tree](core/README.md). Rules never ask which platform a screen
+is from. Only the fonts and the text size depend on it. The adapter's README says
+[how it captures](adapter-agent-device/README.md#how-it-captures) and [how it
+translates](adapter-agent-device/README.md#how-it-translates).
 
 ## Changing it
 
 | To | Change |
 |---|---|
-| Add a check for all screens | `src/rules/generic.ts`, and `LIMITS` in `src/spec.ts` if a spec may change its limit |
-| Add a check for spec files | `src/rules/relations.ts`, then `src/spec.ts` to read it and `src/spec-rules.ts` to run it |
+| Add a check for all screens | `core/src/layout/rules/generic.ts`, and `LIMITS` in `spec.ts` if a spec may change its limit |
+| Add a check for spec files | `core/src/layout/rules/relations.ts`, then `spec.ts` to read it and `spec-rules.ts` to run it |
 | Change text styles, colours or lengths | The app's tokens, then `bun run --cwd apps/shop export-tokens` |
 | Change fonts or what may be shortened | `design.yaml` |
 | Plant another bug | `planted.yaml`, next to the steps in [`docs/bugs.md`](../../docs/bugs.md) |
-| Read more from a capture, or change what counts as visible | `src/screen.ts`, or `src/android.ts` for what Android does differently |
+| Change what counts as visible | `core/src/layout/screen.ts` |
+| Read more from a capture | `adapter-agent-device/src/translate.ts`, or `android.ts` for what Android does differently |
+| Check another source of UI | [A new adapter](core/README.md#write-an-adapter), and `cli/src/adapters.ts` |
 
-`samples/` holds a few saved screens for the rule tests. They are not a
-baseline: the app is never compared with them. Add one for every false alarm
-or missed bug:
+`adapter-agent-device/samples/` holds a few saved screens for the tests, and
+`core/samples/` their UI trees. They are not a baseline: the app is never
+compared with them. Add one for every false alarm or missed bug:
 
 ```bash
 bun run sample <run> "full cart" 18 cart-full-keyboard
 ```
+
+After a change to the adapter, `bun run sample` without arguments translates them
+again. The diff shows what the change does. `bun run test` runs the tests of all
+packages.
 
 ## Limits
 

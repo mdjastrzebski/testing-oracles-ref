@@ -191,8 +191,9 @@ The reference has the [complete list of limits](../oracles/layout/README.md#limi
 
 ## Use it in your own app
 
-The oracle is not a published package. You can copy `oracles/layout`
-and adapt it, if your app has e2e mobile tests:
+The oracle is not published yet. You can copy `oracles/layout` and adapt it, if
+your app has e2e mobile tests. Its packages, `core`, `adapter-agent-device` and
+`cli`, know nothing of the shop. The files next to them are the shop's own:
 
 1. Wrap the engine and add the reporter, as in
    [`e2e.config.ts`](../e2e/e2e.config.ts).
@@ -205,9 +206,13 @@ and adapt it, if your app has e2e mobile tests:
 3. Replace the files in `specs/` with your own. Begin with none: the automatic
    checks already run.
 
-It relies on parts of e2e that may change between versions, so check it when
-you upgrade. The reference explains [which
-parts](../oracles/layout/README.md#how-it-captures).
+The capture relies on parts of e2e that may change between versions, so check it
+when you upgrade. The adapter's README explains [which
+parts](../oracles/layout/adapter-agent-device/README.md#how-it-captures).
+
+For another source of UI, such as a browser or another test tool, [write an
+adapter](../oracles/layout/core/README.md#write-an-adapter). The checks stay the
+same.
 
 ## Next
 

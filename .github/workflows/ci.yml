@@ -34,6 +34,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
+      # The tests of every package in oracles/layout.
       - run: bun run --cwd oracles/layout test
       # The layout oracle reads the design tokens from a committed copy. It fails when the copy is behind the app.
       - run: bun run --cwd apps/shop export-tokens --check

@@ -237,8 +237,14 @@ const TABLE_ROWS = 3;
 /** Units of money that are neither a symbol nor a code. */
 const CURRENCY = /\d\s*(zł|kr|Kč|Ft|lei)(?!\p{L})/u;
 
+/** The codes of currencies, such as PLN. */
+const CODES = new Set(Intl.supportedValuesOf('currency'));
+
+/** Whether a text has the code of a currency right before or after a number. Other capitals, as in "12 MAR 2026", are no money. */
+const hasCode = (label: string) => [...label.matchAll(/\b([A-Z]{3})\s?[-−]?\d|\d\s?([A-Z]{3})\b/g)].some(([, before, after]) => CODES.has((before ?? after)!));
+
 /** An amount of money, such as "$12.50", "PLN 7" or "1.234,50 zł". Values of other kinds, such as a name after "Name:", need not line up. */
-const isAmount = ({ label }: Element) => /\d/.test(label) && (CURRENCY.test(label) || /\p{Sc}|\b[A-Z]{3}\b/u.test(label) || /\d[.,]\d{2}(?![.,]?\d)/.test(label));
+const isAmount = ({ label }: Element) => /\d/.test(label) && (CURRENCY.test(label) || /\p{Sc}/u.test(label) || hasCode(label) || /\d[.,]\d{2}(?![.,]?\d)/.test(label));
 
 const alignedValues: Rule = {
   name: 'ragged-values',

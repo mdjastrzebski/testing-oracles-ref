@@ -275,6 +275,8 @@ test('generic: only amounts have to line up', () => {
     drawn(...values.flatMap(([label, value], i): Parameters<typeof drawn> => [['text', label, [16, 100 + i * 24, label.length * 8, 20]], ['text', value, [24 + label.length * 8, 100 + i * 24, value.length * 8, 20]]]));
   assert.deepEqual(rows(['Name:', 'Ann'], ['Email address:', 'ann@example.com'], ['City:', 'Berlin']), []);
   assert.deepEqual(rows(['Ordered', '30.12.2026'], ['Order number', '1042'], ['Items', '3']), []);
+  assert.deepEqual(rows(['Departs', '12 MAR 2026'], ['Returns on', '3 APR 2026'], ['Gate', 'ABC B12']), []);
+  assert.deepEqual(rows(['Subtotal', 'PLN 7'], ['Shipping cost', '120 EUR'], ['Sum', 'USD 1200']).length, 1);
   assert.deepEqual(rows(['Subtotal', '$120.00'], ['Shipping', 'Free'], ['Total amount', '$120.00']), ['ragged-values: text "Subtotal", text "Shipping", text "Total amount"']);
   assert.deepEqual(rows(['Zwischensumme', '1.234,50 zł'], ['Versand', 'PLN 7'], ['Summe', '1.241,50 zł']).length, 1);
   assert.deepEqual(rows(['Delsumma', '100 kr'], ['Frakt', '20 kr'], ['Att betala', '120 kr']).length, 1);

@@ -179,6 +179,20 @@ test('a false alarm fails', () => {
   assert.match(page, /### ❌ False alarms: 1/);
 });
 
+test('a spec error fails, in either run, even with every bug found', () => {
+  const withErrors = ({ info, report }: CheckedRun, ...specErrors: string[]): CheckedRun => ({ info, report: { ...report, specErrors } });
+  const bugs = run([overlap, tiny], all);
+  const { page, ok } = renderDetection(withErrors(bugs, 'cart: one', 'cart: <two>'), withErrors(run([]), 'cart: one', 'cart: three'), planted);
+  assert.ok(!ok);
+  assert.equal(titleOf(page), '## ✅ Tests: 1 of 1 passed · 🎯 Layout oracle: 2 of 2 bugs found · ❌ 3 spec errors');
+  assert.match(page, /### ❌ Spec errors: 3\n/);
+  assert.match(page, /- cart: one \(both runs\)\n- cart: &#60;two&#62; \(with bugs\)\n- cart: three \(without bugs\)/);
+
+  assert.ok(!renderDetection(withErrors(bugs, 'cart: one'), run([]), planted).ok);
+  assert.ok(!renderDetection(bugs, withErrors(run([]), 'cart: one'), planted).ok);
+  assert.doesNotMatch(renderDetection(bugs, run([]), planted).page, /spec error/i);
+});
+
 test('a failed or missing test fails, in either run', () => {
   const failed = { tests: { a: { title: '[P0] buy', file: 'buy.e2e.ts', status: 'failed', durationMs: 1, error: 'no button' } } };
   const { page, ok } = renderDetection(run([overlap, tiny], all, failed), run([]), planted);

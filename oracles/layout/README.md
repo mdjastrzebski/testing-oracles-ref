@@ -35,7 +35,7 @@ bun run --silent detection <run with bugs> <run without> > report.md   # here
 
 `planted.yaml` says which finding proves each bug. Any other finding doesn't
 count, so a bug is never found by accident. It fails when a test failed, a bug
-was missed or there is a false alarm.
+was missed, there is a false alarm or either run has a spec error.
 
 `report` writes the tests and the findings of one run as a Markdown page:
 
@@ -48,7 +48,7 @@ a text are one problem, such as the prices of all product cards. The number in
 the Layout column is how many problems that test came across, so one problem
 can count for many tests.
 
-`check` and `report` fail when there are findings. `report` also fails when no
+`check` and `report` fail when there are findings or spec errors. `report` also fails when no
 screen was checked. Both list what they could **not** check, such as an id that
 never appeared or a screen that never stopped moving. Those are never counted as
 passes.

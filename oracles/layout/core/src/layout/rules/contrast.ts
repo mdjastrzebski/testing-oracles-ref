@@ -1,6 +1,6 @@
 import type { UiRole } from '../../ui-tree/index.ts';
 
-import { colorsIn, contrast, hex, withoutEdges } from '../colors.ts';
+import { colorsIn, contrast, exactColors, hex, withoutEdges } from '../colors.ts';
 import { isControl, isDisabled, isText, nameOf, type Element, type Screen } from '../screen.ts';
 import type { Design } from '../design.ts';
 import type { TextStyle } from '../text.ts';
@@ -16,16 +16,18 @@ const LARGE = 3;
  * What WCAG calls large: 18 pt, or 14 pt in bold, in the points of print. On a phone's screen that is 24 and 18.66.
  * It is about the size in the design, so what the phone's text size setting adds does not count.
  */
-const isLarge = ({ fontSize, widen = 1, bold }: TextStyle) => fontSize / widen >= (bold ? 18.66 : 24);
+const isLarge = ({ fontSize, widen = 1, bold }: Pick<TextStyle, 'fontSize' | 'widen' | 'bold'>) => fontSize / widen >= (bold ? 18.66 : 24);
 
 const FIELDS = new Set<UiRole>(['text-field']);
 
-/** Texts that are hard to read on their background. */
+/**
+ * Texts that are hard to read on their background. The exact colours and size of a text count where its source gives
+ * them. Else the colours are those of the screenshot, and the size is worked out from the design.
+ */
 export const readable = (design: Design): Rule => ({
   name: 'contrast',
   check(screen: Screen, limits = DEFAULTS) {
     const { pixels } = screen;
-    if (!pixels) return { findings: [], notChecked: 'the capture has no screenshot' };
     const findings: Finding[] = [];
     let checked = false;
     let unsized = false;
@@ -36,13 +38,15 @@ export const readable = (design: Design): Rule => ({
       const least = usual && limits.enabled(element) ? limits.limit(usual, element) : undefined;
       // WCAG leaves out what is disabled.
       if (!least || isDisabled(element) || element.seen.state !== 'whole') continue;
-      const colors = colorsIn(pixels, isControl(element) ? withoutEdges(element.box) : element.box);
-      // A field in one colour is an empty one without a hint.
-      if (!colors || (!colors.text && !isText(element))) continue;
-      const { background, text = background } = colors;
+      const exact = exactColors(element.style);
+      const read = pixels && (exact.background === undefined || exact.text === undefined) ? colorsIn(pixels, isControl(element) ? withoutEdges(element.box) : element.box) : undefined;
+      const background = exact.background ?? read?.background;
+      // A text in one colour can't be read. A field in one colour is an empty one without a hint.
+      const text = exact.text ?? read?.text ?? (isText(element) ? read?.background : undefined);
+      if (background === undefined || text === undefined) continue;
       const ratio = contrast(background, text);
       // Without a style to compare with, the text may be a large one, for which this is enough.
-      if (isText(element) && !sized && ratio >= LARGE && ratio < TEXT) {
+      if (isText(element) && !sized && element.style?.fontSize === undefined && ratio >= LARGE && ratio < TEXT) {
         unsized = true;
         continue;
       }
@@ -56,6 +60,7 @@ export const readable = (design: Design): Rule => ({
         data: { text: hex(text), background: hex(background), ratio: Math.round(ratio * 100) / 100, min: least },
       });
     }
+    if (!checked && !unsized && !pixels) return { findings, notChecked: 'the capture has no screenshot' };
     return checked ? { findings } : { findings, notChecked: unsized ? 'the size of the text is unknown, and only a large one is easy to read in these colours' : 'no text was in full view on a plain background' };
   },
 });
@@ -65,7 +70,9 @@ function leastFor(screen: Screen, element: Element, stylesFor: (element: Element
   if (isText(element)) {
     // Symbols such as "♥" are not text.
     if (!/[\p{L}\p{N}]/u.test(element.label)) return undefined;
-    // A capture does not say the style, and padding makes the box of a small text as high as that of a large one.
+    const { fontSize, fontWeight = 400 } = element.style ?? {};
+    if (fontSize !== undefined) return isLarge({ fontSize, widen: screen.textScale ?? 1, bold: fontWeight >= 700 }) ? LARGE : TEXT;
+    // Most captures do not say the style, and padding makes the box of a small text as high as that of a large one.
     // So unless the box is just the size of the text in a large style, the text is held to the limit for a small one.
     // A style is not one of the text's when the box holds more of its lines than the text wraps to.
     const styles = stylesFor(element).filter((style) => canFillLines(element, style));

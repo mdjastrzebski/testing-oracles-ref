@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { PNG } from 'pngjs';
+
+import { checkTree, type Design, type Size, type Spec, type TreeReport, type UiNode, type UiStyle } from '../src/index.ts';
+import { parseSpec } from '../src/layout/spec.ts';
+import { design } from './helpers.ts';
+
+/** A screen with these elements, from a source for which the design has no font. */
+const checked = (nodes: UiNode[], options: { design?: Design; screenshot?: string; specs?: Spec[] } = {}) =>
+  checkTree({ platform: 'web', root: { role: 'group', rect: { x: 0, y: 0, width: 402, height: 874 }, children: nodes } }, { design, ...options });
+const label = (more: Partial<UiNode>): UiNode => ({ role: 'text', testId: 'label', text: 'Delivery to your door', rect: { x: 16, y: 100, width: 60, height: 20 }, ...more });
+
+const found = ({ findings }: TreeReport, rule: string) => findings.filter((finding) => finding.rule === rule);
+const why = ({ notChecked }: TreeReport, rule: string) => notChecked.find((one) => one.rule === rule)?.reason;
+
+/** Runs a test with a screenshot in one colour, with a bar of another across each text. */
+function withPicture(background: number, bar: number, use: (screenshot: string) => void) {
+  const dir = mkdtempSync(join(tmpdir(), 'layout-exact-'));
+  try {
+    const image = new PNG({ width: 402, height: 874 });
+    for (let at = 0; at < 402 * 874; at++) {
+      const color = Math.floor(at / 402) % 20 < 4 ? bar : background;
+      image.data.set([color >> 16, (color >> 8) & 255, color & 255, 255], at * 4);
+    }
+    const screenshot = join(dir, 'screen.png');
+    writeFileSync(screenshot, PNG.sync.write(image));
+    use(screenshot);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const measured = (required: Size, available: Size) => label({ textMetrics: { required, available } });
+
+test('text-fit: a text that was measured needs no font', () => {
+  const wide = checked([measured({ width: 140, height: 20 }, { width: 60, height: 20 })]);
+  assert.deepEqual(found(wide, 'text-fit').map(({ message, data }) => ({ message, data })), [
+    { message: 'label is cut off: it is 140 pt wide, in a box of 60 pt', data: { width: 140, boxWidth: 60, height: 20, boxHeight: 20 } },
+  ]);
+  const high = checked([measured({ width: 60, height: 60 }, { width: 60, height: 40 })]);
+  assert.match(found(high, 'text-fit')[0]!.message, /it is 60 pt high, in a box of 40 pt/);
+  for (const available of [{ width: 140, height: 20 }, { width: 139, height: 19 }]) {
+    const fits = checked([measured({ width: 140, height: 20 }, available)]);
+    assert.deepEqual([found(fits, 'text-fit'), why(fits, 'text-fit')], [[], undefined]);
+  }
+});
+
+test('text-fit: a text without a measure still needs a font, and a measured one that is covered was not checked', () => {
+  assert.match(why(checked([label({})]), 'text-fit')!, /no font for web/);
+  const covered = checked([{ ...measured({ width: 140, height: 20 }, { width: 60, height: 20 }), coveredBy: ['a sheet'] }]);
+  assert.deepEqual([found(covered, 'text-fit'), why(covered, 'text-fit')], [[], 'no text was whole: completely in view, and not covered']);
+});
+
+test('text-fit: a measured text that may be shortened has to show the lines it keeps', () => {
+  const cut = (height: number, lines: number) =>
+    found(checked([{ ...measured({ width: 60, height: 60 }, { width: 60, height }), style: { fontSize: 15 } }], { design: { ...design, mayShorten: () => lines } }), 'text-fit').length;
+  assert.deepEqual([cut(40, 2), cut(20, 2), cut(20, 1)], [0, 1, 0]);
+});
+
+const contrastOf = (style: UiStyle, screenshot?: string) => {
+  const report = checked([label({ style })], screenshot ? { screenshot } : {});
+  return { data: found(report, 'contrast')[0]?.data, why: why(report, 'contrast') };
+};
+
+test('contrast: exact colours need no screenshot, and the exact size says what is large', () => {
+  const grey = { color: '#888888', backgroundColor: '#FFFFFF' };
+  assert.deepEqual(contrastOf({ ...grey, fontSize: 16 }).data, { text: '#888888', background: '#FFFFFF', ratio: 3.54, min: 4.5 });
+  assert.deepEqual(contrastOf({ ...grey, fontSize: 24 }), { data: undefined, why: undefined });
+  assert.deepEqual(contrastOf({ ...grey, fontSize: 19, fontWeight: 700 }), { data: undefined, why: undefined });
+  assert.ok(contrastOf({ ...grey, fontSize: 19, fontWeight: 600 }).data);
+  // Without a size, only a contrast that is too low for any text counts.
+  assert.match(contrastOf(grey).why!, /size of the text is unknown/);
+  assert.equal(contrastOf({ color: '#888888', fontSize: 16 }).why, 'the capture has no screenshot');
+});
+
+test('contrast: an exact colour wins over the screenshot, which gives what is missing', () => {
+  withPicture(0xffffff, 0xbbbbbb, (screenshot) => {
+    assert.ok(contrastOf({ fontSize: 16 }, screenshot).data);
+    assert.equal(contrastOf({ color: '#222222', fontSize: 16 }, screenshot).data, undefined);
+    assert.deepEqual(contrastOf({ backgroundColor: '#EEEEEE', fontSize: 16 }, screenshot).data, { text: '#BBBBBB', background: '#EEEEEE', ratio: 1.65, min: 4.5 });
+  });
+});
+
+test('a spec reads the exact colour of an element, and else the screenshot', () => {
+  const rules = `version: 0\nname: s\nprecondition: { visible: $pay }\nelements:\n  $pay: { test-id: "pay" }\nrules:\n  r: { expect: $pay, background: color.primary }\n`;
+  const specs = [parseSpec(rules, 's.layout.yaml', design)];
+  const rule = 's/r (background)';
+  const pay = (backgroundColor?: string, { page = '#F7F7F8', screenshot }: { page?: string; screenshot?: string } = {}) => {
+    const rect = { x: 0, y: 200, width: 402, height: 400 };
+    const button: UiNode = { role: 'button', testId: 'pay', rect: { x: 16, y: 300, width: 370, height: 50 }, ...(backgroundColor ? { style: { backgroundColor } } : {}) };
+    const report = checked([{ role: 'group', rect, ...(backgroundColor ? { style: { backgroundColor: page } } : {}), children: [button] }], { specs, ...(screenshot ? { screenshot } : {}) });
+    return found(report, rule)[0]?.data.measured ?? why(report, rule);
+  };
+  assert.equal(pay('#1E5CFA'), undefined);
+  assert.equal(pay('#2E7D32'), '#2E7D32');
+  // Without a screenshot, the exact colours of the screen tell its scheme.
+  assert.equal(pay('#6E95FF', { page: '#0E0E11' }), undefined);
+  assert.equal(pay('#1E5CFA', { page: '#0E0E11' }), '#1E5CFA');
+  assert.equal(pay(), 'the capture has no screenshot');
+  withPicture(0xc62828, 0xc62828, (screenshot) => {
+    assert.equal(pay('#1E5CFA', { screenshot }), undefined);
+    assert.equal(pay(undefined, { screenshot }), '#C62828');
+  });
+});

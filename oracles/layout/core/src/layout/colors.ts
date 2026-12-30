@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 
-import type { Rect } from '../ui-tree/index.ts';
+import type { Rect, UiStyle } from '../ui-tree/index.ts';
 
 /** `0xRRGGBB`. */
 export type Color = number;
@@ -58,6 +58,17 @@ export function colorsIn(pixels: Pixels, box: Rect, except?: Rect[]): { backgrou
   return { background: background[0], ...(rest[0] ? { text: rest[0][0] } : {}) };
 }
 
+/** The colours that the source of an element knows. They count before what a screenshot shows. */
+export const exactColors = ({ color, backgroundColor }: UiStyle = {}): { background?: Color; text?: Color } => ({
+  ...(backgroundColor ? { background: parseHex(backgroundColor) } : {}),
+  ...(color ? { text: parseHex(color) } : {}),
+});
+
+/** The exact colours of a screen as a picture of it, to tell its scheme without a screenshot. Each one counts for the whole box of its element. */
+export const painted = (elements: readonly { box: Rect; style?: UiStyle }[]): Pixels => ({
+  count: () => elements.flatMap(({ box, style }) => Object.values(exactColors(style)).map((color): [Color, number] => [color, box.width * box.height])),
+});
+
 /**
  * A box without its edges. A button can be round, up to half its height, and
  * then its corners show the page behind it. This is what fits inside the round
@@ -75,7 +86,8 @@ export function schemeOf(pixels: Pixels, box: Rect, palettes: Record<string, Rec
   // Many rules ask this of the same screen, and counting all of it is slow.
   const known = schemes.get(pixels);
   if (known) return known;
-  const counts = new Map(pixels.count(box));
+  const counts = new Map<Color, number>();
+  for (const [color, count] of pixels.count(box)) counts.set(color, (counts.get(color) ?? 0) + count);
   const area = (colors: Record<string, Color>) => [...new Set(Object.values(colors))].reduce((sum, color) => sum + (counts.get(color) ?? 0), 0);
   const scheme = Object.keys(palettes).sort((a, b) => area(palettes[b]!) - area(palettes[a]!))[0]!;
   schemes.set(pixels, scheme);

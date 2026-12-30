@@ -1,7 +1,7 @@
 /** The UI tree format: types, validation and geometry. */
 export {
   bottom, EDGES, isEmpty, overlap, PLATFORMS, right, ROLES, validateTree,
-  type Edge, type Platform, type Rect, type Size, type UiNode, type UiRole, type UiScrollArea, type UiState, type UiTree,
+  type Edge, type Platform, type Rect, type Size, type UiNode, type UiRole, type UiScrollArea, type UiState, type UiStyle, type UiTextMetrics, type UiTree,
 } from './ui-tree/index.ts';
 
 /** Runs on disk, and the contract of the adapters that translate them. */

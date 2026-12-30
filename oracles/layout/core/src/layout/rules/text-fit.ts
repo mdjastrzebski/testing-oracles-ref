@@ -10,20 +10,26 @@ import { DEFAULTS, points, tenth, TOLERANCE, type Finding, type Rule } from './r
 const SLACK = 1.05;
 
 /**
- * Texts that need more room than their box has, so the phone cuts them off or
- * ends them with "…". A capture always holds the full text.
+ * Texts that need more room than their box has, so they are cut off or end with
+ * "…". A capture always holds the full text.
  *
- * It does not hold the style, so every style whose lines fill the box exactly
- * is tried, and a text is reported only when it fits in none of them.
+ * Where the source measured a text, that decides. Elsewhere the capture does
+ * not hold the style, so every style whose lines fill the box exactly is tried,
+ * and a text is reported only when it fits in none of them.
  */
 export const textFit = (design: Design): Rule => ({
   name: 'text-fit',
   check(screen, limits = DEFAULTS) {
-    if (!design.styles[screen.platform].length) return { findings: [], notChecked: `the design has no font for ${screen.platform}, so the room that a text needs is unknown` };
-    const texts = screen.elements.filter((element) => isText(element) && isChecked(element, screen, design));
-    if (!texts.length) return { findings: [], notChecked: 'no text was whole: completely in view, and not covered' };
+    const measured = screen.elements.filter((element) => isText(element) && element.textMetrics && element.seen.state === 'whole');
+    const cut = measured.flatMap((element) => (limits.enabled(element) ? (cutOff(element, design) ?? []) : []));
+    /** Without a measured text, nothing was checked when the others can't be. */
+    const only = (notChecked: string) => ({ findings: cut, ...(measured.length ? {} : { notChecked }) });
+    const allMeasured = screen.elements.some((element) => element.textMetrics) && screen.elements.every((element) => !isText(element) || element.textMetrics);
+    if (!allMeasured && !design.styles[screen.platform].length) return only(`the design has no font for ${screen.platform}, so the room that a text needs is unknown`);
+    const texts = screen.elements.filter((element) => isText(element) && !element.textMetrics && isChecked(element, screen, design));
+    if (!texts.length) return only('no text was whole: completely in view, and not covered');
     const styles = stylesOn(screen, texts, design);
-    if (!styles) return { findings: [], notChecked: screen.platform === 'ios' ? 'the capture does not say the text size, and most texts are in none of the text styles at any size' : 'the screen does not say its text size' };
+    if (!styles) return only(screen.platform === 'ios' ? 'the capture does not say the text size, and most texts are in none of the text styles at any size' : 'the screen does not say its text size');
 
     const findings = texts.flatMap((element): Finding[] => {
       if (!limits.enabled(element)) return [];
@@ -52,9 +58,26 @@ export const textFit = (design: Design): Rule => ({
         },
       ];
     });
-    return { findings };
+    return { findings: [...cut, ...findings] };
   },
 });
+
+/** What is wrong with a text that its source measured: it needs more room than the box that cuts it has. */
+function cutOff(element: Element, design: Design): Finding | undefined {
+  const { required, available } = element.textMetrics!;
+  const [wide, high] = [required.width > available.width + TOLERANCE, required.height > available.height + TOLERANCE];
+  if (!wide && !high) return undefined;
+  // One that may be shortened has to show the lines it keeps. A line is never lower than its letters.
+  const kept = design.mayShorten(element.id);
+  if (kept !== undefined && available.height + TOLERANCE >= kept * (element.style?.fontSize ?? 0)) return undefined;
+  const name = nameOf(element);
+  return {
+    rule: 'text-fit',
+    elements: { [name]: element.box },
+    message: `${name} is cut off: it is ${wide ? `${points(required.width)} wide` : `${points(required.height)} high`}, in a box of ${points(wide ? available.width : available.height)}`,
+    data: { width: tenth(required.width), boxWidth: tenth(available.width), height: tenth(required.height), boxHeight: tenth(available.height) },
+  };
+}
 
 /** Phones round every line to a whole pixel, which is under half a point. */
 const ROUNDING = 0.5;

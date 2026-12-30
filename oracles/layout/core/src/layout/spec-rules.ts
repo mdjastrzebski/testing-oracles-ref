@@ -1,8 +1,8 @@
 import { bottom, EDGES, isEmpty, overlap, right, type Edge, type Rect } from '../ui-tree/index.ts';
 
-import { colorsIn, hex, schemeOf, toldApart, withoutEdges } from './colors.ts';
+import { colorsIn, exactColors, hex, painted, schemeOf, toldApart, withoutEdges, type Color } from './colors.ts';
 import type { Design } from './design.ts';
-import { aligned, aspectRatio, checkColor, checkGap, inOrder, inside, minSize, same, type AlignEdge, type Arrangement, type Check, type Named } from './rules/relations.ts';
+import { aligned, aspectRatio, checkColor, checkGap, inOrder, inside, minSize, same, type AlignEdge, type Arrangement, type Check, type ColorPart, type Named } from './rules/relations.ts';
 import { points, tenth, TOLERANCE, type Finding, type Result, type Rule, type RunResult } from './rules/rule.ts';
 import { drawnOn, isAncestor, isControl, isDisabled, scrollsSideways, untrusted, whyNot, type Element, type Screen } from './screen.ts';
 import { isRepeated, repeatedOf, type ColorByState, type Declared, type Expectation, type Spec, type SpecRule, type State } from './spec.ts';
@@ -466,12 +466,26 @@ function colorFor(is: ColorByState, element: Element): { token: string; state?: 
   return { token: is.default };
 }
 
+/** A colour of an element: the exact one if its source gives it, and else that of the screenshot. Or why there is none. */
+function colorOf(screen: Screen, element: Element, part: ColorPart): { color: Color } | { why: string } {
+  const exact = exactColors(element.style)[part];
+  if (exact !== undefined) return { color: exact };
+  if (!screen.pixels) return { why: 'the capture has no screenshot' };
+  // A button can fill more of a bar than the bar itself does.
+  const onTop = part === 'background' ? drawnOn(screen, element).map((other) => other.box) : [];
+  const color = colorsIn(screen.pixels, isControl(element) ? withoutEdges(element.box) : element.box, onTop)?.[part];
+  return color === undefined ? { why: 'it has no plain background' } : { color };
+}
+
+/** Whether anything says the colours of a screen. */
+const hasColors = ({ pixels, elements }: Screen) => pixels !== undefined || elements.some(({ style }) => style?.color || style?.backgroundColor);
+
 function toColorRule(spec: Spec, rule: SpecRule, name: string, { part, is }: Extract<Expectation, { check: 'color' }>, { colors }: Design): Rule {
   return {
     name,
     check(screen) {
-      const { pixels } = screen;
-      const palette = pixels && colors[schemeOf(pixels, screen.box, colors)]!;
+      const known = hasColors(screen);
+      const palette = known ? colors[schemeOf(screen.pixels ?? painted(screen.elements), screen.box, colors)]! : {};
       return checkEach(spec, screen, rule.elements, (key) => {
         const reasons = new Set<string>();
         const causes = new Set<string>();
@@ -483,7 +497,7 @@ function toColorRule(spec: Spec, rule: SpecRule, name: string, { part, is }: Ext
         const findings = rule.elements.flatMap((written) => {
           const result = find(spec, screen, written, key);
           if (result.state === 'absent' && spec.elements.get(written)!.optional) return [];
-          if (!pixels || !palette) return skip('the capture has no screenshot');
+          if (!known) return skip('the capture has no screenshot');
           if (result.state !== 'found') return skip(result.why);
           const { name: id, box } = result.target;
           const element = result.target.element!;
@@ -493,12 +507,10 @@ function toColorRule(spec: Spec, rule: SpecRule, name: string, { part, is }: Ext
             if (element.seen.cause) causes.add(element.seen.cause);
             return skip(`${id} is ${whyNot(element.seen)}`);
           }
-          // A button can fill more of a bar than the bar itself does.
-          const onTop = part === 'background' ? drawnOn(screen, element).map((other) => other.box) : [];
-          const actual = colorsIn(pixels, isControl(element) ? withoutEdges(box) : box, onTop)?.[part];
-          if (actual === undefined) return skip(`${id}: it has no plain background`);
+          const actual = colorOf(screen, element, part);
+          if ('why' in actual) return skip(`${id}: ${actual.why}`);
           checked++;
-          const problem = checkColor(id, part, actual, palette[wanted.token]!, wanted.token, wanted.state);
+          const problem = checkColor(id, part, actual.color, palette[wanted.token]!, wanted.token, wanted.state);
           return problem ? [{ rule: name, elements: { [id]: box }, message: rule.why ? `${problem.message} (${rule.why})` : problem.message, data: problem.data }] : [];
         });
         return { findings, complete: checked > 0 && !reasons.size, reasons, causes };
@@ -521,8 +533,7 @@ function toDiffersRule(spec: Spec, rule: SpecRule, name: string, { part, states 
   return {
     name,
     check(screen) {
-      const { pixels } = screen;
-      if (!pixels) return { findings: [], notChecked: 'the capture has no screenshot' };
+      if (!hasColors(screen)) return { findings: [], notChecked: 'the capture has no screenshot' };
       const seen: { id: string; state: State; color: number; box: Rect }[] = [];
       const reasons = new Set<string>();
       const causes = new Set<string>();
@@ -540,10 +551,9 @@ function toDiffersRule(spec: Spec, rule: SpecRule, name: string, { part, states 
             reasons.add(`${found.target.name} is ${whyNot(element.seen)}`);
             continue;
           }
-          const onTop = part === 'background' ? drawnOn(screen, element).map((other) => other.box) : [];
-          const color = colorsIn(pixels, isControl(element) ? withoutEdges(element.box) : element.box, onTop)?.[part];
-          if (color === undefined) reasons.add(`${found.target.name}: it has no plain background`);
-          else seen.push({ id: found.target.name, state, color, box: element.box });
+          const read = colorOf(screen, element, part);
+          if ('why' in read) reasons.add(`${found.target.name}: ${read.why}`);
+          else seen.push({ id: found.target.name, state, color: read.color, box: element.box });
         }
       }
       const [a, b] = states.map((state) => seen.filter((entry) => entry.state === state)) as [typeof seen, typeof seen];

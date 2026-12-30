@@ -1,4 +1,4 @@
-import { bottom, isEmpty, overlap, right, type DrawOrder, type Edge, type Platform, type Rect, type UiNode, type UiRole, type UiTree } from '../ui-tree/index.ts';
+import { bottom, isEmpty, overlap, right, type DrawOrder, type Edge, type Platform, type Rect, type UiNode, type UiRole, type UiStyle, type UiTextMetrics, type UiTree } from '../ui-tree/index.ts';
 
 import type { Pixels } from './colors.ts';
 
@@ -48,6 +48,10 @@ export interface Element {
   clippedEdges?: readonly Edge[];
   /** The names of what the source says lies on top, or none when nothing does. Without it, `classify` works it out from the boxes. */
   coveredBy?: readonly string[];
+  /** Its exact colours and font, as far as the source knows them. */
+  style?: UiStyle;
+  /** The room that its text needs and has, when the source measured it. */
+  textMetrics?: UiTextMetrics;
   /** What the capture shows of it. */
   seen: Visibility;
 }
@@ -77,7 +81,7 @@ export const isText = (element: Element) => element.role === 'text';
 export function toScreen({ platform, drawOrder, root, keyboard, textScale }: UiTree, scrolled?: boolean): Screen {
   const elements: Element[] = [];
   const add = (node: UiNode, parent?: Element) => {
-    const { role, testId, text = '', rect, state = {}, scroll, clippedEdges, coveredBy, children = [] } = node;
+    const { role, testId, text = '', rect, state = {}, scroll, clippedEdges, coveredBy, style, textMetrics, children = [] } = node;
     const scroller = parent?.scrolls ? parent : parent?.scroller;
     const element: Element = {
       ...(testId ? { id: testId } : {}),
@@ -94,6 +98,8 @@ export function toScreen({ platform, drawOrder, root, keyboard, textScale }: UiT
       ...(scroll ? { scrolls: { sideways: scroll.axis === 'horizontal', ...(scroll.content ? { content: scroll.content } : {}) } } : {}),
       ...(clippedEdges ? { clippedEdges } : {}),
       ...(coveredBy ? { coveredBy } : {}),
+      ...(style ? { style } : {}),
+      ...(textMetrics ? { textMetrics } : {}),
       seen: WHOLE,
     };
     elements.push(element);

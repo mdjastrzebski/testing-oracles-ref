@@ -124,6 +124,15 @@ checks have one: `min` for `touch-target` and `contrast`, and `allow` for
 `overlap` and `off-screen`. [The format](layout-format.md#automatic) has their
 units and defaults.
 
+Two cases have a better place than a setting:
+
+- **A text that the design shortens with "…"**: list its test id under
+  `may-shorten` in [`design.yaml`](../oracles/layout/design.yaml), with the lines
+  it keeps. `text-fit` then still finds it when it is cut off sooner.
+- **A larger size for one control**: use the spec rule
+  [`min-size`](layout-format.md#rules), such as `min-size: size.touch`. A stricter
+  `touch-target` is for a whole screen.
+
 ### Settings stay visible
 
 Every setting needs a `why`. The report repeats it, and lists what the setting

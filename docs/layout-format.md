@@ -114,8 +114,10 @@ automatic:
 | `overlap` | `allow` | Points or a size token | 1 |
 | `off-screen` | `allow` | Points or a size token | 1 |
 
-`text-fit`, `stuck-under-bar`, `under-keyboard` and `ragged-values` can only be on
-or off.
+Here, `text-fit`, `stuck-under-bar`, `under-keyboard` and `ragged-values` can only
+be on or off. For a text that the design shortens with "…", don't turn `text-fit`
+off: list the text under `may-shorten` in
+[`design.yaml`](../oracles/layout/design.yaml), with the lines it keeps.
 
 **What `on` covers.** The element, and what is in it or drawn on it, such as the
 label of a pin. A dialog over the element is not covered. For a part of a

@@ -1,0 +1,220 @@
+/// <reference lib="dom" />
+/// <reference lib="dom.iterable" />
+import type { Rect } from '@layout-oracle/core';
+
+import type { RawElement, RawItem, RawPage, RawStyle, RawText, Sides } from './format.ts';
+
+/**
+ * Reads what a page shows. It runs in the browser, so it can use nothing from
+ * outside this function. It changes nothing on the page.
+ */
+export function readPage(): RawPage {
+  /** What is in these is not read. */
+  const LEAVES = new Set(['input', 'textarea', 'select', 'img', 'svg', 'video', 'audio', 'canvas', 'iframe', 'object', 'embed']);
+  const NO_VALUE = new Set(['password', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'hidden']);
+  const html = document.documentElement;
+  const viewport = { width: innerWidth, height: innerHeight };
+  const items: RawItem[] = [];
+  /** The element of each item. For a text, the one it is in. */
+  const elements: Element[] = [];
+  const placeOf = new Map<Element, number>();
+
+  const toRect = ({ x, y, width, height }: Rect): Rect => ({ x, y, width, height });
+  const around = (rects: Rect[]): Rect => {
+    const [x, y] = [Math.min(...rects.map((rect) => rect.x)), Math.min(...rects.map((rect) => rect.y))];
+    return { x, y, width: Math.max(...rects.map((rect) => rect.x + rect.width)) - x, height: Math.max(...rects.map((rect) => rect.y + rect.height)) - y };
+  };
+  const common = (a: Rect, b: Rect): Rect => {
+    const [x, y] = [Math.max(a.x, b.x), Math.max(a.y, b.y)];
+    return { x, y, width: Math.min(a.x + a.width, b.x + b.width) - x, height: Math.min(a.y + a.height, b.y + b.height) - y };
+  };
+
+  // Computed colours can be in any notation, such as oklch(). A canvas that is not on the page turns them into sRGB.
+  const canvas = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!;
+  const colors = new Map<string, string>();
+  const toHex = (css: string) => {
+    if (!colors.has(css)) {
+      canvas.clearRect(0, 0, 1, 1);
+      canvas.fillStyle = css;
+      canvas.fillRect(0, 0, 1, 1);
+      colors.set(css, `#${[...canvas.getImageData(0, 0, 1, 1).data].map((channel) => channel.toString(16).padStart(2, '0')).join('').toUpperCase()}`);
+    }
+    return colors.get(css)!;
+  };
+
+  /** The overflow that an element has in effect. The viewport takes that of `html`, or else of `body`, which then has none of its own. */
+  const overflowOf = (element: Element): [x: string, y: string] => {
+    const own = getComputedStyle(element);
+    const root = getComputedStyle(html);
+    const fromBody = root.overflowX === 'visible' && root.overflowY === 'visible' && document.body;
+    if (element === document.body && fromBody) return ['visible', 'visible'];
+    const { overflowX, overflowY } = element === html && fromBody ? getComputedStyle(fromBody) : own;
+    return element === html ? [overflowX, overflowY].map((value) => (value === 'visible' ? 'auto' : value)) as [string, string] : [overflowX, overflowY];
+  };
+  const isDrawn = (element: Element) => element.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+
+  /** Whether the text right in an element shows. With `display: contents` it has no box itself, and its text does. */
+  const showsText = (element: Element): boolean => (getComputedStyle(element).display === 'contents' && element.parentElement ? showsText(element.parentElement) : isDrawn(element));
+
+  /** The boxes that cut what is in an element, from that element outward. What is positioned passes those that it is not placed in. */
+  const cutsFrom = (element: Element | null, position: string): number[] => {
+    const cuts: number[] = [];
+    for (let box = element, held = position; box && box !== html && held !== 'fixed'; box = box.parentElement) {
+      const own = getComputedStyle(box).position;
+      if (held === 'absolute' && own === 'static') continue;
+      held = own;
+      const overflow = overflowOf(box);
+      if (overflow.some((value) => value === 'hidden' || value === 'clip')) cuts.push(placeOf.get(box)!);
+      if (overflow.some((value) => value === 'auto' || value === 'scroll')) break;
+    }
+    return cuts;
+  };
+
+  const add = (item: RawItem, element: Element) => {
+    elements.push(element);
+    return items.push(item) - 1;
+  };
+
+  function readElement(element: Element, parent?: number) {
+    const tag = element.localName;
+    const css = getComputedStyle(element);
+    const [overflowX, overflowY] = overflowOf(element);
+    const px = (value: string) => Number.parseFloat(value) || 0;
+    const sides = (of: 'padding' | 'border'): Sides =>
+      (['top', 'right', 'bottom', 'left'] as const).map((side) => px(css.getPropertyValue(of === 'border' ? `border-${side}-width` : `padding-${side}`))) as Sides;
+    const is = (attribute: string) => element.getAttribute(`aria-${attribute}`) === 'true';
+    const type = element instanceof HTMLInputElement ? element.type : undefined;
+    const value =
+      element instanceof HTMLSelectElement ? element.selectedOptions[0]?.text
+      : element instanceof HTMLTextAreaElement || (element instanceof HTMLInputElement && !NO_VALUE.has(element.type)) ? element.value
+      : undefined;
+    const [testId, role, ariaLabel, alt, placeholder] = ['data-testid', 'role', 'aria-label', 'alt', 'placeholder'].map((name) => element.getAttribute(name)?.trim());
+    const style: RawStyle = {
+      position: css.position, overflowX, overflowY, textOverflow: css.textOverflow, pointerEvents: css.pointerEvents,
+      color: toHex(css.color), backgroundColor: toHex(css.backgroundColor), backgroundImage: css.backgroundImage,
+      fontSize: px(css.fontSize), fontWeight: px(css.fontWeight),
+      blended: Number(css.opacity) < 1 || css.filter !== 'none' || css.mixBlendMode !== 'normal',
+    };
+    const { scrollLeft: left, scrollTop: top, scrollWidth: width, scrollHeight: height } = element === html ? (document.scrollingElement ?? html) : element;
+    const item: RawElement = {
+      kind: 'element',
+      tag,
+      ...(parent === undefined ? {} : { parent }),
+      ...(testId ? { testId } : {}),
+      ...(role ? { role } : {}),
+      ...(type ? { type } : {}),
+      ...(ariaLabel ? { ariaLabel } : {}),
+      ...(alt ? { alt } : {}),
+      ...(value ? { value } : {}),
+      ...(placeholder ? { placeholder } : {}),
+      drawn: isDrawn(element),
+      rect: toRect(element.getBoundingClientRect()),
+      border: sides('border'),
+      padding: sides('padding'),
+      ...(overflowX !== 'visible' || overflowY !== 'visible' ? { scroll: { left, top, width, height } } : {}),
+      ...(element.matches(':disabled') || is('disabled') ? { disabled: true } : {}),
+      ...(is('selected') ? { selected: true } : {}),
+      ...((element instanceof HTMLInputElement && element.checked) || is('checked') ? { checked: true } : {}),
+      ...(element === document.activeElement && element !== document.body ? { focused: true } : {}),
+      style,
+      cutBy: cutsFrom(element.parentElement, css.position),
+    };
+    const place = add(item, element);
+    placeOf.set(element, place);
+    if (!LEAVES.has(tag)) readContent(element, place);
+  }
+
+  const isText = (node: Node): node is Text => node instanceof Text;
+  const isElement = (node: Node): node is Element => node instanceof Element && getComputedStyle(node).display !== 'none';
+  /** Whether a node only adds to the lines of text it is in. */
+  const isInline = (node: Text | Element): boolean =>
+    isText(node) || (getComputedStyle(node).display === 'inline' && !LEAVES.has(node.localName) && contentOf(node).every(isInline));
+  const contentOf = (element: Element) => [...element.childNodes].filter((node) => isText(node) || isElement(node)) as (Text | Element)[];
+
+  /** Reads what is in an element: each run of inline content that has text of its own as one text, and every other element by itself. */
+  function readContent(element: Element, place: number) {
+    let run: (Text | Element)[] = [];
+    const endRun = () => {
+      const hasText = showsText(element) && run.some((node) => isText(node) && node.data.trim());
+      const parent = (hasText && readText(element, run, place)) || place;
+      for (const node of run) if (!isText(node)) readElement(node, parent);
+      run = [];
+    };
+    for (const node of contentOf(element)) {
+      if (isInline(node)) run.push(node);
+      else {
+        endRun();
+        readElement(node as Element, place);
+      }
+    }
+    endRun();
+  }
+
+  /** Adds the text of some inline nodes, and gives its place. Nothing when no letter of it has a box. */
+  function readText(element: Element, run: (Text | Element)[], parent: number): number | undefined {
+    const lines: Rect[] = [];
+    let text = '';
+    const read = (node: Node) => {
+      if (node instanceof HTMLBRElement) text += ' ';
+      else if (!isText(node)) node.childNodes.forEach(read);
+      else if (showsText(node.parentElement!)) {
+        text += node.data;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const lineHeight = Number.parseFloat(getComputedStyle(node.parentElement!).lineHeight);
+        for (const { x, y, width, height } of range.getClientRects()) {
+          if (!width) continue;
+          // The browser gives the box of the letters. They are in the middle of their line.
+          const high = lineHeight || height;
+          const box = { x, y: y + (height - high) / 2, width, height: high };
+          const at = lines.findIndex((line) => common(line, { ...box, x: line.x, width: line.width }).height > Math.min(line.height, high) / 2);
+          if (at < 0) lines.push(box);
+          else lines[at] = around([lines[at]!, box]);
+        }
+      }
+    };
+    run.forEach(read);
+    if (!lines.length) return undefined;
+    const item: RawText = { kind: 'text', parent, text: text.replace(/\s+/g, ' ').trim(), lines, cutBy: cutsFrom(element, 'static') };
+    return add(item, element);
+  }
+
+  /** The part of an item that the boxes around it leave. Scrolling does not count. */
+  const shownOf = (item: RawItem): Rect =>
+    item.cutBy.reduce((shown, place) => {
+      const { rect, border: [top, right, bottom, left], style } = items[place] as RawElement;
+      const inner = { x: rect.x + left, y: rect.y + top, width: rect.width - left - right, height: rect.height - top - bottom };
+      const cuts = (value: string) => value === 'hidden' || value === 'clip';
+      return common(shown, { ...shown, ...(cuts(style.overflowX) ? { x: inner.x, width: inner.width } : {}), ...(cuts(style.overflowY) ? { y: inner.y, height: inner.height } : {}) });
+    }, item.kind === 'text' ? around(item.lines) : item.rect);
+
+  readElement(html);
+  const shown = items.map(shownOf);
+  const isIn = (inner: number | undefined, outer: number): boolean => inner !== undefined && (inner === outer || isIn(items[inner]!.parent, outer));
+
+  items.forEach((item, at) => {
+    const area = shown[at]!;
+    const { x, y, width, height } = area;
+    if (width < 1 || height < 1 || x < -0.5 || y < -0.5 || x + width > viewport.width + 0.5 || y + height > viewport.height + 0.5) return;
+    if (item.kind === 'element' && !item.drawn) return;
+    const [inX, inY] = [Math.min(2, width / 4), Math.min(2, height / 4)];
+    const points = [[x + width / 2, y + height / 2], ...[x + inX, x + width - inX].flatMap((left) => [y + inY, y + height - inY].map((top) => [left, top]))] as [number, number][];
+    // A small thing can lie between those.
+    shown.forEach((other, place) => {
+      const both = common(area, other);
+      if (both.width > 0.5 && both.height > 0.5 && !isIn(place, at) && !isIn(at, place)) points.push([both.x + both.width / 2, both.y + both.height / 2]);
+    });
+    const known = new Set<string>();
+    item.hits = points.filter(([left, top]) => !known.has(`${left} ${top}`) && known.add(`${left} ${top}`)).map(([left, top]) => ({
+      x: left,
+      y: top,
+      on: [...new Set(document.elementsFromPoint(left, top).flatMap((hit) => {
+        for (let element: Element | null = hit; element; element = element.parentElement) if (placeOf.has(element)) return [placeOf.get(element)!];
+        return [];
+      }))],
+    }));
+  });
+
+  const dark = getComputedStyle(html).colorScheme.includes('dark') && matchMedia('(prefers-color-scheme: dark)').matches;
+  return { viewport, ...(dark ? { darkCanvas: true } : {}), items };
+}

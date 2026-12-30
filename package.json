@@ -6,6 +6,7 @@
     "e2e",
     "oracles/layout/core",
     "oracles/layout/adapter-agent-device",
+    "oracles/layout/adapter-dom",
     "oracles/layout/cli"
   ],
   "scripts": {

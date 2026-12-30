@@ -21,8 +21,8 @@ bun run sample <run> <part of a test title> <step> <name>
                                   keep one screen for the tests of these packages: its capture and its UI tree
 bun run sample                    translate the kept captures again, after a change to an adapter
 
-A run is a directory written by an e2e run with E2E_LAYOUT_DIR set. Its run.json says which adapter
-reads it. Every command that checks a run translates it first.
+A run is a directory written by an e2e run with E2E_LAYOUT_DIR set, or by startRun of the DOM adapter.
+Its run.json says which adapter reads it. Every command that checks a run translates it first.
 check and report leave out what the waivers waive, and list it; detection counts everything.
 
 The app's own files are looked for in the current folder, or where these say:

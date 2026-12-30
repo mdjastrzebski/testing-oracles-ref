@@ -128,7 +128,8 @@ repeated element, use its name, such as `$line.remove`.
 3. The one for the whole screen.
 
 When two are equally close, a file with `state-of` wins over the screen's file.
-Two other files that set one check for the same whole screen are a spec error.
+Any other two files that set the same check differently, for the same element or
+for the whole screen, are a spec error.
 
 `overlap` and `stuck-under-bar` look at two elements, and each can have a setting.
 The check is skipped when either one is off.

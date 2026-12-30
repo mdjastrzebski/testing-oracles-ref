@@ -126,6 +126,31 @@ test('stuck-under-bar can be off but for some content or some bar', () => {
   for (const name of ['$info', '$pin']) assert.deepEqual(found(checkOn(page, parse(`{ stuck-under-bar: [{ enabled: false, why: a }, { on: ${name}, enabled: true, why: b }] }`))), stuck);
 });
 
+test('off-screen looks at the side and the bottom, each with the limit', () => {
+  const at = (box: number[], setting?: string) => {
+    const page: typeof MAP = [['other', '', [0, 0, 402, 874], 0, 'map'], ['button', 'Pay', box, 1, 'info']];
+    return checkOn(page, ...(setting ? [parse(`{ off-screen: { ${setting}, why: a } }`)] : [])).findings.map(({ message }) => message);
+  };
+  const corner = [304, 850, 100, 50];
+  assert.deepEqual(at(corner), ['info runs 2 pt past the side and 26 pt past the bottom of the screen']);
+  assert.deepEqual(at(corner, 'allow: 5'), ['info runs 26 pt past the bottom of the screen']);
+  assert.deepEqual(at(corner, 'allow: 26'), []);
+  // Half a point is ignored, unless the spec allows nothing.
+  for (const [box, edge] of [[[302.5, 100, 100, 50], 'side'], [[100, 824.5, 100, 50], 'bottom']] as const) {
+    assert.deepEqual(at([...box]), []);
+    assert.deepEqual(at([...box], 'allow: 0'), [`info runs 0.5 pt past the ${edge} of the screen`]);
+  }
+});
+
+test('two specs that set one element differently are a spec error, whatever their order', () => {
+  const [a, b] = [parse('{ touch-target: { on: $info, min: 16, why: a } }'), parse('{ touch-target: { on: $info, min: 24, why: b } }', { name: 'twin' })];
+  for (const specs of [[a, b], [b, a]]) assert.match(check(...specs).specErrors?.[0] ?? '', /touch-target is set differently for info by (map and twin|twin and map)/);
+  // No contradiction: the same setting, other elements, or one that is closer.
+  for (const automatic of ['{ touch-target: { on: $info, min: 16, why: b } }', '{ touch-target: { on: $pin, min: 24, why: b } }', '{ touch-target: { on: $map, min: 24, why: b } }']) {
+    assert.equal(check(a, parse(automatic, { name: 'twin' })).specErrors, undefined);
+  }
+});
+
 test('the spec of a state goes before that of the screen, and two others must not disagree', () => {
   const base = parse('{ touch-target: { min: 44, why: a } }');
   const state = parse('{ touch-target: { min: 20, why: b } }', { name: 'open', more: 'state-of: map\n' });
@@ -134,7 +159,7 @@ test('the spec of a state goes before that of the screen, and two others must no
   assert.equal(report.specErrors, undefined);
   const named = (setting: string) => `{ touch-target: { on: $info, ${setting}, why: a }, overlap: { enabled: false, why: a } }`;
   assert.deepEqual(found(check(parse(named('enabled: false')), parse(named('min: 24'), { name: 'open', more: 'state-of: map\n' }))), [SMALL]);
-  assert.match(check(base, parse('{ touch-target: { min: 20, why: b } }', { name: 'twin' })).specErrors![0]!, /touch-target is set by both map and twin/);
+  assert.match(check(base, parse('{ touch-target: { min: 20, why: b } }', { name: 'twin' })).specErrors![0]!, /touch-target is set differently for the whole screen by map and twin/);
 });
 
 for (const [what, automatic, message] of [

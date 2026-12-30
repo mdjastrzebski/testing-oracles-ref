@@ -15,23 +15,25 @@ const content = (screen: Screen) =>
 const insideScreen: Rule = {
   name: 'off-screen',
   check: (screen, limits = DEFAULTS) => ({
-    findings: screen.elements
-      .filter((element) => {
-        const { offScreen } = element.seen;
-        return (isControl(element) || isText(element)) && offScreen && limits.enabled(element) && (isEmpty(element.box) || (offScreen.past ?? Infinity) > limits.limit(TOLERANCE, element));
-      })
-      .map((element) => {
-        const { past, below } = element.seen.offScreen!;
-        const edge = below ? 'bottom' : 'side';
-        const { box } = element;
-        const [message, data]: [string, FindingData] =
-          past === undefined
-            ? [`is cut off at the side of the screen, with ${points(box.width)} showing`, { showing: tenth(box.width) }]
-            : isEmpty(box)
-              ? [`starts ${points(past)} past the ${edge} of the screen`, { past: tenth(past), showing: 0 }]
-              : [`runs ${points(past)} past the ${edge} of the screen`, { past: tenth(past) }];
-        return { rule: 'off-screen', elements: { [nameOf(element)]: box }, message: `${nameOf(element)} ${message}`, data };
-      }),
+    findings: screen.elements.flatMap((element): Finding[] => {
+      const { box, seen } = element;
+      if (!(isControl(element) || isText(element)) || !limits.enabled(element)) return [];
+      const limit = limits.limit(TOLERANCE, element);
+      // What is completely out of view counts at any limit. A trimmed box shows that by having no size.
+      const over = <Past extends { past?: number }>(edge: Past | undefined) => (edge && (isEmpty(box) || (edge.past ?? Infinity) > limit) ? edge : undefined);
+      const [side, below] = [over(seen.offScreen), over(seen.offBottom)];
+      if (!side && !below) return [];
+      const edges = [...(side?.past === undefined ? [] : [`${points(side.past)} past the side`]), ...(below ? [`${points(below.past)} past the bottom`] : [])];
+      const message = edges.length
+        ? `${isEmpty(box) ? 'starts' : 'runs'} ${edges.join(' and ')} of the screen`
+        : `is cut off at the side of the screen, with ${points(box.width)} showing`;
+      const data: FindingData = {
+        ...(side?.past === undefined ? {} : { past: tenth(side.past) }),
+        ...(below ? { below: tenth(below.past) } : {}),
+        ...(isEmpty(box) ? { showing: 0 } : side && side.past === undefined ? { showing: tenth(box.width) } : {}),
+      };
+      return [{ rule: 'off-screen', elements: { [nameOf(element)]: box }, message: `${nameOf(element)} ${message}`, data }];
+    }),
   }),
 };
 

@@ -29,14 +29,20 @@ export function settingsOn(screen: Screen, specs: Spec[]): { active: Active[]; e
   const ordered = [...applied].sort((a, b) => Number(Boolean(b.stateOf)) - Number(Boolean(a.stateOf)));
   const active = ordered.flatMap((spec) => spec.automatic.map((setting): Active => ({ spec, setting, ...(setting.on ? { on: covered(spec, screen, setting.on) } : {}) })));
   const errors = active.flatMap((a, i) =>
-    active.slice(i + 1).flatMap((b) =>
-      a.spec !== b.spec && !a.on && !b.on && a.setting.check === b.setting.check && a.spec.stateOf !== b.spec.name
-        ? [`${a.setting.check} is set by both ${a.spec.name} and ${b.spec.name} on one screen; keep one of them, or say "on" which elements each is about`]
-        : [],
-    ),
+    active.slice(i + 1).flatMap((b) => {
+      const same = a.setting.enabled === b.setting.enabled && a.setting.limit === b.setting.limit;
+      if (a.spec === b.spec || a.setting.check !== b.setting.check || a.spec.stateOf === b.spec.name || same) return [];
+      const about = !a.on && !b.on ? 'the whole screen' : [...(a.on ?? [])].find(([element, depth]) => b.on?.get(element) === depth && isClosest(active, a, element, depth))?.[0];
+      if (!about) return [];
+      return [`${a.setting.check} is set differently for ${typeof about === 'string' ? about : nameOf(about)} by ${a.spec.name} and ${b.spec.name}; keep one of them`];
+    }),
   );
   return { active, errors };
 }
+
+/** Whether no setting for the same check is closer to an element, so that this one decides. */
+const isClosest = (active: Active[], { setting }: Active, element: Element, depth: number) =>
+  !active.some((other) => other.setting.check === setting.check && (other.on?.get(element) ?? Infinity) < depth);
 
 /** How far something is from an element it is drawn on without being inside it in the tree. Further than any that is. */
 const DRAWN_ON = 1000;

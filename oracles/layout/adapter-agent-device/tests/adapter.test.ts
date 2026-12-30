@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { validateTree, type AdapterOptions, type UiRecord, type UiTree } from '@layout-oracle/core';
+
+import { layoutRunReporter } from '../src/capture/with-layout-capture.ts';
+import { agentDeviceAdapter, toTree, type RawSnapshot } from '../src/index.ts';
+import { loadSample, sampleNames } from '../src/samples.ts';
+import { checkCaptures, drawn, elementsOf, type Drawn } from './helpers.ts';
+
+/** What the adapter gives for a run of one test with these captures. */
+function translate(captures: object[], options: AdapterOptions = {}): readonly UiRecord[] {
+  const dir = mkdtempSync(join(tmpdir(), 'layout-adapter-'));
+  try {
+    writeFileSync(join(dir, 'a.jsonl'), captures.map((capture, step) => JSON.stringify({ version: 2, attemptId: 'a', step, before: 'tap', settled: true, ...capture })).join('\n'));
+    const info = { bugs: [], tests: { a: { title: 'form', file: 'form.e2e.ts', status: 'passed', durationMs: 1 } } };
+    const records = agentDeviceAdapter.translateRun({ dir, info }, options);
+    assert.deepEqual(readdirSync(dir), ['a.jsonl'], 'an adapter writes no files');
+    return records;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const screen = (record: UiRecord | undefined) => {
+  assert.ok(record && 'tree' in record, 'the record should have a tree');
+  return record;
+};
+const page: Drawn = ['button', 'Pay', [16, 100, 370, 48], 0, 'pay'];
+
+test('a capture becomes a record of its step, with its screenshot', () => {
+  const [record] = translate([{ snapshot: drawn(page), scrolled: true, screenshot: 'a-0.png' }]);
+  assert.deepEqual(record, {
+    version: 1, attemptId: 'a', step: 0, before: 'tap', screenshot: 'a-0.png', scrolledSinceFocus: true,
+    tree: {
+      platform: 'ios',
+      root: { role: 'group', rect: { x: 0, y: 0, width: 402, height: 874 }, children: [{ role: 'button', testId: 'pay', text: 'Pay', rect: { x: 16, y: 100, width: 370, height: 48 } }] },
+    },
+  });
+});
+
+test('a capture that shows no screen of the app at rest becomes a gap that says why', () => {
+  const app = (label: string): RawSnapshot => ({ nodes: drawn(page).nodes.map((node, i) => (i ? node : { ...node, label })) });
+  const pushed = drawn(['other', '', [-120, 0, 402, 874]], ['other', '', [0, 0, 402, 874]]);
+  const records = translate(
+    [{ error: 'Error: no device', settled: undefined }, { settled: false, snapshot: drawn(page) }, { snapshot: pushed }, { snapshot: app('Maps') }, { snapshot: app('Shop') }, { snapshot: { nodes: [{ index: 0, kind: 'application' }] } }],
+    { appName: 'Shop' },
+  );
+  assert.deepEqual(records.map((record) => ('gap' in record ? record.gap : 'a tree')), [
+    'Error: no device',
+    'the screen never came to rest',
+    'a screen was still being pushed',
+    'the screen belongs to Maps, expected Shop',
+    'a tree',
+    'the capture has no application node with a box',
+  ]);
+  assert.ok(screen(translate([{ snapshot: app('Maps') }])[0]), 'without a name every app counts');
+});
+
+test('old captures miss values, and are read as before', () => {
+  const [ios, android] = [drawn(page), loadSample('android-cart').snapshot];
+  const { textSize: _, ...unsized } = android;
+  const [missing, scaled, untrusted, named, sized] = translate([
+    { snapshot: ios }, { snapshot: unsized }, { version: 1, snapshot: { ...ios, textSize: 'large' } }, { snapshot: { ...ios, textSize: 'accessibility-medium' } }, { snapshot: { ...android, textSize: '1.5' } },
+  ]).map(screen);
+  assert.equal(missing!.scrolledSinceFocus, false);
+  assert.ok(!('screenshot' in missing!));
+  assert.ok(!('textScale' in missing!.tree));
+  assert.equal(scaled!.tree.textScale, 1, 'Android');
+  assert.ok(!('textScale' in untrusted!.tree), 'iOS before capture version 2');
+  assert.equal(named!.tree.textScale, 1.786);
+  assert.equal(sized!.tree.textScale, 1.5);
+});
+
+test('a run from before there were several sources gives the same keyboard findings', () => {
+  const { snapshot } = loadSample('checkout-scrolled-from-field');
+  const covered = (capture: object, info?: object) =>
+    checkCaptures([{ version: 1, snapshot, ...capture }], {}, info).findings.filter(({ rule }) => rule === 'under-keyboard').map(({ elements }) => Object.keys(elements));
+  assert.deepEqual(covered({}), [['checkout-expiry', '$keyboard']]);
+  assert.deepEqual(covered({ scrolled: false }, { source: 'agent-device' }), [['checkout-expiry', '$keyboard']]);
+  assert.deepEqual(covered({ scrolled: true }), []);
+});
+
+test('coveredBy is only there under a system sheet, on every element, and never empty', () => {
+  for (const name of sampleNames()) assert.ok(elementsOf(loadSample(name).snapshot).every((element) => !('coveredBy' in element)), name);
+  const alert = (y: number) => drawn(page, ['application', 'Springboard', [0, 0, 402, 874]], ['text', 'Allow notifications?', [60, y, 280, 20], 2]);
+  const elements = elementsOf(alert(400));
+  assert.deepEqual(elements.map(({ testId, coveredBy }) => [testId, coveredBy]), [[undefined, ['a system sheet']], ['pay', ['a system sheet']]]);
+  assert.ok(elementsOf(alert(900)).every((element) => !('coveredBy' in element)), 'the sheet is below the screen');
+});
+
+test('what iOS lists before a view, in its top-left corner, comes after it in the tree', () => {
+  const ids = (...nodes: Drawn[]) => elementsOf(drawn(...nodes)).slice(1).map(({ testId }) => testId);
+  const card: Drawn = ['other', '', [40, 200, 100, 60], 0, 'card'];
+  assert.deepEqual(ids(['button', 'X', [40, 200, 20, 20], 0, 'corner'], ['button', 'Y', [60, 220, 15, 15], 0, 'behind'], card), ['behind', 'card', 'corner']);
+});
+
+test('android: what a scroll view or the screen cuts has the edge that is not real', () => {
+  const edges = (sample: string, id: string) => elementsOf(loadSample(sample).snapshot).find(({ testId }) => testId === id)!.clippedEdges;
+  assert.deepEqual(edges('android-product-all-bugs', 'size-44'), ['right']);
+  assert.equal(edges('android-product-all-bugs', 'size-43'), undefined);
+  const { snapshot } = loadSample('android-cart');
+  const list = elementsOf(snapshot).find(({ testId }) => testId === 'cart-list')!;
+  const cut = (hiddenContentBelow: boolean) => {
+    const density = snapshot.androidSnapshot!.pixelDensity!;
+    const height = 10 * density;
+    const y = (list.rect.y + list.rect.height) * density - height;
+    const nodes = snapshot.nodes.map((node) => (node.identifier === 'cart-list' ? { ...node, hiddenContentBelow } : node.identifier === 'cart-line-p01-M' ? { ...node, rect: { ...node.rect!, y, height } } : node));
+    return elementsOf({ ...snapshot, nodes }).find(({ testId }) => testId === 'cart-line-p01-M')!.clippedEdges;
+  };
+  assert.deepEqual(cut(true), ['bottom']);
+  assert.equal(cut(false), undefined);
+});
+
+test('each kind has a role, and one it does not know is a group', () => {
+  const kinds = ['text', 'image', 'button', 'link', 'switch', 'slider', 'radiobutton', 'checkbox', 'text-field', 'search-field', 'text-view', 'securetextfield', 'navigation-bar', 'toolbar', 'constructor'];
+  const roles = elementsOf(drawn(...kinds.map((kind, i): Drawn => [kind, '', [0, i * 50, 100, 40]]))).slice(1).map(({ role }) => role);
+  assert.deepEqual(roles, ['text', 'image', 'button', 'control', 'control', 'control', 'control', 'control', 'text-field', 'text-field', 'text-field', 'password-field', 'header', 'group', 'group']);
+});
+
+test('every kept capture gives a valid tree', () => {
+  for (const name of sampleNames()) validateTree(toTree(loadSample(name).snapshot) satisfies UiTree);
+});
+
+test('the reporter writes the source of the run in run.json', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'layout-reporter-'));
+  try {
+    const report = { run: { status: 'passed', durationMs: 1, errors: [], results: [] } };
+    const { onRunFinished } = layoutRunReporter(dir, ['a-bug']) as unknown as { onRunFinished(event: object): Promise<unknown> };
+    await onRunFinished({ report });
+    const info = JSON.parse(readFileSync(join(dir, 'run.json'), 'utf8'));
+    assert.equal(info.source, agentDeviceAdapter.source);
+    assert.deepEqual(info.bugs, ['a-bug']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

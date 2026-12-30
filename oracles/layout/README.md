@@ -328,6 +328,9 @@ bun run sample <run> "full cart" 18 cart-full-keyboard
 - On iOS, content that is completely below the screen is only reported when its
   page goes on past the bottom too. Else it looks the same as a message or a
   button that waits there to slide in.
+- No bug is planted for content past the bottom of the screen or under a floating
+  button, as the shop has no such layout. Only screens made up for the tests
+  cover these two, so expect more false alarms and missed bugs there.
 - On Android, what runs past the left side is not seen: it is reported at 0.
   Content past the bottom is only seen when it is completely below the screen,
   and is then also reported in a sheet that is partly open.

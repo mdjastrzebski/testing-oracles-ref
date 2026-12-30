@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Basket</title>
+    <!-- One planted bug at a time: basket.html?bug=small-button. The rules with .bug- at the end are the bugs. -->
+    <script>
+      const bug = new URLSearchParams(location.search).get('bug');
+      if (bug) document.documentElement.classList.add(`bug-${bug}`);
+    </script>
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      body { position: relative; height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: #f7f7f8; color: #141418; font: 16px/24px Arial, sans-serif; }
+      header { padding: 16px; background: #ffffff; }
+      h1 { font-size: 24px; line-height: 32px; }
+      .list { flex: 1; overflow-y: auto; padding: 0 16px 224px; list-style: none; }
+      .row { display: grid; grid-template-columns: 1fr 44px; align-items: center; row-gap: 4px; padding: 12px; margin-top: 12px; border-radius: 12px; background: #ffffff; }
+      .name { font-weight: 700; }
+      .note { grid-column: 1 / 3; color: #5e5e6b; font-size: 14px; line-height: 20px; }
+      button { border: 0; border-radius: 12px; font: inherit; }
+      .remove { width: 44px; height: 44px; padding: 0; background: #efeff2; color: #141418; }
+      .summary { position: absolute; right: 0; bottom: 0; left: 0; height: 208px; padding: 16px; background: #ffffff; }
+      dl { display: grid; grid-template-columns: 1fr auto; row-gap: 8px; }
+      dt { justify-self: start; max-width: 100%; }
+      dd { justify-self: end; }
+      .total { font-weight: 700; }
+      .pay { display: block; width: 280px; height: 48px; margin: 24px auto 0; background: #1e5cfa; color: #ffffff; font-weight: 700; }
+
+      .bug-text-past-side #tea .note { white-space: nowrap; }
+      .bug-texts-overlap #coffee .note { margin-top: -32px; }
+      .bug-small-button #tea .remove { width: 16px; height: 16px; line-height: 16px; }
+      .bug-row-under-bar .list { padding-bottom: 120px; }
+      .bug-label-cut .delivery { width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .bug-faint-text #tea .note { grid-column: 1 / 3; color: #b8b8c0; }
+      .bug-ragged-amounts dd { justify-self: center; }
+      .bug-wrong-button-color .pay { background: #2e7d32; }
+      .bug-button-off-center .pay { margin-left: 16px; }
+    </style>
+  </head>
+  <body>
+    <header><h1 data-testid="basket-title">Your basket</h1></header>
+    <ul class="list" data-testid="basket-list">
+      <li class="row" id="tea" data-testid="item-tea">
+        <p class="name" data-testid="item-tea-name">Green tea</p>
+        <button class="remove" data-testid="item-tea-remove" aria-label="Remove green tea">✕</button>
+        <p class="note" data-testid="item-tea-note">Picked by hand in the spring, and dried in the sun on the day that it was picked</p>
+      </li>
+    </ul>
+    <!-- After the list, as the check finds a bar over it by the order of the page. -->
+    <section class="summary" data-testid="basket-summary">
+      <dl>
+        <dt data-testid="label-items">Items</dt>
+        <dd data-testid="amount-items">$1,184.00</dd>
+        <dt class="delivery" data-testid="label-delivery">Delivery to your door</dt>
+        <dd data-testid="amount-delivery">$4.50</dd>
+        <dt class="total" data-testid="label-total">Total</dt>
+        <dd class="total" data-testid="amount-total">$1,188.50</dd>
+      </dl>
+      <button class="pay" data-testid="basket-pay">Pay now</button>
+    </section>
+    <script>
+      // The other rows are like the first one.
+      const first = document.getElementById('tea');
+      for (const name of ['Coffee', 'Honey', 'Rye bread', 'Butter', 'Apples', 'Oats', 'Rice']) {
+        const key = name.toLowerCase().replace(' ', '-');
+        const row = first.cloneNode(true);
+        row.id = key;
+        for (const element of [row, ...row.querySelectorAll('[data-testid]')]) element.dataset.testid = element.dataset.testid.replace('tea', key);
+        row.querySelector('.name').textContent = name;
+        row.querySelector('.note').textContent = 'From a farm nearby';
+        row.querySelector('.remove').setAttribute('aria-label', `Remove ${name.toLowerCase()}`);
+        first.parentElement.append(row);
+      }
+    </script>
+  </body>
+</html>

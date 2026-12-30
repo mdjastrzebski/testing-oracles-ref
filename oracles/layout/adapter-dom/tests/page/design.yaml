@@ -1,0 +1,3 @@
+# The design of the test page. It has no text styles and no fonts, as the browser measures each text.
+tokens: tokens.json
+fonts: {}

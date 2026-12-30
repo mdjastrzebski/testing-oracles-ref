@@ -1,0 +1,18 @@
+# What the test page must look like. See docs/layout-format.md for the format.
+version: 0
+name: basket
+precondition: { visible: $summary }
+
+elements:
+  $list: { test-id: "basket-list", scrolls: true }
+  $summary: { test-id: "basket-summary" }
+  $pay: { test-id: "basket-pay" }
+  $item: { test-id: "item-{key}" }
+  $item.name: { test-id-suffix: "name" }
+  $item.note: { test-id-suffix: "note" }
+  $item.remove: { test-id-suffix: "remove" }
+
+rules:
+  pay: { expect: $pay, inside: $summary, background: color.primary, text-color: color.onPrimary, min-size: size.touch }
+  pay-is-centered: { expect: [$summary, $pay], align: center-x }
+  item-text-lines-up: { expect: [$item.name, $item.note], align: start }

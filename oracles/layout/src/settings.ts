@@ -1,13 +1,13 @@
 import { fingerprint, type Finding, type Limits, type Result, type Rule } from './rules/rule.ts';
-import { drawnOn, isAncestor, type Element, type Screen } from './screen.ts';
+import { drawnOn, nameOf, type Element, type Screen } from './screen.ts';
 import { appliesTo, elementsNamed } from './spec-rules.ts';
 import type { AutomaticSetting, Spec } from './spec.ts';
 
-/** A setting of a spec that applies to a screen, with the elements there it is about. Without `on`, it is about them all. */
+/** A setting of a spec that applies to a screen, with the elements there it is about and how deep they are in the ones it names. Without `on`, it is about them all. */
 interface Active {
   spec: Spec;
   setting: AutomaticSetting;
-  on?: Set<Element>;
+  on?: Map<Element, number>;
 }
 
 /** What a setting did in a run, so that a report shows every check that was loosened. */
@@ -38,45 +38,67 @@ export function settingsOn(screen: Screen, specs: Spec[]): { active: Active[]; e
   return { active, errors };
 }
 
-/** The elements with these names, and what is in them or drawn on them, such as the label of a map pin. */
-function covered(spec: Spec, screen: Screen, names: string[]): Set<Element> {
-  const named = names.flatMap((name) => elementsNamed(spec, screen, name));
-  return new Set(
-    named.flatMap((element) => [
-      element,
-      ...screen.elements.filter((other) => isAncestor(element, other)),
-      ...(element.kind === 'scroll-area' ? [] : drawnOn(screen, element).filter(({ scroller }) => scroller === element.scroller)),
-    ]),
-  );
+/** How far something is from an element it is drawn on without being inside it in the tree. Further than any that is. */
+const DRAWN_ON = 1000;
+
+/**
+ * The elements with these names, and what is in them or on them, such as the label of a map pin, with how deep it is.
+ * iOS can list what is in a plain view next to it, so that counts too. What is in a container of its own, such as a
+ * dialog over a photo, does not.
+ */
+function covered(spec: Spec, screen: Screen, names: string[]): Map<Element, number> {
+  const depths = new Map<Element, number>();
+  const add = (element: Element, depth: number) => depths.set(element, Math.min(depth, depths.get(element) ?? Infinity));
+  for (const element of names.flatMap((name) => elementsNamed(spec, screen, name))) {
+    const beside = element.kind === 'scroll-area' ? [] : drawnOn(screen, element).filter(({ parent }) => parent === element.parent);
+    add(element, 0);
+    for (const other of screen.elements) {
+      const depth = depthIn(element, other);
+      if (depth) add(other, depth);
+      else if (beside.some((one) => one === other || depthIn(one, other))) add(other, DRAWN_ON);
+    }
+  }
+  return depths;
 }
 
-/** The setting that decides for these elements: one that is about one of them, before one for the whole screen. */
-function decides(active: Active[], elements: Element[]): AutomaticSetting | undefined {
-  const own = active.filter(({ on }) => on && elements.some((element) => on.has(element)));
-  // Two elements can have a setting each. Turning a check off then says the most.
-  return (own.find(({ setting }) => !setting.enabled) ?? own[0] ?? active.find(({ on }) => !on))?.setting;
+function depthIn(ancestor: Element, element: Element): number | undefined {
+  let depth = 1;
+  for (let e = element.parent; e; e = e.parent, depth++) if (e === ancestor) return depth;
+  return undefined;
+}
+
+/**
+ * The setting that decides for these elements. For each it is the one that names it, or else the closest element around
+ * it; of two that are as close, the one of a state's spec, which comes first. A setting for the whole screen is last.
+ * A pair can have a setting for each. Then the check is off when one says so, and else the largest limit counts.
+ */
+function decides(active: Active[], elements: Element[]): Active | undefined {
+  const own = elements.flatMap((element) => active.filter(({ on }) => on?.has(element)).sort((a, b) => a.on!.get(element)! - b.on!.get(element)!)[0] ?? []);
+  return own.find(({ setting }) => !setting.enabled) ?? own.sort((a, b) => (b.setting.limit ?? 0) - (a.setting.limit ?? 0))[0] ?? active.find(({ on }) => !on);
 }
 
 const limitsOf = (active: Active[]): Limits => ({
-  enabled: (...elements) => decides(active, elements)?.enabled ?? true,
-  limit: (fallback, ...elements) => decides(active, elements)?.limit ?? fallback,
+  enabled: (...elements) => decides(active, elements)?.setting.enabled ?? true,
+  limit: (fallback, ...elements) => decides(active, elements)?.setting.limit ?? fallback,
 });
 
 /** Runs an automatic check on a screen with the settings of its specs. `held` are the findings each setting took away. */
 export function runWithSettings(rule: Rule, screen: Screen, all: Active[]): { result: Result; held: { active: Active; findings: Finding[] }[] } {
   const active = all.filter(({ setting }) => setting.check === rule.name);
-  if (!active.length) return { result: rule.check(screen), held: [] };
-  const checkWith = (settings: Active[]): Result => {
-    const whole = settings.find(({ on }) => !on);
-    const off = whole && !whole.setting.enabled && !settings.some(({ on, setting }) => on && setting.enabled);
-    return off ? { findings: [], notChecked: `turned off in ${whole.spec.name}: ${whole.setting.why}` } : rule.check(screen, limitsOf(settings));
-  };
-  const result = checkWith(active);
+  const usual = rule.check(screen);
+  if (!active.length) return { result: usual, held: [] };
+  const whole = active.find(({ on }) => !on);
+  const off = whole && !whole.setting.enabled && !active.some(({ on, setting }) => on?.size && setting.enabled);
+  const result = off ? { findings: [], notChecked: `turned off in ${whole.spec.name}: ${whole.setting.why}` } : rule.check(screen, limitsOf(active));
   const left = new Set(result.findings.map(fingerprint));
-  return {
-    result,
-    held: active.map((one) => ({ active: one, findings: checkWith(active.filter((other) => other !== one)).findings.filter((finding) => !left.has(fingerprint(finding))) })),
-  };
+  const lost = usual.findings
+    .filter((finding) => !left.has(fingerprint(finding)))
+    .map((finding) => {
+      // The evidence of a finding is the box of the element itself, which finds one that goes by the name of another.
+      const about = screen.elements.filter((element) => nameOf(element) in finding.elements || Object.values(finding.elements).includes(element.box));
+      return { finding, by: decides(active, about) ?? active[0]! };
+    });
+  return { result, held: active.map((one) => ({ active: one, findings: lost.filter(({ by }) => by === one).map(({ finding }) => finding) })) };
 }
 
 /** Collects what settings did over a run. */

@@ -24,9 +24,13 @@ const HEAD = 'version: 0\nprecondition: { visible: $map }\nelements:\n  $map: { 
 const parse = (automatic: string, { name = 'map', more = '' } = {}) => parseSpec(`name: ${name}\n${more}${HEAD}automatic: ${automatic}\n`, `${name}.layout.yaml`, design);
 
 function check(...specs: ReturnType<typeof parse>[]): RunReport {
+  return checkOn(MAP, ...specs);
+}
+
+function checkOn(elements: typeof MAP, ...specs: ReturnType<typeof parse>[]): RunReport {
   const dir = mkdtempSync(join(tmpdir(), 'layout-settings-'));
   try {
-    const nodes = [['application', '', [0, 0, 402, 874], 0] as (typeof MAP)[number], ...MAP].map(([kind, label, [x, y, width, height], parentIndex, identifier], index) => ({
+    const nodes = [['application', '', [0, 0, 402, 874], 0] as (typeof MAP)[number], ...elements].map(([kind, label, [x, y, width, height], parentIndex, identifier], index) => ({
       index, kind, label, rect: { x, y, width, height }, ...(index ? { parentIndex } : {}), ...(identifier ? { identifier } : {}),
     }));
     writeFileSync(join(dir, 'a.jsonl'), JSON.stringify({ version: 2, attemptId: 'a', step: 0, before: 'tap', settled: true, snapshot: { nodes, textSize: 'large' } }));
@@ -85,12 +89,51 @@ test('settings only count on the screens of their spec', () => {
   assert.equal(report.adjusted, undefined);
 });
 
+test('the setting that names an element wins over one for what it is in, in any order', () => {
+  const pin = '{ on: $map, min: 44, why: a }';
+  const info = '{ on: $info, min: 16, why: b }';
+  for (const list of [[pin, info], [info, pin]]) assert.deepEqual(found(check(parse(`{ touch-target: [${list}] }`))).filter((f) => f === SMALL), []);
+  assert.ok(found(check(parse('{ touch-target: [{ on: $map, enabled: false, why: a }, { on: $info, enabled: true, why: b }] }'))).includes(SMALL));
+});
+
+test('a finding that two settings hold back counts for one of them', () => {
+  const base = parse('{ overlap: { enabled: false, why: a } }');
+  const state = parse('{ overlap: { enabled: false, why: b } }', { name: 'open', more: 'state-of: map\n' });
+  assert.deepEqual(check(base, state).adjusted!.map(({ spec, heldBack }) => [spec, heldBack]), [['open', 2], ['map', 0]]);
+});
+
+test('a check that is off, but for elements that are not there, is not checked', () => {
+  const report = checkOn(MAP.slice(0, 4), parse('{ overlap: [{ enabled: false, why: a }, { on: $info, enabled: true, why: b }] }'));
+  assert.deepEqual(report.unchecked.overlap, ['turned off in map: a']);
+});
+
+test('what lies over an element in a container of its own does not get its settings', () => {
+  const dialog: typeof MAP = [...MAP.slice(0, 4), ['other', '', [50, 200, 300, 300], 0], ['button', 'Close', [60, 210, 15, 15], 5, 'close']];
+  assert.ok(found(checkOn(dialog, parse('{ touch-target: { on: $map, enabled: false, why: a } }'))).includes('touch-target: close'));
+});
+
+test('stuck-under-bar can be off but for some content or some bar', () => {
+  const page: typeof MAP = [
+    ['other', '', [0, 0, 402, 874], 0, 'map'],
+    ['scroll-area', '', [0, 100, 402, 774], 1, 'list'],
+    ['other', '', [0, -400, 402, 1274], 2],
+    ['button', 'Review', [16, 810, 370, 48], 3, 'info'],
+    ['other', '', [0, 800, 402, 74], 1, 'pin-1'],
+  ];
+  const stuck = ['stuck-under-bar: info, pin-1'];
+  assert.deepEqual(found(checkOn(page)), stuck);
+  assert.deepEqual(found(checkOn(page, parse('{ stuck-under-bar: { on: $pin, enabled: false, why: a } }'))), []);
+  for (const name of ['$info', '$pin']) assert.deepEqual(found(checkOn(page, parse(`{ stuck-under-bar: [{ enabled: false, why: a }, { on: ${name}, enabled: true, why: b }] }`))), stuck);
+});
+
 test('the spec of a state goes before that of the screen, and two others must not disagree', () => {
   const base = parse('{ touch-target: { min: 44, why: a } }');
   const state = parse('{ touch-target: { min: 20, why: b } }', { name: 'open', more: 'state-of: map\n' });
   const report = check(base, state);
   assert.deepEqual(found(report), OVERLAPS);
   assert.equal(report.specErrors, undefined);
+  const named = (setting: string) => `{ touch-target: { on: $info, ${setting}, why: a }, overlap: { enabled: false, why: a } }`;
+  assert.deepEqual(found(check(parse(named('enabled: false')), parse(named('min: 24'), { name: 'open', more: 'state-of: map\n' }))), [SMALL]);
   assert.match(check(base, parse('{ touch-target: { min: 20, why: b } }', { name: 'twin' })).specErrors![0]!, /touch-target is set by both map and twin/);
 });
 

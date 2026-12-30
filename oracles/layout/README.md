@@ -80,7 +80,7 @@ them. This is what each one reports and allows:
 
 | Check | Reports | Allows |
 |---|---|---|
-| `off-screen` | Text or a control past the side or the bottom of the screen | Content that scrolls there. A sheet or message that waits completely below the screen |
+| `off-screen` | Text or a control past the side or the bottom of the screen | Content that scrolls there. A sheet that is partly open, or waits below the screen |
 | `overlap` | Texts or controls drawn over each other | A count, such as 3 or 99+, on the corner of a control |
 | `touch-target` | A control under 24 × 24 pt | The unnamed clear button that iOS draws inside a text field |
 | `under-keyboard` | The keyboard over the field being typed in | A field that the test scrolled away from |
@@ -309,6 +309,8 @@ bun run sample <run> "full cart" 18 cart-full-keyboard
   before its next action, as the screen is only saved after that scroll.
 - Runs saved before captures told about scrolls are checked as if there were
   none, so `under-keyboard` can give false alarms there.
+- What is below the screen in a tall container that starts in the lower three
+  quarters of it is not reported, as a sheet that can be dragged up looks the same.
 - On Android, what runs past the left side is not seen: it is reported at 0.
   Content past the bottom is only seen when it is completely below the screen.
 - On Android, e2e fills fields without opening the keyboard, so

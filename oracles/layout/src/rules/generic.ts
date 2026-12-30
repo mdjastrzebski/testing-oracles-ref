@@ -18,7 +18,7 @@ const insideScreen: Rule = {
     findings: screen.elements
       .filter((element) => {
         const { offScreen } = element.seen;
-        return (isControl(element) || isText(element)) && offScreen && limits.enabled(element) && (offScreen.past ?? Infinity) > limits.limit(TOLERANCE, element);
+        return (isControl(element) || isText(element)) && offScreen && limits.enabled(element) && (isEmpty(element.box) || (offScreen.past ?? Infinity) > limits.limit(TOLERANCE, element));
       })
       .map((element) => {
         const { past, below } = element.seen.offScreen!;
@@ -136,16 +136,16 @@ const reachable: Rule = {
       const header = headerOf(screen, scroller);
       const floats = floatingOver(screen, scroller, bar);
       // The header's own content can be in a scroll view too, when the whole screen is one.
-      for (const element of content(screen).filter((e) => e.scroller === scroller && !barOf(e) && limits.enabled(e))) {
+      for (const element of content(screen).filter((e) => e.scroller === scroller && !barOf(e))) {
         const view = contentView(element, scroller);
         const { box, seen } = view;
         const covers: [string, Rect][] = [];
         // The content's start and end are only known where its box has real edges.
-        if (header && seen.trusted.top && seen.trusted.bottom && box.height + bottom(header) <= bottom(scroller.box)) covers.push(['the header', header]);
+        if (header && limits.enabled(element) && seen.trusted.top && seen.trusted.bottom && box.height + bottom(header) <= bottom(scroller.box)) covers.push(['the header', header]);
         const atEnd = seen.trusted.bottom && bottom(box) <= bottom(scroller.box) + TOLERANCE;
-        if (bar && atEnd && limits.enabled(bar)) covers.push([nameOf(bar), bar.box]);
+        if (bar && atEnd && limits.enabled(element, bar)) covers.push([nameOf(bar), bar.box]);
         if (covers.length || (floats.length && atEnd)) checked = true;
-        const floating = atEnd && floats.find((float) => float !== bar && limits.enabled(float) && coversMiddle(float, element));
+        const floating = atEnd && floats.find((float) => float !== bar && limits.enabled(element, float) && coversMiddle(float, element));
         if (floating) covers.push([nameOf(floating), floating.box]);
         for (const [name, cover] of covers) {
           const depth = overlap(element.box, cover);
@@ -205,8 +205,11 @@ function coversMiddle({ box: cover }: Element, { box }: Element): boolean {
 /** How many rows of a label and a value make a table, where a reader compares the values. */
 const TABLE_ROWS = 3;
 
+/** Units of money that are neither a symbol nor a code. */
+const CURRENCY = /\d\s*(zł|kr|Kč|Ft|lei)(?!\p{L})/u;
+
 /** An amount of money, such as "$12.50", "PLN 7" or "1.234,50 zł". Values of other kinds, such as a name after "Name:", need not line up. */
-const isAmount = ({ label }: Element) => /\d/.test(label) && (/\p{Sc}|\b[A-Z]{3}\b/u.test(label) || /\d[.,]\d{2}(?![.,]?\d)/.test(label));
+const isAmount = ({ label }: Element) => /\d/.test(label) && (CURRENCY.test(label) || /\p{Sc}|\b[A-Z]{3}\b/u.test(label) || /\d[.,]\d{2}(?![.,]?\d)/.test(label));
 
 const alignedValues: Rule = {
   name: 'ragged-values',

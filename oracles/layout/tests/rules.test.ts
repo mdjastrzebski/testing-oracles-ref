@@ -206,6 +206,10 @@ test('android: controls past the side of the screen, cut or completely hidden', 
   assert.ok(!found.some((finding) => finding.includes('size-43')));
 });
 
+test('android: a control that starts exactly at the side of the screen is out of view', () => {
+  assert.ok(broken('android-product-all-bugs', 'size-45', () => ({ x: toScreen(loadSample('android-product-all-bugs').snapshot).box.width, width: 0 })).includes('off-screen: size-45'));
+});
+
 test('android: chips past the side of a sideways scroller are fine', () => {
   const screen = toScreen(loadSample('android-catalog').snapshot);
   const chip = screen.elements.find((e) => e.id === 'category-accessories')!;
@@ -273,6 +277,7 @@ test('generic: only amounts have to line up', () => {
   assert.deepEqual(rows(['Ordered', '30.12.2026'], ['Order number', '1042'], ['Items', '3']), []);
   assert.deepEqual(rows(['Subtotal', '$120.00'], ['Shipping', 'Free'], ['Total amount', '$120.00']), ['ragged-values: text "Subtotal", text "Shipping", text "Total amount"']);
   assert.deepEqual(rows(['Zwischensumme', '1.234,50 zł'], ['Versand', 'PLN 7'], ['Summe', '1.241,50 zł']).length, 1);
+  assert.deepEqual(rows(['Delsumma', '100 kr'], ['Frakt', '20 kr'], ['Att betala', '120 kr']).length, 1);
 });
 
 test('generic: a count on the corner of a button is a badge, other text over a button is not', () => {
@@ -289,6 +294,8 @@ test('generic: a button below a screen that does not scroll', () => {
   assert.deepEqual(drawn(page, ['button', 'Pay', [16, 900, 370, 48], 1, 'pay']), ['off-screen: pay']);
   assert.deepEqual(drawn(['scroll-area', '', [0, 100, 402, 774]], ['button', 'Pay', [16, 900, 370, 48], 1, 'pay']), [], 'scrolling brings it in view');
   assert.deepEqual(drawn(['other', '', [0, 874, 402, 300]], ['button', 'Close', [16, 900, 370, 48], 1, 'close']), [], 'a sheet that waits below the screen');
+  assert.deepEqual(drawn(['other', '', [0, 600, 402, 600]], ['button', 'Pay', [16, 1000, 370, 48], 1, 'pay']), [], 'a sheet that is partly open');
+  assert.deepEqual(drawn(['other', '', [0, 840, 402, 60]], ['button', 'Pay', [16, 845, 370, 48], 1, 'pay']), ['off-screen: pay'], 'a row that is cut');
 });
 
 test('generic: a floating button over the last row', () => {

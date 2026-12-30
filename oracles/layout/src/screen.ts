@@ -441,11 +441,14 @@ function pastTheSide(screen: Screen, element: Element): Visibility['offScreen'] 
 
 /**
  * Whether an element that does not scroll reaches past the bottom of the screen. When its container is completely below
- * the screen too, it is most likely a sheet or a message that waits there to slide in. A trimmed box that ends at the
+ * the screen too, it is most likely a sheet or a message that waits there to slide in. Below the edge of a sheet that is
+ * partly open there is more to drag up: that is a tall view that starts well below the top and goes on past the bottom. A trimmed box that ends at the
  * bottom edge may just as well be a bar, so there only what is completely below counts.
  */
 function pastTheBottom(screen: Screen, { box, parent, scroller }: Element): Visibility['offScreen'] {
   const edge = bottom(screen.box);
+  const quarter = screen.box.height / 4;
+  for (let e = parent; e; e = e.parent) if (e.box.y >= screen.box.y + quarter && e.box.height >= quarter && bottom(e.box) > edge + 1) return undefined;
   if (scroller || (parent && (isEmpty(parent.box) || parent.box.y >= edge - 1))) return undefined;
   if (screen.trimmed) return box.width > 0 && box.height <= 0 && box.y >= edge ? { past: box.y - edge, below: true } : undefined;
   return !isEmpty(box) && bottom(box) - edge > 1 ? { past: bottom(box) - edge, below: true } : undefined;

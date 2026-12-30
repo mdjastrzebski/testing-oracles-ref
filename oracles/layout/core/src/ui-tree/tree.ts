@@ -7,6 +7,11 @@
 /** The UI of one captured screen: only the app's own, without the keyboard and the system's windows. */
 export interface UiTree {
   readonly platform: Platform;
+  /**
+   * How far the order of the nodes is the draw order. `approximate`: what starts in the top-left corner of a view can
+   * come before the view, though it is drawn on it. Missing is `exact`.
+   */
+  readonly drawOrder?: DrawOrder;
   /** Its rect is the screen. */
   readonly root: UiNode;
   /** The area that the on-screen keyboard covers. */
@@ -15,7 +20,7 @@ export interface UiTree {
   readonly textScale?: number;
 }
 
-/** One element. Draw order is tree order: a node, then its children, each later one on top. */
+/** One element. Draw order is tree order, unless `drawOrder` says else: a node, then its children, each later one on top. */
 export interface UiNode {
   readonly role: UiRole;
   readonly testId?: string;
@@ -55,6 +60,9 @@ export interface UiScrollArea {
  */
 export const ROLES = ['text', 'image', 'button', 'control', 'text-field', 'password-field', 'header', 'tab-bar', 'sheet', 'window', 'group'] as const;
 export type UiRole = (typeof ROLES)[number];
+
+export const DRAW_ORDERS = ['exact', 'approximate'] as const;
+export type DrawOrder = (typeof DRAW_ORDERS)[number];
 
 /** Physical directions: they do not change with the direction of the text. */
 export const EDGES = ['left', 'right', 'top', 'bottom'] as const;

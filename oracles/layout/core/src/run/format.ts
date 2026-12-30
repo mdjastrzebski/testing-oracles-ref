@@ -57,7 +57,12 @@ export interface UiGap extends Step {
 
 export type UiRecord = UiScreen | UiGap;
 
-export const readRunInfo = (dir: string) => JSON.parse(readFileSync(join(dir, 'run.json'), 'utf8')) as RunInfo;
+export function readRunInfo(dir: string): RunInfo {
+  const file = join(dir, 'run.json');
+  const info = JSON.parse(readFileSync(file, 'utf8')) as RunInfo | null;
+  if (typeof info?.tests !== 'object' || info.tests === null) throw new Error(`${file}: needs "tests", with the test of each attempt`);
+  return info;
+}
 
 /** Throws when a value is no record of a screen in this run, with what is wrong and where. */
 export function validateRecord(value: unknown, { tests }: RunInfo): asserts value is UiRecord {
@@ -68,6 +73,7 @@ export function validateRecord(value: unknown, { tests }: RunInfo): asserts valu
   };
   if (version !== UI_TREE_VERSION) fail(`UI tree version ${JSON.stringify(version)}, expected ${UI_TREE_VERSION}`);
   if (typeof attemptId !== 'string' || !Object.hasOwn(tests, attemptId)) fail('attemptId is no attempt in run.json');
+  if (/[/\\]|^\.\.?$/.test(attemptId as string)) fail('attemptId must do as the name of a file');
   if (!Number.isInteger(step) || (step as number) < 0) fail('step must be a whole number from 0');
   if (typeof before !== 'string') fail('before must be a string');
   if ((tree === undefined) === (gap === undefined)) fail('needs either a tree or a gap');

@@ -1,5 +1,5 @@
 {"test":"[P0] checkout shows validation errors for missing and invalid fields","bugs":[],"scrolledSinceFocus":true,
-"tree":{"platform":"ios","keyboard":{"x":0,"y":516,"width":390,"height":328},"root":
+"tree":{"platform":"ios","drawOrder":"approximate","keyboard":{"x":0,"y":516,"width":390,"height":328},"root":
 {"role":"group","text":"Shop","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
  {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
   {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
@@ -92,8 +92,8 @@
                   {"role":"group","testId":"Toolbar","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
                    {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761}}]}]}]},
                 {"role":"tab-bar","rect":{"x":0,"y":761,"width":390,"height":83},"children":[
-                 {"role":"group","rect":{"x":0,"y":761.3333333432674,"width":390,"height":82.66666412353516}},
                  {"role":"button","testId":"tab-shop","text":"Shop, tab, 1 of 4","rect":{"x":0,"y":761.3333333432674,"width":97.66666412353516,"height":48.66666793823242}},
+                 {"role":"group","rect":{"x":0,"y":761.3333333432674,"width":390,"height":82.66666412353516}},
                  {"role":"button","testId":"tab-cart","text":"Cart, 1 item","rect":{"x":97.66666412353516,"y":761.3333333432674,"width":97.33333587646484,"height":48.66666793823242},"state":{"selected":true}},
                  {"role":"button","testId":"tab-orders","text":"Orders, tab, 3 of 4","rect":{"x":195,"y":761.3333333432674,"width":97.66666412353516,"height":48.66666793823242}},
                  {"role":"button","testId":"tab-profile","text":"Profile, tab, 4 of 4","rect":{"x":292.6666564941406,"y":761.3333333432674,"width":97.33333587646484,"height":48.66666793823242}}]}]}]}]}]}]},

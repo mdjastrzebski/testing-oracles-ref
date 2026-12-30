@@ -116,5 +116,5 @@ test('the core and the adapters name no file of the shop, and the core no raw no
 test('the checks read the platform only for fonts and the text size', () => {
   const reads = sources.filter(({ path, code }) => path.startsWith('core/src/layout/') && /\bplatform\b/.test(code.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''))).map(({ path }) => path.slice('core/src/layout/'.length));
   // `screen.ts` hands it on, and `design.ts` loads the fonts for each. In `planted.ts` and `detection.ts` it is the target of the run.
-  assert.deepEqual(reads.sort(), ['design.ts', 'detection.ts', 'planted.ts', 'rules/text-fit.ts', 'screen.ts', 'text-size.ts']);
+  assert.deepEqual(reads.sort(), ['design.ts', 'detection.ts', 'planted.ts', 'rules/contrast.ts', 'rules/text-fit.ts', 'screen.ts', 'text-size.ts']);
 });

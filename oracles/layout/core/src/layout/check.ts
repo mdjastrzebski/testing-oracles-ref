@@ -66,12 +66,17 @@ export interface TreeReport {
   readonly findings: readonly Finding[];
   /** Rules that this screen could not check, and what is wrong with the specs. None of it is a pass. */
   readonly notChecked: readonly { readonly rule: string; readonly reason: string }[];
+  /** What the specs changed about the automatic checks, with the findings that this held back. Missing when it is nothing. */
+  readonly adjusted?: readonly Adjustment[];
 }
 
-/** Translates a run through the adapter, then checks every screen of it. The same run and rules always give the same report. */
-export function checkRun(dir: string, adapter: UiAdapter, { design, specs = [], ...options }: CheckOptions & AdapterOptions): RunReport {
+/**
+ * Translates a run through the adapter, then checks every screen of it. The same run and rules always give the same
+ * report. Without `appName`, the app is the one that the design names.
+ */
+export function checkRun(dir: string, adapter: UiAdapter, { design, specs = [], appName = design.iosAppLabel }: CheckOptions & AdapterOptions): RunReport {
   // Always again, so a change to the adapter never meets old trees.
-  translateRun(dir, adapter, options);
+  translateRun(dir, adapter, appName === undefined ? {} : { appName });
   const { info, records } = readTrees(dir);
   return checkRecords(info, records, specs, design, (screenshot) => join(dir, screenshot)).report;
 }
@@ -102,7 +107,7 @@ export function checkTree(
     ...(scrolledSinceFocus !== undefined ? { scrolledSinceFocus } : {}),
   };
   const { report, undescribed } = checkRecords(info, [record], specs, design, (path) => path);
-  const { findings, unchecked, specErrors = [] } = report;
+  const { findings, unchecked, specErrors = [], adjusted } = report;
   return {
     findings: findings.map(({ rule, elements, message, data }) => ({ rule, elements, message, data })),
     notChecked: [
@@ -110,6 +115,7 @@ export function checkTree(
       ...undescribed.map((rule) => ({ rule, reason: 'the screen is in a state that no spec describes' })),
       ...specErrors.map((error) => ({ rule: 'spec error', reason: error })),
     ],
+    ...(adjusted ? { adjusted } : {}),
   };
 }
 

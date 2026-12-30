@@ -1,5 +1,5 @@
 {"test":"[P2] a sold-out product offers a back-in-stock alert instead of add to cart","bugs":[],"scrolledSinceFocus":false,
-"tree":{"platform":"ios","root":
+"tree":{"platform":"ios","drawOrder":"approximate","root":
 {"role":"group","text":"Shop","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
  {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
   {"role":"group","rect":{"x":0,"y":0,"width":390,"height":844},"children":[
@@ -50,8 +50,8 @@
                                  {"role":"text","text":"Free shipping on orders over $100.00","rect":{"x":16,"y":627.6666717529297,"width":358,"height":20.33333396911621}},
                                  {"role":"text","text":"Description","rect":{"x":16,"y":672,"width":358,"height":20.33333396911621}},
                                  {"role":"text","testId":"product-description","text":"Sapphire crystal, stainless steel case and a leather strap.","rect":{"x":16,"y":700.3333339691162,"width":358,"height":40.33333206176758}},
-                                 {"role":"group","testId":"reviews","rect":{"x":16,"y":764.6666564941406,"width":358,"height":104.66666412353516}},
                                  {"role":"text","text":"Reviews","rect":{"x":16,"y":764.6666564941406,"width":358,"height":20.33333396911621}},
+                                 {"role":"group","testId":"reviews","rect":{"x":16,"y":764.6666564941406,"width":358,"height":104.66666412353516}},
                                  {"role":"text","testId":"reviews-summary","text":"No reviews yet","rect":{"x":16,"y":792.9999904632568,"width":358,"height":20.33333396911621}},
                                  {"role":"button","testId":"write-review","text":"Sign in to write a review","rect":{"x":16,"y":821.333324432373,"width":358,"height":48}}]}]},
                                {"role":"group","text":"Vertical scroll bar, 2 pages","rect":{"x":357,"y":101,"width":30,"height":660},"children":[
@@ -70,8 +70,8 @@
                   {"role":"group","testId":"Toolbar","text":"Toolbar","rect":{"x":0,"y":0,"width":390,"height":761},"children":[
                    {"role":"group","rect":{"x":0,"y":0,"width":390,"height":761}}]}]}]},
                 {"role":"tab-bar","rect":{"x":0,"y":761,"width":390,"height":83},"children":[
-                 {"role":"group","rect":{"x":0,"y":761.3333333432674,"width":390,"height":82.66666412353516}},
                  {"role":"button","testId":"tab-shop","text":"Shop, tab, 1 of 4","rect":{"x":0,"y":761.3333333432674,"width":97.66666412353516,"height":48.66666793823242},"state":{"selected":true}},
+                 {"role":"group","rect":{"x":0,"y":761.3333333432674,"width":390,"height":82.66666412353516}},
                  {"role":"button","testId":"tab-cart","text":"Cart, tab, 2 of 4","rect":{"x":97.66666412353516,"y":761.3333333432674,"width":97.33333587646484,"height":48.66666793823242}},
                  {"role":"button","testId":"tab-orders","text":"Orders, tab, 3 of 4","rect":{"x":195,"y":761.3333333432674,"width":97.66666412353516,"height":48.66666793823242}},
                  {"role":"button","testId":"tab-profile","text":"Profile, tab, 4 of 4","rect":{"x":292.6666564941406,"y":761.3333333432674,"width":97.33333587646484,"height":48.66666793823242}}]}]}]}]}]}]},

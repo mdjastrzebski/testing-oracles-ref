@@ -119,7 +119,6 @@ export function toTree(snapshot: RawSnapshot): UiTree {
     markClippedEdges(items, screen, [header, tabBar]);
   } else {
     markSheets(items, screen);
-    for (const item of items) drawCornersLast(item.node.children);
   }
 
   // iOS keeps empty windows of the system around, and the keyboard is one too. Only a sheet has text above the keyboard.
@@ -133,6 +132,8 @@ export function toTree(snapshot: RawSnapshot): UiTree {
   const textScale = textScaleOf(snapshot.textSize, platform) ?? (android ? 1 : undefined);
   return {
     platform,
+    // iOS can list what starts in the top-left corner of a plain view before the view, though it is drawn on it.
+    ...(android ? {} : { drawOrder: 'approximate' as const }),
     // With a hardware keyboard, iOS keeps the one on screen below the bottom edge.
     ...(keyboard?.frame && keyboard.frame.y < bottom(screen) ? { keyboard: android ? keyboard.frame : withTop(keyboard.frame, nodes) } : {}),
     ...(textScale !== undefined ? { textScale } : {}),
@@ -173,7 +174,8 @@ function appItems(nodes: RawNode[], screen: Rect): { items: Item[]; foreignTexts
     }
     const scrolls = kind === 'scroll-area' || kind === SIDEWAYS;
     const state = stateOf(raw);
-    const { x, y, width, height } = raw.rect ?? { x: 0, y: 0, width: 0, height: 0 };
+    // A number that JSON can't hold, such as the infinity of a box without a place, comes as null.
+    const [x, y, width, height] = [raw.rect?.x, raw.rect?.y, raw.rect?.width, raw.rect?.height].map((value) => (Number.isFinite(value) ? value! : 0)) as [number, number, number, number];
     const item: Item = {
       raw,
       kind,
@@ -288,30 +290,6 @@ function markSheets(items: Item[], screen: Rect) {
     node.children = node.children.map((child, i) => (i ? mark(child) : child));
   }
 }
-
-/**
- * iOS lists what starts in the top-left corner of a plain view before the view, though it is drawn on it. In a UI tree
- * what is on top comes last. Elsewhere, what comes before is behind it.
- */
-function drawCornersLast(siblings: Draft[]) {
-  for (const view of siblings.filter(({ role, scroll }) => (role === 'group' || role === 'sheet') && !scroll)) {
-    const at = siblings.indexOf(view);
-    const onCorner = siblings.slice(0, at).filter((other) => (isContent(other) || (wrapsContent(other) && isSmaller(other.rect, view.rect))) && isInCorner(other.rect, view.rect));
-    if (!onCorner.length) continue;
-    const rest = siblings.filter((node) => !onCorner.includes(node));
-    rest.splice(rest.indexOf(view) + 1, 0, ...onCorner);
-    siblings.splice(0, siblings.length, ...rest);
-  }
-}
-
-const isContent = (node: Draft) => node.role === 'text' || node.role === 'image' || isControl(node);
-/** Whether a view only fits closely around one text, image or control. */
-const wrapsContent = ({ role, scroll, rect, children: [child, ...others] }: Draft): boolean =>
-  role === 'group' && !scroll && child !== undefined && !others.length && (isContent(child) || wrapsContent(child)) &&
-  Math.abs(child.rect.x - rect.x) <= 1 && Math.abs(child.rect.y - rect.y) <= 1 && Math.abs(right(child.rect) - right(rect)) <= 1 && Math.abs(bottom(child.rect) - bottom(rect)) <= 1;
-const isSmaller = (inner: Rect, view: Rect) => inner.width < view.width - 1 || inner.height < view.height - 1;
-const isInCorner = (inner: Rect, view: Rect) =>
-  Math.abs(inner.x - view.x) <= 1 && Math.abs(inner.y - view.y) <= 1 && right(inner) <= right(view) + 1 && bottom(inner) <= bottom(view) + 1;
 
 const isKeyboard = (node: RawNode) =>
   ['keyboard', 'key'].includes(kindOf(node)) || ['inputView', 'SystemInputAssistantView'].includes(node.identifier ?? '');

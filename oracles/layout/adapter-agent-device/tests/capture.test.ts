@@ -108,14 +108,14 @@ test('a different iOS app at the root leaves a gap even with the target bundle i
     });
     writeFileSync(join(dir, 'a.jsonl'), lines.join('\n'));
     writeFileSync(join(dir, 'run.json'), JSON.stringify({ bugs: [], tests: { a: { title: 'form', status: 'passed' } } }));
-    const report = checkRun(dir, agentDeviceAdapter, { design, appName: design.iosAppLabel });
+    const report = checkRun(dir, agentDeviceAdapter, { design });
     assert.deepEqual(report.gaps, ['form, step 0 (tap): the screen belongs to Other, expected Shop']);
     assert.equal(report.screens, 2);
     assert.deepEqual(report.findings.find(({ rule }) => rule === 'under-keyboard')?.seenOn, [
       { attemptId: 'a', step: 1 },
       { attemptId: 'a', step: 2 },
     ]);
-    assert.equal(checkRun(dir, agentDeviceAdapter, { design }).screens, 3);
+    assert.equal(checkRun(dir, agentDeviceAdapter, { design: { ...design, iosAppLabel: undefined } }).screens, 3);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

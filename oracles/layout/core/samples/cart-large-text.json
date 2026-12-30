@@ -1,5 +1,5 @@
 {"test":"[P2] large system text: add to cart and open checkout","bugs":[],"scrolledSinceFocus":false,
-"tree":{"platform":"ios","root":
+"tree":{"platform":"ios","drawOrder":"approximate","root":
 {"role":"group","text":"Shop","rect":{"x":0,"y":0,"width":402,"height":874},"children":[
  {"role":"group","rect":{"x":0,"y":0,"width":402,"height":874},"children":[
   {"role":"group","rect":{"x":0,"y":0,"width":402,"height":874},"children":[
@@ -74,8 +74,8 @@
                   {"role":"group","testId":"Toolbar","text":"Toolbar","rect":{"x":0,"y":0,"width":402,"height":791},"children":[
                    {"role":"group","rect":{"x":0,"y":0,"width":402,"height":791}}]}]}]},
                 {"role":"tab-bar","rect":{"x":0,"y":791,"width":402,"height":83},"children":[
-                 {"role":"group","rect":{"x":0,"y":791.3333333432674,"width":402,"height":82.66666412353516}},
                  {"role":"button","testId":"tab-shop","text":"Shop, tab, 1 of 4","rect":{"x":0,"y":791.3333333432674,"width":100.66666412353516,"height":48.66666793823242}},
+                 {"role":"group","rect":{"x":0,"y":791.3333333432674,"width":402,"height":82.66666412353516}},
                  {"role":"button","testId":"tab-cart","text":"Cart, 1 item","rect":{"x":100.66666412353516,"y":791.3333333432674,"width":100.33333587646484,"height":48.66666793823242},"state":{"selected":true}},
                  {"role":"button","testId":"tab-orders","text":"Orders, tab, 3 of 4","rect":{"x":201,"y":791.3333333432674,"width":100.66666412353516,"height":48.66666793823242}},
                  {"role":"button","testId":"tab-profile","text":"Profile, tab, 4 of 4","rect":{"x":301.6666564941406,"y":791.3333333432674,"width":100.33333587646484,"height":48.66666793823242}}]}]}]}]}]}]},

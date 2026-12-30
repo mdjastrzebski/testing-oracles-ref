@@ -1,6 +1,6 @@
 import { bottom, isEmpty, overlap, right, type Rect } from '../../ui-tree/index.ts';
 
-import { barOf, drawnOn, headerOf, isAncestor, isControl, isText, nameOf, ROUNDING, WHOLE, type Element, type Screen } from '../screen.ts';
+import { barOf, drawnOn, drawnOnCorner, headerOf, isAncestor, isControl, isText, nameOf, ROUNDING, WHOLE, type Element, type Screen } from '../screen.ts';
 import { DEFAULTS, points, tenth, TOLERANCE, type Finding, type FindingData, type Rule } from './rule.ts';
 
 /** Rules that hold on any screen of any app. They must not name elements of this one. */
@@ -224,7 +224,7 @@ function inPanel(screen: Screen, views: Element[], control: Element): boolean {
   return views.some(
     (view) =>
       (view.box.width > width * 2 || view.box.height > height * 2) &&
-      (isAncestor(view, control) || drawnOn(screen, view).includes(control)),
+      (isAncestor(view, control) || drawnOn(screen, view).includes(control) || drawnOnCorner(screen, view).includes(control)),
   );
 }
 

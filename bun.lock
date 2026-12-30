@@ -65,8 +65,11 @@
         "typescript": "^7.0.2",
       },
       "peerDependencies": {
-        "e2e": "*",
+        "e2e": ">=0.27.0-0",
       },
+      "optionalPeers": [
+        "e2e",
+      ],
     },
     "oracles/layout/cli": {
       "name": "@layout-oracle/cli",

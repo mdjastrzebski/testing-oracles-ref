@@ -13,6 +13,8 @@ test('a tree with every field is valid', () => {
     state: { disabled: true, selected: false, checked: true, focused: false }, scroll: { axis: 'vertical', content: { ...rect, y: -100 } }, children: [],
   };
   validateTree({ ...treeWith(all), keyboard: rect, textScale: 1.5 });
+  validateTree({ ...treeWith({}), drawOrder: 'approximate' });
+  assert.throws(() => validateTree({ ...treeWith({}), drawOrder: 'random' }), /^Error: drawOrder must be one of exact, approximate/);
   validateTree(treeWith({ coveredBy: [] }));
   validateTree(treeWith({}));
 });

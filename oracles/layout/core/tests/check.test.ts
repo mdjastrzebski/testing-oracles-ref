@@ -8,7 +8,7 @@ import { PNG } from 'pngjs';
 import { checkTree, loadSpecs, parseSpec, type Rect, type TreeReport, type UiNode, type UiTree } from '../src/index.ts';
 import { toScreen, whyNot } from '../src/layout/screen.ts';
 import { loadSample, sampleNames } from '../src/samples.ts';
-import { checkScreens, design, SHOP } from './helpers.ts';
+import { checkScreens, design, SHOP, treeOf } from './helpers.ts';
 
 const specs = loadSpecs(`${SHOP}specs`, design);
 const found = ({ findings }: TreeReport) => findings.map(({ rule, elements }) => `${rule}: ${Object.keys(elements).join(', ')}`);
@@ -175,4 +175,41 @@ test('two elements of a tree that share one rect object are told apart', () => {
   assert.deepEqual(a!.box, b!.box);
   // Settings find the elements of a finding by their boxes.
   assert.notEqual(a!.box, b!.box);
+});
+
+test('drawOrder: only an approximate one lets what comes before a view, in its top-left corner, be on it', () => {
+  const spec = parseSpec('version: 0\nname: map\nprecondition: { visible: $card }\nelements:\n  $card: { test-id: "card" }\nautomatic: { touch-target: { on: $card, min: 20, why: a } }\n', 'map.layout.yaml', design);
+  const small = (drawOrder?: UiTree['drawOrder']) =>
+    checkTree(treeOf([['button', 'X', [40, 200, 20, 20], 0, 'x'], ['group', '', [40, 200, 100, 60], 0, 'card']], drawOrder ? { drawOrder } : {}), { design, specs: [spec] });
+  assert.deepEqual(found(small('approximate')), []);
+  assert.deepEqual(small('approximate').adjusted!.map(({ heldBack }) => heldBack.length), [1], 'what the spec held back is told');
+  for (const report of [small('exact'), small()]) {
+    assert.deepEqual(found(report), ['touch-target: x']);
+    assert.deepEqual(report.adjusted!.map(({ heldBack }) => heldBack.length), [0]);
+  }
+});
+
+test('without a font for the platform, no rule guesses the size of a text', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'layout-size-'));
+  try {
+    const contrastOf = (grey: number) => {
+      const image = new PNG({ width: 402, height: 874 });
+      image.data.fill(255);
+      for (let y = 105; y < 125; y++) for (let x = 20; x < 180; x += 4) for (const at of [x, x + 1]) image.data.fill(grey, (y * 402 + at) * 4, (y * 402 + at) * 4 + 3);
+      const screenshot = join(dir, `${grey}.png`);
+      writeFileSync(screenshot, PNG.sync.write(image));
+      const report = checkTree({ ...treeOf([['text', 'Total price', [16, 100, 200, 30], 0, 'total']]), platform: 'web' }, { design, screenshot });
+      return { found: found(report), reason: report.notChecked.find(({ rule }) => rule === 'contrast')?.reason, fit: report.notChecked.find(({ rule }) => rule === 'text-fit')?.reason };
+    };
+    // #888 on white is 3.5:1: enough for a large text, and not for a small one.
+    assert.deepEqual(contrastOf(0x88), {
+      found: [],
+      reason: 'the size of the text is unknown, and only a large one is easy to read in these colours',
+      fit: 'the design has no font for web, so the room that a text needs is unknown',
+    });
+    assert.deepEqual(contrastOf(0xbb).found, ['contrast: total']);
+    assert.equal(contrastOf(0x33).reason, undefined);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

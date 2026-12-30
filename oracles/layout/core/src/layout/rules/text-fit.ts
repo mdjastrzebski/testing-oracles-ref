@@ -19,10 +19,11 @@ const SLACK = 1.05;
 export const textFit = (design: Design): Rule => ({
   name: 'text-fit',
   check(screen, limits = DEFAULTS) {
+    if (!design.styles[screen.platform].length) return { findings: [], notChecked: `the design has no font for ${screen.platform}, so the room that a text needs is unknown` };
     const texts = screen.elements.filter((element) => isText(element) && isChecked(element, screen, design));
     if (!texts.length) return { findings: [], notChecked: 'no text was whole: completely in view, and not covered' };
     const styles = stylesOn(screen, texts, design);
-    if (!styles) return { findings: [], notChecked: 'the capture does not say the text size, and most texts are in none of the text styles at any size' };
+    if (!styles) return { findings: [], notChecked: screen.platform === 'ios' ? 'the capture does not say the text size, and most texts are in none of the text styles at any size' : 'the screen does not say its text size' };
 
     const findings = texts.flatMap((element): Finding[] => {
       if (!limits.enabled(element)) return [];
@@ -102,6 +103,7 @@ function isChecked(element: Element, screen: Screen, design: Design): boolean {
 function stylesOn(screen: Screen, texts: Element[], design: Design): TextStyle[] | undefined {
   const { platform, textScale } = screen;
   if (textScale !== undefined) return design.styles[platform].map((style) => scaled(style, platform, textScale));
+  if (platform !== 'ios') return undefined;
   const lines = (height: number, styles: TextStyle[]) => styles.filter((style) => fills(height, style)).map((style) => Math.round(height / style.lineHeight));
   const [best] = IOS_FACTORS
     .map((factor) => {

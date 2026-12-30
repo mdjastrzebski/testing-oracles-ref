@@ -36,6 +36,7 @@ test('a capture becomes a record of its step, with its screenshot', () => {
     version: 1, attemptId: 'a', step: 0, before: 'tap', screenshot: 'a-0.png', scrolledSinceFocus: true,
     tree: {
       platform: 'ios',
+      drawOrder: 'approximate',
       root: { role: 'group', rect: { x: 0, y: 0, width: 402, height: 874 }, children: [{ role: 'button', testId: 'pay', text: 'Pay', rect: { x: 16, y: 100, width: 370, height: 48 } }] },
     },
   });
@@ -94,10 +95,19 @@ test('coveredBy is only there under a system sheet, on every element, and never 
   assert.ok(elementsOf(alert(900)).every((element) => !('coveredBy' in element)), 'the sheet is below the screen');
 });
 
-test('what iOS lists before a view, in its top-left corner, comes after it in the tree', () => {
-  const ids = (...nodes: Drawn[]) => elementsOf(drawn(...nodes)).slice(1).map(({ testId }) => testId);
-  const card: Drawn = ['other', '', [40, 200, 100, 60], 0, 'card'];
-  assert.deepEqual(ids(['button', 'X', [40, 200, 20, 20], 0, 'corner'], ['button', 'Y', [60, 220, 15, 15], 0, 'behind'], card), ['behind', 'card', 'corner']);
+test('the order of iOS is only about the draw order, and stays as it is', () => {
+  const corner = drawn(['button', 'X', [40, 200, 20, 20], 0, 'corner'], ['other', '', [40, 200, 100, 60], 0, 'card']);
+  assert.equal(toTree(corner).drawOrder, 'approximate');
+  assert.deepEqual(elementsOf(corner).slice(1).map(({ testId }) => testId), ['corner', 'card']);
+  assert.equal(toTree(loadSample('android-cart').snapshot).drawOrder, undefined);
+});
+
+test('a number that JSON cannot hold counts as 0, and does not stop the run', () => {
+  const snapshot = drawn(page, ['text', 'Total', [16, 300, 100, 20], 0, 'total']);
+  snapshot.nodes.at(-1)!.rect = { x: null, y: null, width: 0, height: 0 } as unknown as { x: number; y: number; width: number; height: number };
+  const [record] = translate([{ snapshot }]);
+  assert.ok('tree' in record!);
+  assert.deepEqual(record.tree.root.children!.at(-1)!.rect, { x: 0, y: 0, width: 0, height: 0 });
 });
 
 test('android: what a scroll view or the screen cuts has the edge that is not real', () => {

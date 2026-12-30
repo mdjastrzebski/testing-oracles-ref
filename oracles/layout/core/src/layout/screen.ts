@@ -1,4 +1,4 @@
-import { bottom, isEmpty, overlap, right, type Edge, type Platform, type Rect, type UiNode, type UiRole, type UiTree } from '../ui-tree/index.ts';
+import { bottom, isEmpty, overlap, right, type DrawOrder, type Edge, type Platform, type Rect, type UiNode, type UiRole, type UiTree } from '../ui-tree/index.ts';
 
 import type { Pixels } from './colors.ts';
 
@@ -59,6 +59,7 @@ export interface Screen {
   tabBar?: Rect;
   keyboard?: Rect;
   platform: Platform;
+  drawOrder?: DrawOrder;
   /** What the text size multiplies sizes by, when it is known. */
   textScale?: number;
   /** Whether the test scrolled since the focused field got the focus or text, when it is known. */
@@ -73,7 +74,7 @@ export const isControl = (element: Element) => CONTROLS.has(element.role);
 export const isText = (element: Element) => element.role === 'text';
 
 /** Links the nodes of a UI tree into a screen, in their order, and works out what it shows of each. */
-export function toScreen({ platform, root, keyboard, textScale }: UiTree, scrolled?: boolean): Screen {
+export function toScreen({ platform, drawOrder, root, keyboard, textScale }: UiTree, scrolled?: boolean): Screen {
   const elements: Element[] = [];
   const add = (node: UiNode, parent?: Element) => {
     const { role, testId, text = '', rect, state = {}, scroll, clippedEdges, coveredBy, children = [] } = node;
@@ -106,6 +107,7 @@ export function toScreen({ platform, root, keyboard, textScale }: UiTree, scroll
     box: root.rect,
     elements,
     platform,
+    ...(drawOrder ? { drawOrder } : {}),
     ...(scrolled !== undefined ? { scrolled } : {}),
     ...(textScale !== undefined ? { textScale } : {}),
     ...(header ? { header } : {}),
@@ -183,6 +185,18 @@ export function isDisabled(element: Element): boolean {
  */
 export function drawnOn(screen: Screen, element: Element): Element[] {
   return screen.elements.slice(screen.elements.indexOf(element) + 1).filter((other) => isContentIn(element.box, other));
+}
+
+/**
+ * What is drawn on an element and comes before it: a source whose order is not exact can list what starts in the
+ * top-left corner of a view before the view. Elsewhere, what comes before is behind it.
+ */
+export function drawnOnCorner(screen: Screen, element: Element): Element[] {
+  if (screen.drawOrder !== 'approximate') return [];
+  const { box } = element;
+  return screen.elements
+    .slice(0, screen.elements.indexOf(element))
+    .filter((other) => isContentIn(box, other) && Math.abs(other.box.x - box.x) <= 1 && Math.abs(other.box.y - box.y) <= 1);
 }
 
 /** Whether an element is a text, control or image inside a box. */
@@ -267,7 +281,7 @@ function pastTheSide(screen: Screen, element: Element): Visibility['offScreen'] 
   const { box, clippedEdges } = element;
   const edge = right(screen.box);
   if (clippedEdges?.includes('right')) return box.width <= 0 ? { past: box.x - edge } : {};
-  if (isEmpty(box)) return undefined;
+  if (isEmpty(box) || inWindow(element)) return undefined;
   const past = Math.max(screen.box.x - box.x, right(box) - edge);
   return past > ROUNDING ? { past } : undefined;
 }
@@ -286,7 +300,7 @@ function pastTheBottom(screen: Screen, element: Element): Visibility['offBottom'
   if (scroller || (parent && isEmpty(parent.box))) return undefined;
   if (clippedEdges?.includes('bottom') && box.height <= 0) return { past: box.y - edge };
   const past = bottom(box) - edge;
-  if (isEmpty(box) || past <= ROUNDING || inPartlyOpenSheet(screen, element)) return undefined;
+  if (isEmpty(box) || past <= ROUNDING || inWindow(element) || inPartlyOpenSheet(screen, element)) return undefined;
 
   const holders = holdersOf(screen, element).filter((holder) => bottom(holder.box) > edge + 1);
   if (holders.some((holder) => !startsAsPage(screen, holder) && holder.box.height >= screen.box.height / 4)) return undefined;
@@ -308,6 +322,13 @@ function startsAsPage(screen: Screen, view: Element): boolean {
 function inPartlyOpenSheet(screen: Screen, element: Element): boolean {
   for (let e = element.parent; e; e = e.parent) if (e.role === 'sheet') return !startsAsPage(screen, e);
   return false;
+}
+
+/** Whether an element is in another window than the page. That one can be on a part of the phone that the page does not reach. */
+function inWindow(element: Element): boolean {
+  let top = element;
+  while (top.parent) top = top.parent;
+  return top.role === 'window';
 }
 
 /** Whether an element is only a view around others. */

@@ -28,6 +28,8 @@ export const readable = (design: Design): Rule => ({
     if (!pixels) return { findings: [], notChecked: 'the capture has no screenshot' };
     const findings: Finding[] = [];
     let checked = false;
+    let unsized = false;
+    const sized = design.styles[screen.platform].length > 0;
     const stylesFor = possibleStyles(screen, design);
     for (const element of screen.elements) {
       const usual = leastFor(screen, element, stylesFor);
@@ -37,9 +39,14 @@ export const readable = (design: Design): Rule => ({
       const colors = colorsIn(pixels, isControl(element) ? withoutEdges(element.box) : element.box);
       // A field in one colour is an empty one without a hint.
       if (!colors || (!colors.text && !isText(element))) continue;
-      checked = true;
       const { background, text = background } = colors;
       const ratio = contrast(background, text);
+      // Without a style to compare with, the text may be a large one, for which this is enough.
+      if (isText(element) && !sized && ratio >= LARGE && ratio < TEXT) {
+        unsized = true;
+        continue;
+      }
+      checked = true;
       if (ratio >= least) continue;
       const what = isText(element) ? '' : 'the text in ';
       findings.push({
@@ -49,7 +56,7 @@ export const readable = (design: Design): Rule => ({
         data: { text: hex(text), background: hex(background), ratio: Math.round(ratio * 100) / 100, min: least },
       });
     }
-    return checked ? { findings } : { findings, notChecked: 'no text was in full view on a plain background' };
+    return checked ? { findings } : { findings, notChecked: unsized ? 'the size of the text is unknown, and only a large one is easy to read in these colours' : 'no text was in full view on a plain background' };
   },
 });
 

@@ -1,11 +1,12 @@
-import { EDGES, PLATFORMS, ROLES, type UiTree } from './tree.ts';
+import { DRAW_ORDERS, EDGES, PLATFORMS, ROLES, type UiTree } from './tree.ts';
 
 type Fields = Record<string, unknown>;
 
 /** Throws when a value is no UI tree, with the path of what is wrong, such as `root.children[2].rect`. */
 export function validateTree(value: unknown): asserts value is UiTree {
-  const tree = fields(value, 'tree', ['platform', 'root', 'keyboard', 'textScale']);
+  const tree = fields(value, 'tree', ['platform', 'drawOrder', 'root', 'keyboard', 'textScale']);
   oneOf(tree.platform, PLATFORMS, 'platform');
+  if (tree.drawOrder !== undefined) oneOf(tree.drawOrder, DRAW_ORDERS, 'drawOrder');
   if (tree.keyboard !== undefined) rect(tree.keyboard, 'keyboard');
   if (tree.textScale !== undefined && !(number(tree.textScale) && tree.textScale > 0)) fail('textScale', 'must be a number above 0');
   node(tree.root, 'root');

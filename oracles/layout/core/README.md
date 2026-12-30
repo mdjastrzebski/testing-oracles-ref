@@ -51,7 +51,8 @@ The types are in [`tree.ts`](src/ui-tree/tree.ts). Everything in them is
   windows and texts that are listed twice. The area of the keyboard is in
   `keyboard`.
 - **Draw order is tree order.** A node comes first, then its children, each later
-  one on top.
+  one on top. A source that is not sure of that sets `drawOrder: 'approximate'`:
+  what starts in the top-left corner of a view may then come before the view.
 - **`rect` is the whole element,** also where it is out of view, in points, dp or
   CSS px from the top left of the screen. When a source only gives the part in
   view, `clippedEdges` lists the edges that are not real. With no size, the
@@ -65,8 +66,9 @@ The types are in [`tree.ts`](src/ui-tree/tree.ts). Everything in them is
 - **An unknown element is a `group`.** A link, a switch or a slider is a
   `control`.
 - **A second window of the app is a `window`,** such as a dialog or a popup.
-  Put it under the root, after the page it lies over. The checks judge it apart
-  from the page, so the page's header does not count as its own.
+  Put it under the root, after the page it lies over. The header,
+  the scroll views and the edges of the page do not count for it. `overlap` does
+  compare it with the page, unless `coveredBy` says that the page is covered.
 
 `validateTree` refuses anything else, also a field it does not know, and names
 the node: `root.children[2].rect`.
@@ -99,7 +101,7 @@ export const myAdapter: UiAdapter = {
   translateRun: ({ dir, info }, { appName }) =>
     readMyCaptures(dir, info).map(({ attemptId, step, before, screen }) => {
       const at = { version: UI_TREE_VERSION, attemptId, step, before } as const;
-      return screen.app === appName ? { ...at, tree: toTree(screen) } : { ...at, gap: `the screen belongs to ${screen.app}` };
+      return !appName || screen.app === appName ? { ...at, tree: toTree(screen) } : { ...at, gap: `the screen belongs to ${screen.app}` };
     }),
 };
 ```

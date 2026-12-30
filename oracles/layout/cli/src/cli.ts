@@ -65,10 +65,10 @@ const found = (option: 'design' | 'specs' | 'planted', usual: string): string =>
 };
 
 const design = await loadDesign(found('design', 'design.yaml'));
-const adapterOptions = design.iosAppLabel === undefined ? {} : { appName: design.iosAppLabel };
 if (command === 'translate') {
+  const appName = design.iosAppLabel;
   for (const dir of dirs) {
-    translateRun(dir, adapterFor(dir), adapterOptions);
+    translateRun(dir, adapterFor(dir), appName === undefined ? {} : { appName });
     console.log(`${join(dir, TREES_DIR)}: ${count(readTrees(dir).records.filter((record) => 'tree' in record).length, 'screen')}`);
   }
   process.exit(0);
@@ -80,7 +80,7 @@ if (command === 'validate') process.exit(validate(specsDir) ? 0 : 1);
 const specs = loadSpecs(specsDir, design);
 const waivers = loadWaivers(waiversFile, today);
 const check = (dir: string) => {
-  const report = checkRun(dir, adapterFor(dir), { design, specs, ...adapterOptions });
+  const report = checkRun(dir, adapterFor(dir), { design, specs });
   writeFileSync(join(dir, 'findings.json'), JSON.stringify(report, null, 2));
   return { name: basename(dir), report };
 };

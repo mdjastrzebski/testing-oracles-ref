@@ -14,11 +14,11 @@ not the test.
 # the app by hand
 xcrun simctl launch --terminate-running-process booted dev.testingoracles.shop -bugs sizes-off-screen
 
-# from e2e/
-E2E_BUGS=sizes-off-screen bun run test      # any e2e run with a bug on
-bun run bugs                                # each bug, with the test that reaches it
-bun run bugs none sizes-off-screen          # no bug, then one bug
-bun run bugs --all                          # each bug, with the whole suite (slow)
+# from apps/shop/
+E2E_BUGS=sizes-off-screen bun run e2e       # any e2e run with a bug on
+bun run e2e:bugs                            # each bug, with the test that reaches it
+bun run e2e:bugs none sizes-off-screen      # no bug, then one bug
+bun run e2e:bugs --all                      # each bug, with the whole suite (slow)
 ```
 
 Several ids can be combined with commas. An unknown id crashes the app at
@@ -26,8 +26,8 @@ launch, so a typo cannot pass for an undetected bug.
 
 ## Catalog
 
-"Shows when" is the state a bug needs. The test is the one `bun run bugs`
-uses, from `e2e/bugs.json`; others may pass the same screen.
+"Shows when" is the state a bug needs. The test is the one `bun run e2e:bugs`
+uses, from `apps/shop/e2e/bugs.json`; others may pass the same screen.
 
 | Bug | Kind | Screen | What is wrong | Shows when | Test |
 |---|---|---|---|---|---|
@@ -65,8 +65,8 @@ above the bar (`bar-covers-review`). `keyboard-covers-promo` turns off a
 setting that only iOS has.
 
 To plant another bug, add its id to `apps/shop/src/bugs/index.ts`, its test to
-`e2e/bugs.json`, and the finding that proves it to
-[`oracles/layout/planted.yaml`](../oracles/layout/planted.yaml).
+`apps/shop/e2e/bugs.json`, and the finding that proves it to
+[`apps/shop/e2e/layout/planted.yaml`](../apps/shop/e2e/layout/planted.yaml).
 
 ## Verified
 
@@ -85,8 +85,8 @@ iOS (2026-12-15) and each of the 8 colour bugs on both platforms (2026-12-16).
 
 [PR #2](https://github.com/mdjastrzebski/testing-oracles-ref/pull/2) shows the original
 bugs. They are not in the repo, as they go stale. To see a bug in the current
-app, record its test from `e2e/`:
+app, record its test from `apps/shop/`:
 
 ```bash
-bun run bugs sizes-off-screen --record /tmp/bugs
+bun run e2e:bugs sizes-off-screen --record /tmp/bugs
 ```

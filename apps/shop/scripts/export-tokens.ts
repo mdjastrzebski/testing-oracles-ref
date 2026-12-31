@@ -1,5 +1,5 @@
 /**
- * Writes the design tokens of the shop to oracles/layout/tokens.json, in the
+ * Writes the design tokens of the shop to e2e/layout/tokens.json, in the
  * W3C Design Tokens format, for the layout oracle. Another app writes the same
  * file from its own tokens with a script like this one.
  *
@@ -14,7 +14,7 @@ import { relative } from 'node:path';
 
 import { MIN_TOUCH, palette, space, type } from '../src/theme/tokens.ts';
 
-const OUT = new URL('../../../oracles/layout/tokens.json', import.meta.url).pathname;
+const OUT = new URL('../e2e/layout/tokens.json', import.meta.url).pathname;
 
 type Token = { $type: string; $value: unknown };
 type Group = { [name: string]: Token | Group };

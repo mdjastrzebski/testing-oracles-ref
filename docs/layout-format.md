@@ -29,7 +29,7 @@ rules:
 |---|---|
 | `$total` | An element on the screen |
 | `"cart-total"` | A test id in the app |
-| `color.primary`, `space.sm`, `size.touch` | A value from the app's design tokens, in [`tokens.json`](../oracles/layout/tokens.json) |
+| `color.primary`, `space.sm`, `size.touch` | A value from the app's design tokens, in [`tokens.json`](../apps/shop/e2e/layout/tokens.json) |
 | `amounts-line-up` | A rule id. Reports list `cart/amounts-line-up (column)` and `cart/amounts-line-up (align)` |
 
 ## `name` and `precondition`
@@ -117,7 +117,7 @@ automatic:
 Here, `text-fit`, `stuck-under-bar`, `under-keyboard` and `ragged-values` can only
 be on or off. For a text that the design shortens with "…", don't turn `text-fit`
 off: list the text under `may-shorten` in
-[`design.yaml`](../oracles/layout/design.yaml), with the lines it keeps.
+[`design.yaml`](../apps/shop/e2e/layout/design.yaml), with the lines it keeps.
 
 **What `on` covers.** The element, and what is in it or drawn on it, such as the
 label of a pin. A dialog over the element is not covered. For a part of a
@@ -258,7 +258,7 @@ was below it are both in full view, as it can't be scrolled away between them.
 ## Check a file
 
 ```bash
-bun run validate   # in oracles/layout, needs no run or simulator
+bun run layout validate   # in apps/shop, needs no run or simulator
 ```
 
 It finds unknown elements, tokens, checks and settings. It can't know whether a

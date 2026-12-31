@@ -1,0 +1,31 @@
+{
+  "name": "@layout-oracle/adapter-agent-device",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./capture": "./src/capture/with-layout-oracle.ts",
+    "./samples": "./src/samples.ts"
+  },
+  "scripts": {
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'tests/*.test.ts'",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@layout-oracle/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "e2e": ">=0.27.0-0"
+  },
+  "peerDependenciesMeta": {
+    "e2e": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "e2e": "0.27.0-nightly-20261228093446",
+    "pngjs": "^7.0.0",
+    "typescript": "^7.0.2"
+  }
+}

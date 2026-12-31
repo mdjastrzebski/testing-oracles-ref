@@ -30,7 +30,12 @@
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
+    "@e2e-dev/mobile": "0.14.0-nightly-20261228093446",
+    "@layout-oracle/adapter-agent-device": "workspace:*",
+    "@types/node": "^26.6.12",
     "@types/react": "~19.3.0",
+    "agent-device": "0.22.9",
+    "e2e": "0.27.0-nightly-20261228093446",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
     "typescript": "~6.0.3"
@@ -40,8 +45,14 @@
     "start": "expo start",
     "ios": "expo run:ios",
     "ios:release": "expo run:ios --configuration Release --no-bundler",
-    "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
+    "lint": "expo lint",
+    "e2e": "e2e run --target ios",
+    "e2e:android": "e2e run --target android",
+    "e2e:doctor": "e2e doctor --target ios",
+    "e2e:install-app": "node e2e/scripts/install-app.mjs",
+    "e2e:bugs": "node e2e/scripts/bug-matrix.mjs",
+    "layout": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ../../packages/cli/src/cli.ts --design e2e/layout/design.yaml --specs e2e/layout/specs --waivers e2e/layout/waivers.yaml --planted e2e/layout/planted.yaml"
   },
   "private": true
 }

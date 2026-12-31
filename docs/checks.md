@@ -51,14 +51,14 @@ for the whole app.
 
 The checks leave common designs alone. A count on the corner of a cart button is
 not an overlap, and content may pass under a header while it scrolls. The
-[reference](../oracles/layout/README.md#automatic-checks) lists what each check
+[reference](../packages/README.md#automatic-checks) lists what each check
 allows and what it can't see.
 
 ## Spec checks
 
 A spec file names the elements of a screen by their `testID`s, and says what
 must be true of them. In this part of the shop's
-[cart](../oracles/layout/specs/cart.layout.yaml), a name with `$` is an element
+[cart](../apps/shop/e2e/layout/specs/cart.layout.yaml), a name with `$` is an element
 that the file declares, and `color.primary` is one of the app's design tokens:
 
 ```yaml
@@ -104,8 +104,8 @@ automatic:
   overlap: { on: $pin, enabled: false, why: Stores in one street share a spot }
 ```
 
-Save it as `oracles/layout/specs/map.layout.yaml`, and run `bun run validate` in
-`oracles/layout` to check it. `overlap` now skips every overlap with a pin,
+Save it as `apps/shop/e2e/layout/specs/map.layout.yaml`, and run `bun run layout
+validate` in `apps/shop` to check it. `overlap` now skips every overlap with a pin,
 also one with something else, such as a button drawn over it. It still checks
 everything else on the map. A file needs no `rules` when it has settings.
 
@@ -127,7 +127,7 @@ units and defaults.
 Two cases have a better place than a setting:
 
 - **A text that the design shortens with "…"**: list its test id under
-  `may-shorten` in [`design.yaml`](../oracles/layout/design.yaml), with the lines
+  `may-shorten` in [`design.yaml`](../apps/shop/e2e/layout/design.yaml), with the lines
   it keeps. `text-fit` then still finds it when it is cut off sooner.
 - **A larger size for one control**: use the spec rule
   [`min-size`](layout-format.md#rules), such as `min-size: size.touch`. A stricter
@@ -156,9 +156,9 @@ like a pass.
 | The finding is | Do this |
 |---|---|
 | A bug | Fix the app |
-| A bug that you fix later | Add a [waiver](../oracles/layout/README.md#waivers), which ends on a date |
+| A bug that you fix later | Add a [waiver](../packages/README.md#waivers), which ends on a date |
 | What the design wants | Add an `automatic` setting |
-| Wrong about any app | [Fix the check](../oracles/layout/README.md#changing-it) |
+| Wrong about any app | [Fix the check](../packages/README.md#changing-it) |
 
 If a coding agent works on your app, tell it to leave these settings alone. The
 [guide](layout-oracle.md#use-it-with-a-coding-agent) has the text for your

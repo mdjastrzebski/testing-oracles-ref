@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { test } from 'node:test';
+
+import { PACKAGES, SHOP } from './helpers.ts';
+
+/** A file of a package, by its path from `packages`, with what is in it. */
+interface Source {
+  path: string;
+  code: string;
+}
+
+const SCOPE = '@layout-oracle/';
+const NAMES = readdirSync(PACKAGES, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && readdirSync(join(PACKAGES, entry.name)).includes('package.json'))
+  .map(({ name }) => name);
+
+/** The packages of this scope that each one may import. An adapter that is not listed may import the core. */
+const mayImport = (name: string) => (name === 'core' ? [] : name === 'cli' ? NAMES.filter((other) => other !== 'cli') : ['core']);
+
+/** The folders in core/src that each one may import. The files next to them may import all. */
+const IN_CORE: Record<string, string[]> = { 'ui-tree': [], run: ['ui-tree'], layout: ['ui-tree', 'run'] };
+
+/** The packages that each one lists. The code in src can't count on those for development. */
+const DEPENDENCIES = Object.fromEntries(NAMES.map((name) => {
+  const { dependencies = {}, peerDependencies = {}, devDependencies = {} } = JSON.parse(readFileSync(join(PACKAGES, name, 'package.json'), 'utf8')) as Record<string, Record<string, string>>;
+  return [name, { src: Object.keys({ ...dependencies, ...peerDependencies }), all: Object.keys({ ...dependencies, ...peerDependencies, ...devDependencies }) }];
+}));
+
+/** Every module that a file names, also for types only, in `import()` and in `/// <reference>`. */
+const importsOf = (code: string) =>
+  [...code.replace(/\/\*[\s\S]*?\*\//g, ' ').matchAll(/^\s*(?:import|export)\b[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]|\bimport\s*\(?\s*['"]([^'"]+)['"]|<reference\s+path=["']([^"']+)["']/gm)].map(([, from, module, path]) => (from ?? module ?? path)!);
+
+/** What is wrong with the imports of a file. */
+function broken({ path, code }: Source): string[] {
+  const [name, folder, area] = path.split('/') as [string, string, string];
+  const hidden = /\brequire\s*\(|\bimport\s*\(\s*[^'"\s]/.test(code) ? [`${path} loads a module that this test can't read: use import with a plain name`] : [];
+  return hidden.concat(importsOf(code).flatMap((module) => {
+    const at = `${path} imports ${module}`;
+    if (module.startsWith('@oracles/')) return [`${at}: the packages do not know the rest of the repo`];
+    if (module.startsWith(SCOPE)) {
+      const to = module.slice(SCOPE.length).split('/')[0]!;
+      return mayImport(name).includes(to) ? [] : [`${at}: ${name} may not import ${to}`];
+    }
+    if (module.startsWith('node:')) return [];
+    if (!module.startsWith('.')) {
+      const known = DEPENDENCIES[name]?.[folder === 'src' ? 'src' : 'all'] ?? [];
+      return known.some((dependency) => module === dependency || module.startsWith(`${dependency}/`)) ? [] : [`${at}: it is not in the dependencies of ${name}`];
+    }
+    const target = join(dirname(path), module);
+    if (!target.startsWith(`${name}/`)) return [`${at}: another package is imported by its name`];
+    if (name !== 'core' || folder !== 'src' || !IN_CORE[area]) return [];
+    const [, , to] = target.split('/') as [string, string, string];
+    return to === area || IN_CORE[area].includes(to) ? [] : [`${at}: ${area}/ may not import ${to}`];
+  }));
+}
+
+const files = (dir: string): Source[] =>
+  readdirSync(join(PACKAGES, dir), { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.ts'))
+    .map((file) => ({ path: join(dir, file), code: readFileSync(join(PACKAGES, dir, file), 'utf8') }));
+const sources = NAMES.flatMap((name) => files(`${name}/src`));
+
+test('every package keeps to the import rules, its tests too', () => {
+  assert.deepEqual([...NAMES].sort(), ['adapter-agent-device', 'cli', 'core']);
+  const all = [...sources, ...NAMES.flatMap((name) => files(`${name}/tests`))].filter(({ path }) => path !== relative(PACKAGES, import.meta.filename));
+  assert.ok(all.length > 40 && all.some(({ code }) => importsOf(code).length > 3));
+  assert.deepEqual(all.flatMap(broken), []);
+});
+
+for (const [path, line] of [
+  ['core/src/layout/check.ts', "import { agentDeviceAdapter } from '@layout-oracle/adapter-agent-device';"],
+  ['core/src/index.ts', "export * from '@layout-oracle/cli';"],
+  ['core/src/run/format.ts', "const adapter = await import('@layout-oracle/adapter-agent-device');"],
+  ['core/src/layout/check.ts', "import type { RawNode } from '../../../adapter-agent-device/src/index.ts';"],
+  ['core/src/layout/check.ts', "import config from '../../../../apps/shop/e2e.config.ts';"],
+  ['core/src/ui-tree/tree.ts', "import type { RunInfo } from '../run/format.ts';"],
+  ['core/src/ui-tree/tree.ts', "import '../layout/check.ts';"],
+  ['core/src/ui-tree/tree.ts', "import { checkRun } from '../index.ts';"],
+  ['core/src/run/format.ts', "import {\n  checkRun,\n} from '../layout/check.ts';"],
+  ['adapter-agent-device/src/translate.ts', "import { cli } from '@layout-oracle/cli';"],
+  ['adapter-agent-device/src/translate.ts', "import { domAdapter } from '@layout-oracle/adapter-dom';"],
+  ['adapter-agent-device/src/translate.ts', "import { toScreen } from '../../core/src/layout/screen.ts';"],
+  ['cli/src/cli.ts', "import { toScreen } from '../../core/src/layout/screen.ts';"],
+  ['core/src/layout/check.ts', "import tokens from '@oracles/shop';"],
+  ['core/src/layout/check.ts', "import type { E2EConfig } from 'e2e';"],
+  ['core/src/layout/check.ts', "import { snapshot } from 'agent-device';"],
+  ['core/src/layout/check.ts', "const adapter = await import(`@layout-oracle/adapter-agent-device`);"],
+  ['core/src/layout/check.ts', "const adapter = require('@layout-oracle/adapter-agent-device');"],
+  ['core/src/layout/check.ts', "const adapter = await import(name);"],
+  ['core/src/layout/check.ts', "import { cli } from /* the commands */ '@layout-oracle/cli';"],
+] as const) {
+  test(`${path} may not say: ${line.replace(/\s+/g, ' ')}`, () => assert.equal(broken({ path, code: line }).length, 1));
+}
+
+test('the e2e tests import only the capture', () => {
+  const shop = join(PACKAGES, '../apps/shop');
+  const code = ['e2e.config.ts', ...readdirSync(join(shop, 'e2e'), { recursive: true, encoding: 'utf8' }).map((file) => join('e2e', file))]
+    .filter((file) => /\.(ts|mjs)$/.test(file))
+    .flatMap((file) => importsOf(readFileSync(join(shop, file), 'utf8')));
+  assert.deepEqual([...new Set(code.filter((module) => module.includes('layout-oracle') || module.includes('packages/')))], ['@layout-oracle/adapter-agent-device/capture']);
+});
+
+test('the core and the adapters name no file of the shop, and the core no raw node', () => {
+  const shop = [
+    ...readdirSync(SHOP, { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name !== 'package.json').map(({ name }) => name),
+    ...['specs', 'fonts', 'scripts'].flatMap((dir) => readdirSync(join(SHOP, dir)).map((file) => file.replace(/\..*$/, ''))).filter((name) => name.includes('-') || name === 'roboto'),
+    ...readdirSync(join(SHOP, 'specs')),
+  ];
+  assert.ok(shop.includes('design.yaml') && shop.includes('cart.layout.yaml') && shop.includes('product-in-stock') && shop.includes('san-francisco'));
+  const named = (list: Source[], words: string[]) => list.flatMap(({ path, code }) => words.filter((word) => code.includes(word)).map((word) => `${path}: ${word}`));
+  assert.deepEqual(named(sources.filter(({ path }) => !path.startsWith('cli/')), shop), []);
+  assert.deepEqual(named(sources.filter(({ path }) => path.startsWith('core/')), ['RawNode', 'RawSnapshot']), []);
+});
+
+test('the checks read the platform only for fonts and the text size', () => {
+  const reads = sources.filter(({ path, code }) => path.startsWith('core/src/layout/') && /\bplatform\b/.test(code.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''))).map(({ path }) => path.slice('core/src/layout/'.length));
+  // `screen.ts` hands it on, and `design.ts` loads the fonts for each. In `planted.ts` and `detection.ts` it is the target of the run.
+  assert.deepEqual(reads.sort(), ['design.ts', 'detection.ts', 'planted.ts', 'rules/contrast.ts', 'rules/text-fit.ts', 'screen.ts', 'text-size.ts']);
+});

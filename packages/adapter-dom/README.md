@@ -75,7 +75,9 @@ moving becomes a gap. What is typed in a password field is never saved.
   `overflow`, `text-overflow` or `line-clamp`.
 - **A page that scrolls** is a scroll area. What is `fixed`, or `sticky` in view,
   comes after what it stays over. Under a modal dialog, or a backdrop that is `fixed`
-  and covers the screen, a page is a scroll area also when it can't scroll.
+  and covers the screen, a page is a scroll area also when it can't scroll. The browser
+  has to find that backdrop on top of something, so a background behind the page is none,
+  nor is a layer that takes no taps.
 - **What nobody can see is left out,** such as `visibility: hidden`, `opacity: 0`
   and texts for screen readers only. So is what is completely left of the page or
   above it, such as a skip link, and a `fixed` element that is completely off the
@@ -134,7 +136,7 @@ in the code.
     the box
 - `text-fit` and `off-screen` also report the cards that a carousel with
   `overflow: hidden` shows in part.
-- While a dialog is open, or a `fixed` picture fills the screen, `off-screen` does not
+- While a dialog is open, or something else that is `fixed` covers the page, `off-screen` does not
   report what a page that can't scroll loses below the screen, and `overlap` does not
   compare the two.
 - A menu that is `fixed` and off the screen by mistake is not reported, nor is a text

@@ -21,9 +21,14 @@ export const textFit = (design: Design): Rule => ({
   name: 'text-fit',
   check(screen, limits = DEFAULTS) {
     const measured = screen.elements.filter((element) => isText(element) && element.textMetrics && element.seen.state === 'whole');
-    const cut = measured.flatMap((element) => (limits.enabled(element) ? (cutOff(element, design) ?? []) : []));
-    /** Without a measured text, nothing was checked when the others can't be. */
-    const only = (notChecked: string) => ({ findings: cut, ...(measured.length ? {} : { notChecked }) });
+    const judged = measured.filter((element) => limits.enabled(element)).map((element) => ({ element, result: cutOff(element, design) }));
+    const cut = judged.flatMap(({ result }) => (typeof result === 'object' ? [result] : []));
+    // A text that may be shortened, and that nobody can judge, must not look like one that passed.
+    const reasonFor = (element: Element) => `${nameOf(element)} may be shortened, but nothing says how high its lines are`;
+    const each = Object.fromEntries(judged.filter(({ element }) => design.mayShorten(element.id) !== undefined).map(({ element, result }) => [nameOf(element), result === 'unknown' ? reasonFor(element) : undefined]));
+    const unknown = judged.filter(({ result }) => result === 'unknown').map(({ element }) => element);
+    /** Without a measured text that could be judged, nothing was checked when the others can't be. */
+    const only = (notChecked: string) => ({ findings: cut, each, ...(measured.length > unknown.length ? {} : { notChecked: unknown[0] ? reasonFor(unknown[0]) : notChecked }) });
     const allMeasured = screen.elements.some((element) => element.textMetrics) && screen.elements.every((element) => !isText(element) || element.textMetrics);
     if (!allMeasured && !design.styles[screen.platform].length) return only(`the design has no font for ${screen.platform}, so the room that a text needs is unknown`);
     const texts = screen.elements.filter((element) => isText(element) && !element.textMetrics && isChecked(element, screen, design));
@@ -58,19 +63,24 @@ export const textFit = (design: Design): Rule => ({
         },
       ];
     });
-    return { findings: [...cut, ...findings] };
+    return { findings: [...cut, ...findings], each };
   },
 });
 
-/** What is wrong with a text that its source measured: it needs more room than the box that cuts it has. */
-function cutOff(element: Element, design: Design): Finding | undefined {
+/**
+ * What is wrong with a text that its source measured: it needs more room than the box that cuts it has. Or `unknown`
+ * for one that may be shortened, when nothing says how high the lines are that it has to keep.
+ */
+function cutOff(element: Element, design: Design): Finding | 'unknown' | undefined {
   const { required, available } = element.textMetrics!;
   const [wide, high] = [required.width > available.width + TOLERANCE, required.height > available.height + TOLERANCE];
   if (!wide && !high) return undefined;
   // One that may be shortened has to show the lines it keeps. Without their height, it is at least that of the letters.
   const kept = design.mayShorten(element.id);
-  const { fontSize = 0, lineHeight = fontSize } = element.style ?? {};
-  if (kept !== undefined && available.height + TOLERANCE >= kept * lineHeight) return undefined;
+  const { fontSize, lineHeight = fontSize } = element.style ?? {};
+  // No line is higher than the whole text.
+  if (kept !== undefined && available.height + TOLERANCE >= kept * (lineHeight ?? required.height)) return undefined;
+  if (kept !== undefined && lineHeight === undefined) return 'unknown';
   const name = nameOf(element);
   return {
     rule: 'text-fit',

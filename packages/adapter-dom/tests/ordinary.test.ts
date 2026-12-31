@@ -61,6 +61,20 @@ test('what is over a part of the page only is no dialog, and an empty layer is n
   assert.deepEqual(await lost(dialog), []);
 });
 
+test('a layer behind the page, or one that takes no taps, changes no finding', async () => {
+  const tall = '<div style="height: 720px"><p data-testid="title">Your basket</p></div><p data-testid="lost">Lost</p>';
+  const clash = '<p data-testid="under" style="position: absolute; top: 100px; left: 20px">Total</p><button data-testid="on" style="position: absolute; top: 100px; left: 20px; height: 40px">Pay now</button>';
+  const at = async (more: string, main = '') => finds(await treeOf(`${more}<main style="${main}">${tall}${clash}</main>`, 'body { overflow: hidden }')).filter((one) => /^(off-screen|overlap)/.test(one)).sort();
+  const without = await at('');
+  assert.ok(without.includes('off-screen: lost') && without.includes('overlap: under, on'), without.join('; '));
+  const layer = (style: string) => `<div style="position: fixed; inset: 0; background: #eeeeee; ${style}"></div>`;
+  assert.deepEqual(await at(layer('z-index: -1')), without, 'a background');
+  assert.deepEqual(await at(layer('z-index: -1; background: linear-gradient(#ffffff, #eeeeee)')), without, 'a gradient');
+  assert.deepEqual(await at(layer('z-index: 0'), 'position: relative'), without, 'a background with a page that is put on it');
+  assert.deepEqual(await at(layer('z-index: 9; opacity: 0.1; pointer-events: none')), without, 'a texture');
+  assert.deepEqual((await at(layer('z-index: 9; background: #00000080'))).filter((one) => one.startsWith('off-screen')), [], 'the backdrop of a dialog');
+});
+
 test('a closed menu and a skip link are left out, and a text that runs past the side is not', async () => {
   const menu = (side: string, by: string) => `<nav data-testid="menu" style="position: fixed; top: 0; ${side}: 0; width: 280px; height: 100%; background: #ffffff; transform: translateX(${by})"><a href="#" style="display: block; height: 44px">Home</a></nav>`;
   const page = (more: string) => treeOf(`<a href="#main" style="position: absolute; left: -9999px">Skip to content</a>${more}${rows(3)}`);

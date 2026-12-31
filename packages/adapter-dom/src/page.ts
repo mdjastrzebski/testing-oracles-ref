@@ -172,9 +172,21 @@ export function pageOf({ items, darkCanvas, modal, viewport }: RawPage) {
     (position === 'absolute' &&
       ((width >= viewport.width * 0.9 && height < viewport.height / 2 && (y <= 1 || y + height >= viewport.height - 1)) ||
         (height >= viewport.height * 0.9 && width < viewport.width / 2 && (x <= 1 || x + width >= viewport.width - 1))));
+  /**
+   * Whether the browser finds a layer on top of the page. A background that stays in place is as large, but under it.
+   * What shows decides, and an empty view only where nothing else is.
+   */
+  const liesOnPage = (layer: number) => {
+    const others = items.flatMap(({ hits = [] }) => hits).flatMap(({ x, y, on }) => {
+      const place = on.indexOf(layer);
+      return on.flatMap((other, at) => (place < 0 || hidden[other] || isIn(other, layer) || isIn(layer, other) ? [] : [{ isUnder: at > place, shows: fills(other) || textAt(other, x, y) }]));
+    });
+    const shown = others.filter(({ shows }) => shows);
+    return (shown.length ? shown : others).some(({ isUnder }) => isUnder);
+  };
   /** Whether something lies over all of the page and stays there when it scrolls, such as the backdrop of a dialog. */
   const hasOverlay = modal === true || items.some((item, at) =>
-    item.kind === 'element' && item.style.position === 'fixed' && isWithin({ x: 0, y: 0, ...viewport }, item.rect) && (fills(at) || (!hidden[at] && item.pseudo === true)));
+    item.kind === 'element' && item.style.position === 'fixed' && isWithin({ x: 0, y: 0, ...viewport }, item.rect) && (fills(at) || (!hidden[at] && item.pseudo === true)) && liesOnPage(at));
 
   return { items, elementAt, textsIn, boxOf, isBar, hasOverlay, partsOf, isIn, isBlended, shown, hidden, elementOf, styleOf, coveringOf, backgroundOf };
 }

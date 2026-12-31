@@ -1,6 +1,6 @@
 import { bottom, EDGES, isEmpty, overlap, right, type Edge, type Rect } from '../ui-tree/index.ts';
 
-import { colorsIn, exactColors, hex, painted, schemeOf, toldApart, withoutEdges, type Color } from './colors.ts';
+import { colorsIn, exactColors, exactSchemeOf, hex, schemeOf, toldApart, withoutEdges, type Color } from './colors.ts';
 import type { Design } from './design.ts';
 import { aligned, aspectRatio, checkColor, checkGap, inOrder, inside, minSize, same, type AlignEdge, type Arrangement, type Check, type ColorPart, type Named } from './rules/relations.ts';
 import { points, tenth, TOLERANCE, type Finding, type Result, type Rule, type RunResult } from './rules/rule.ts';
@@ -485,7 +485,7 @@ function toColorRule(spec: Spec, rule: SpecRule, name: string, { part, is }: Ext
     name,
     check(screen) {
       const known = hasColors(screen);
-      const palette = known ? colors[schemeOf(screen.pixels ?? painted(screen.elements), screen.box, colors)]! : {};
+      const palette = known ? colors[screen.pixels ? schemeOf(screen.pixels, screen.box, colors) : exactSchemeOf(screen, colors)]! : {};
       return checkEach(spec, screen, rule.elements, (key) => {
         const reasons = new Set<string>();
         const causes = new Set<string>();

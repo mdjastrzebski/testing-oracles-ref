@@ -111,7 +111,11 @@ then use the screenshot and the design.
 A text is cut off when `required` is more than 1 larger than `available`, in width
 or in height. One that `may-shorten` lists has to show the lines it keeps. Without
 `style.lineHeight`, a line counts as high as the `fontSize`, so a text that shows
-one line too few can pass.
+one line too few can pass. Without both, such a text is not checked, and the report
+says so.
+
+Without a screenshot, the scheme of the design that a screen is in, such as `dark`,
+comes from the `backgroundColor` that shows at each point of the screen.
 
 ## Write an adapter
 

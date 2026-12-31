@@ -25,8 +25,8 @@ Then check the folder. This needs no simulator, and takes about 20 seconds for
 the 240 screens of the whole suite.
 
 ```bash
-cd ../oracles/layout
-bun run check ../../e2e/.e2e/layout/my-run
+cd layout
+bun run check ../.e2e/layout/my-run
 ```
 
 For Android, run `bun run test:android --workers 1` in the first step. The
@@ -60,7 +60,7 @@ When you get a finding, it can mean one of four things:
 - **The design wants this.** [Adjust the automatic check](checks.md#turn-off-or-adjust-an-automatic-check)
   for that screen.
 - **The oracle is wrong.** Save the screen as a sample and fix the rule. The
-  [reference](../oracles/layout/README.md#changing-it) shows how.
+  [reference](../packages/README.md#changing-it) shows how.
 
 ## Use it with a coding agent
 
@@ -72,9 +72,9 @@ After a UI change, run the e2e tests that visit the screen with
 `E2E_LAYOUT_DIR` set to a new folder, then run the layout oracle on that folder.
 Fix each finding in the app. Don't change the oracle's rules or spec files to
 make a finding go away. If a rule looks wrong, stop and ask.
-Don't regenerate `oracles/layout/tokens.json` to make a check pass: a token
+Don't regenerate `e2e/layout/tokens.json` to make a check pass: a token
 that changed is a design decision. Stop and ask.
-Never add or change an `automatic` setting in a spec file, or a waiver in `oracles/layout/waivers.yaml`, unless you were asked to.
+Never add or change an `automatic` setting in a spec file, or a waiver in `e2e/layout/waivers.yaml`, unless you were asked to.
 Report what is listed as "not checked".
 ```
 
@@ -84,7 +84,7 @@ check pass without fixing the app.
 If your app has findings that you accept, the agent will try to fix them. Adjust
 the check with an [`automatic` setting](checks.md#turn-off-or-adjust-an-automatic-check)
 when the design wants it that way, or add a
-[waiver](../oracles/layout/README.md#waivers) when you fix it later.
+[waiver](../packages/README.md#waivers) when you fix it later.
 
 ## How it works
 
@@ -126,9 +126,9 @@ rules:
 
 [Automatic checks and spec checks](checks.md) lists every automatic
 check, and shows how to turn one off or adjust it for an unusual screen. The shop has specs
-for its [cart](../oracles/layout/specs/cart.layout.yaml),
-[catalog](../oracles/layout/specs/catalog.layout.yaml) and
-[product page](../oracles/layout/specs/product.layout.yaml).
+for its [cart](../e2e/layout/specs/cart.layout.yaml),
+[catalog](../e2e/layout/specs/catalog.layout.yaml) and
+[product page](../e2e/layout/specs/product.layout.yaml).
 
 ### How it finds text that is cut off
 
@@ -187,36 +187,37 @@ Both are fixed in the app.
 - A covered field on Android, as the tests fill fields there without opening
   the keyboard.
 
-The reference has the [complete list of limits](../oracles/layout/README.md#limits).
+The reference has the [complete list of limits](../packages/README.md#limits).
 
 ## Use it in your own app
 
-The oracle is not published yet. You can copy `oracles/layout` and adapt it, if
-your app has e2e mobile tests. Its packages, `core`, `adapter-agent-device` and
-`cli`, know nothing of the shop. The files next to them are the shop's own:
+The oracle is not published yet. You can copy `packages/` and `e2e/layout/`
+and adapt them, if your app has e2e mobile tests. The packages, `core`,
+`adapter-agent-device` and `cli`, know nothing of the shop. The files in
+`e2e/layout/` are the shop's own:
 
 1. Wrap the engine and add the reporter, as in
    [`e2e.config.ts`](../e2e/e2e.config.ts).
 2. Optional: describe your design, for the check on cut-off text and for the
    tokens in spec files. The other automatic checks run without it. A coding agent
    can do this step with the [`create-layout-design`
-   skill](../oracles/layout/cli/skills/create-layout-design/SKILL.md). By hand,
+   skill](../packages/cli/skills/create-layout-design/SKILL.md). By hand,
    write your design tokens to `tokens.json` in the W3C Design Tokens format,
    with a script like the shop's
    [`export-tokens.ts`](../apps/shop/scripts/export-tokens.ts): colours for
    each scheme, lengths, and text styles. Commit the file, and have CI run the
    script with `--check`. Name your fonts in
-   [`design.yaml`](../oracles/layout/design.yaml).
+   [`design.yaml`](../e2e/layout/design.yaml).
 3. Replace the files in `specs/` with your own. Begin with none: the automatic
    checks already run.
 
 The capture relies on parts of e2e that may change between versions, so check it
 when you upgrade. The adapter's README explains [which
-parts](../oracles/layout/adapter-agent-device/README.md#how-it-captures).
+parts](../packages/adapter-agent-device/README.md#how-it-captures).
 
-A prototype [reads web pages](../oracles/layout/adapter-dom/README.md). For
+A prototype [reads web pages](../packages/adapter-dom/README.md). For
 another source of UI, such as another test tool, [write an
-adapter](../oracles/layout/core/README.md#write-an-adapter). The checks stay the
+adapter](../packages/core/README.md#write-an-adapter). The checks stay the
 same.
 
 ## Next
@@ -224,4 +225,4 @@ same.
 - [Switch on a planted bug](bugs.md) and see if the oracle finds it
 - [See what each check finds, and adjust one](checks.md)
 - [Write a spec file](layout-format.md)
-- [Read what other oracles must prove](../oracles/README.md)
+- [See how an oracle differs from assertions and screenshots](about-oracles.md)

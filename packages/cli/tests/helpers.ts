@@ -4,12 +4,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadSample } from '@layout-oracle/adapter-agent-device/samples';
 
+/** The folder with all packages. */
+export const PACKAGES = new URL('../../', import.meta.url).pathname;
+
 /** The folder with the shop's own files, where its scripts start the CLI. */
-export const SHOP = new URL('../../', import.meta.url).pathname;
+export const SHOP = new URL('../../../e2e/layout/', import.meta.url).pathname;
 
 /** Runs a command as those scripts do. */
 export function cli(args: string[], cwd = SHOP) {
-  const result = spawnSync('node', ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', `${SHOP}cli/src/cli.ts`, ...args], { encoding: 'utf8', cwd });
+  const result = spawnSync('node', ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', `${PACKAGES}cli/src/cli.ts`, ...args], { encoding: 'utf8', cwd });
   return { code: result.status, out: result.stdout + result.stderr };
 }
 

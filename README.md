@@ -2,7 +2,7 @@
 
 A reference repo for adding **testing oracles** to end-to-end tests. It has a
 React Native app, an ordinary [e2e](https://github.com/e2e-inc/e2e) test suite,
-a set of bugs that the suite misses, and oracles that find them.
+a set of bugs that the suite misses, and a layout oracle that finds them.
 
 ## What is a testing oracle?
 
@@ -14,9 +14,9 @@ author expected.
 await expect(screen.getByTestId('cart-line-p10-42-quantity-value')).toHaveText('2');
 ```
 
-An assertion covers one fact on one screen. The oracles in this repo are
-broader. Each one checks a general property, such as "every control is on the
-screen" or "text is readable on its background", on every screen a test visits.
+An assertion covers one fact on one screen. The layout oracle in this repo is
+broader. It checks general properties, such as "every control is on the screen"
+or "text is readable on its background", on every screen a test visits.
 
 The test still drives the app and asserts the outcome. The oracle checks what
 nobody wrote an assertion for.
@@ -73,14 +73,13 @@ An oracle doesn't replace assertions or review. It can't tell if a price is
 correct or if a feature is the right one, and it only sees the screens your
 tests reach.
 
-## Oracles in this repo
+## The layout oracle
 
-| Oracle | What it checks | Platforms |
-|---|---|---|
-| [Layout](docs/layout-oracle.md) | Content that is cut off, covered, overlapping, off-screen, too small to tap or hard to read, and colours that don't match the design | iOS, Android |
-
-More will follow. [About oracles](oracles/README.md) compares them with other
-checks, and lists what each one has to prove.
+[The layout oracle](docs/layout-oracle.md) runs on iOS and Android. It finds
+content that is cut off, covered, overlapping, off-screen, too small to tap or
+hard to read, and colours that don't match the design.
+[About oracles](docs/about-oracles.md) compares it with other checks, and lists
+what it has to prove.
 
 With all [planted bugs](docs/bugs.md) enabled, all 30 e2e tests passed on
 both platforms. The layout oracle found all 27 bugs on iOS and all 24 that
@@ -121,8 +120,8 @@ export E2E_DEVICE=<your simulator's UDID>
 3. Ask the oracle about the same screens:
 
    ```bash
-   cd ../oracles/layout
-   bun run check ../../e2e/.e2e/layout/demo/*
+   cd layout
+   bun run check ../.e2e/layout/demo/*
    ```
 
    The Remove button is in the report.
@@ -135,8 +134,8 @@ Swap `cart-row-overflow` for any other bug in the [catalog](docs/bugs.md).
 |---|---|
 | [`apps/shop`](apps/shop/README.md) | The shop app, its launch arguments and a map of its screens |
 | [`e2e`](e2e/README.md) | The tests, how to run them on iOS and Android, and CI |
-| [`oracles`](oracles/README.md) | One folder for each oracle |
-| [`oracles/layout`](oracles/layout/README.md#packages) | The layout oracle: its packages, and the shop's specs and design |
+| [`packages`](packages/README.md) | The packages of the layout oracle, and its reference |
+| [`e2e/layout`](packages/README.md#the-files-of-an-app) | What the oracle knows of the shop: its specs, design and waivers |
 | [`docs/checks.md`](docs/checks.md) | What is checked automatically, what needs a spec, and how to adjust it |
 | [`docs/bugs.md`](docs/bugs.md) | The planted bugs and how to switch each one on |
 | [`SPEC.md`](SPEC.md) | The original plan, and the details of the mock backend |

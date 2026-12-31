@@ -101,7 +101,7 @@ Without a Mac, skip this step and say that `text-fit` is not checked yet, nor a 
 contrast from 3:1 to 4.5:1.
 
 A table has the width of each character, for each size and weight in `text`. The
-script is `scripts/font-widths.swift` of the layout oracle:
+script is [`font-widths.swift`](../../../../e2e/layout/scripts/font-widths.swift):
 
 ```bash
 swift font-widths.swift system 15/400 20/700 > fonts/san-francisco.json

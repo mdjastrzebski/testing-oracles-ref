@@ -25,7 +25,7 @@ const devices = process.env.E2E_DEVICE?.split(',') ?? pool.ios.map((device) => d
 
 /**
  * E2E_LAYOUT_DIR=<dir> saves the layout of every screen the tests act on, for
- * the layout oracle to check after the run. See oracles/layout/README.md.
+ * the layout oracle to check after the run. See packages/README.md.
  */
 const layoutDir = process.env.E2E_LAYOUT_DIR;
 const observed = <E extends object>(engine: E) => (layoutDir ? withLayoutOracle(engine, layoutDir) : engine);

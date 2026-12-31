@@ -31,7 +31,7 @@ export const test = base.extend<{}, { run: ReturnType<typeof startRun> }>({
 ```
 
 Then check the runs with the [CLI](../cli/README.md). `bun run check` is a script of
-[`oracles/layout`](../package.json), so run it there, or copy the scripts to the
+[`e2e/layout`](../../e2e/layout/package.json), so run it there, or copy the scripts to the
 folder with your `design.yaml` and `specs/`:
 
 ```bash

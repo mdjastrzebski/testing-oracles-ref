@@ -50,7 +50,7 @@ const all = Object.keys(planted);
 const titleOf = (page: string) => page.split('\n')[0];
 
 test('planted.yaml has every bug that can be turned on', () => {
-  const ids = Object.keys(JSON.parse(readFileSync(`${SHOP}../../e2e/bugs.json`, 'utf8')));
+  const ids = Object.keys(JSON.parse(readFileSync(`${SHOP}../bugs.json`, 'utf8')));
   assert.deepEqual(Object.keys(shopBugs), ids);
 });
 

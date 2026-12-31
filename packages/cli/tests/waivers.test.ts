@@ -4,13 +4,13 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { RunReport } from '@layout-oracle/core';
 
-import { cli as run, withRun } from './helpers.ts';
+import { BROKEN, CLEAN, cli as run, withRun } from './helpers.ts';
 
 const yaml = (...waivers: Record<string, string>[]) => waivers.map((w) => `- ${JSON.stringify(w)}`).join('\n');
 
-/** Runs the CLI on a run of one sample screen, with these waivers. */
-const cli = (command: string, waivers: string, sample = 'android-product-all-bugs') =>
-  withRun(sample, (dir) => {
+/** Runs the CLI on a run of one screen, with these waivers. */
+const cli = (command: string, waivers: string, snapshot = BROKEN) =>
+  withRun(snapshot, (dir) => {
     writeFileSync(join(dir, 'waivers.yaml'), waivers);
     const result = run([command, ...(command === 'validate' ? [] : [dir]), '--waivers', join(dir, 'waivers.yaml')]);
     return { ...result, findings: command === 'validate' ? undefined : (JSON.parse(readFileSync(join(dir, 'findings.json'), 'utf8')) as RunReport).findings };
@@ -33,7 +33,7 @@ test('check passes when waivers cover every finding, and lists them as waived', 
 });
 
 test('check fails on a waiver that matched nothing', () => {
-  const { code, out } = cli('check', yaml({ rule: 'overlap', on: 'nothing-here', why: 'x', until }), 'cart-full-discount');
+  const { code, out } = cli('check', yaml({ rule: 'overlap', on: 'nothing-here', why: 'x', until }), CLEAN);
   assert.equal(code, 1);
   assert.match(out, /the waiver for overlap on nothing-here \(until 2027-01-31\) matched no finding/);
 });

@@ -292,18 +292,20 @@ translates](adapter-agent-device/README.md#how-it-translates).
 | Check another source of UI | [A new adapter](core/README.md#write-an-adapter), and `cli/src/adapters.ts` |
 
 Test a check with a small UI tree that is written by hand, as in
-`core/tests/rules.test.ts`. That is also the first choice for a false alarm or a
-missed bug. When it comes from how a phone reports a screen, keep the capture of
-that screen for the adapter's tests:
+`core/tests/rules.test.ts`. A false alarm or a missed bug gets such a test too. When
+it comes from how a phone reports a screen, copy the few nodes that matter from the
+capture to a test of the adapter.
+
+A full capture is only for a new type of input, such as a new version of
+agent-device. There is one for each type so far, and they are not a baseline: the
+app is never compared with them.
 
 ```bash
-bun run sample <run> "full cart" 18 cart-full-keyboard
+bun run sample <run> "full cart" 18 android-cart
 ```
 
-`cli/tests/samples.test.ts` lists what the oracle finds on each kept capture. They
-are not a baseline: the app is never compared with them. In the root of the repo,
-`bun run test` runs the tests of all packages. Those of `adapter-dom` need
-[a browser](adapter-dom/README.md#tests).
+In the root of the repo, `bun run test` runs the tests of all packages. Those of
+`adapter-dom` need [a browser](adapter-dom/README.md#tests).
 
 ## Limits
 

@@ -5,12 +5,12 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { RunReport } from '@layout-oracle/core';
 
-import { cli, SHOP, withRun } from './helpers.ts';
+import { BROKEN, CLEAN, cli, SHOP, withRun } from './helpers.ts';
 
 const reportOf = (dir: string) => JSON.parse(readFileSync(join(dir, 'findings.json'), 'utf8')) as RunReport;
 
 test('translate only writes the UI trees, one file for each test', () => {
-  withRun('android-product-all-bugs', (dir) => {
+  withRun(BROKEN, (dir) => {
     const { code, out } = cli(['translate', dir]);
     assert.equal(code, 0, out);
     assert.match(out, /ui-tree: 1 screen/);
@@ -20,7 +20,7 @@ test('translate only writes the UI trees, one file for each test', () => {
 });
 
 test('check translates again, so it never uses old trees', () => {
-  withRun('android-product-all-bugs', (dir) => {
+  withRun(BROKEN, (dir) => {
     cli(['translate', dir]);
     writeFileSync(join(dir, 'ui-tree', 'a.jsonl'), 'an old translation');
     cli(['check', dir]);
@@ -30,14 +30,14 @@ test('check translates again, so it never uses old trees', () => {
 });
 
 test('a run says which adapter it needs, and one from before that is of agent-device', () => {
-  const findings = (info: object) => withRun('android-product-all-bugs', (dir) => (cli(['check', dir]), reportOf(dir).findings), info);
+  const findings = (info: object) => withRun(BROKEN, (dir) => (cli(['check', dir]), reportOf(dir).findings), info);
   assert.ok(findings({}).length);
   assert.deepEqual(findings({ source: 'agent-device' }), findings({}));
 });
 
 for (const command of ['check', 'translate', 'report', 'score']) {
   test(`${command}: a source that no adapter is for is an error with the ones there are`, () => {
-    withRun('cart-full-discount', (dir) => {
+    withRun(CLEAN, (dir) => {
       const { code, out } = cli([command, dir]);
       assert.notEqual(code, 0);
       assert.match(out, /there is no adapter for the source "smoke-signals", only for agent-device, dom/);
@@ -48,11 +48,11 @@ for (const command of ['check', 'translate', 'report', 'score']) {
 test('the files of the app are those of the current folder, or where the options say', () => {
   const app = mkdtempSync(join(tmpdir(), 'layout-app-'));
   try {
-    withRun('cart-full-discount', (dir) => {
+    withRun(CLEAN, (dir) => {
       const bare = cli(['check', dir], app);
       assert.equal(bare.code, 0, bare.out);
       assert.match(bare.out, /there is no design\.yaml and no specs in .*layout-app-.*the checks that need them do not run/);
-      assert.match(bare.out, /not checked: text-fit: the design has no font for ios/);
+      assert.match(bare.out, /not checked: text-fit: the design has no font for android/);
       assert.equal(cli(['validate'], app).code, 1, 'with nothing to validate, this is the wrong folder');
       for (const option of ['--design', '--specs']) {
         const lost = cli(['check', dir, option, 'not-there'], app);
@@ -78,8 +78,8 @@ test('the files of the app are those of the current folder, or where the options
 });
 
 test('detection reads the planted bugs from the option', () => {
-  withRun('android-product-all-bugs', (withBugs) => {
-    withRun('android-cart', (without) => {
+  withRun(BROKEN, (withBugs) => {
+    withRun(CLEAN, (without) => {
       const planted = join(withBugs, 'my-bugs.yaml');
       writeFileSync(planted, 'chip:\n  what: A size that is cut off\n  kind: Clipping\n  found-by:\n    - { rule: off-screen, on: size-44 }\n');
       const { code, out } = cli(['detection', withBugs, without, '--planted', planted]);

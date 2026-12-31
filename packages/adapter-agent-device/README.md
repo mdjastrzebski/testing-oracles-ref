@@ -77,7 +77,8 @@ What gives them away:
 
 ## Samples
 
-`samples/` holds a few saved screens of real phones, most of them from iOS, as CI
-runs the app only on Android. They test what a UI tree made by hand can't: that
-the adapter reads what a phone gives. The [layout oracle's
+`samples/` holds one full screen of a real phone for each type of input: iOS with
+the keyboard open, Android in pixels, and Android in dp. They show that the parts
+of the adapter work together. One behavior of a phone is tested with a few nodes,
+in `tests/`. The [layout oracle's
 README](../README.md#changing-it) says when to add one, and how.

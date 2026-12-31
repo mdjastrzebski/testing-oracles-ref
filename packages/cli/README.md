@@ -33,6 +33,5 @@ correct the links to these docs if it can't open them. Then ask for a layout des
 for the specs of a screen. Review the result as you would review code.
 
 The tests here are those that need more than one package: the import rules, and
-what the oracle finds on the adapter's [saved
-screens](../adapter-agent-device/README.md#samples), from the capture to the
-findings.
+that the oracle finds nothing on the [screens of real
+phones](../adapter-agent-device/README.md#samples).

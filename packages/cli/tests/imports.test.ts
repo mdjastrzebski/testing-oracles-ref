@@ -28,6 +28,9 @@ const DEPENDENCIES = Object.fromEntries(NAMES.map((name) => {
   return [name, { src: Object.keys({ ...dependencies, ...peerDependencies }), all: Object.keys({ ...dependencies, ...peerDependencies, ...devDependencies }) }];
 }));
 
+/** What drives a browser. A project brings its own, so the DOM adapter lists it as an optional peer, and uses only its types. */
+const BROWSER_TOOLS = ['playwright', '@playwright/test', 'e2e', '@e2e-dev/web'];
+
 /** Every module that a file names, also for types only, in `import()` and in `/// <reference>`. */
 const importsOf = (code: string) =>
   [...code.replace(/\/\*[\s\S]*?\*\//g, ' ').matchAll(/^\s*(?:import|export)\b[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]|\bimport\s*\(?\s*['"]([^'"]+)['"]|<reference\s+path=["']([^"']+)["']/gm)].map(([, from, module, path]) => (from ?? module ?? path)!);
@@ -45,6 +48,8 @@ function broken({ path, code }: Source): string[] {
     }
     if (module.startsWith('node:')) return [];
     if (!module.startsWith('.')) {
+      const tool = BROWSER_TOOLS.some((one) => module === one || module.startsWith(`${one}/`));
+      if (name === 'adapter-dom' && folder === 'src' && tool && !new RegExp(`^\\s*(?:import|export) type\\b[^;]*['"]${module}['"]`, 'm').test(code)) return [`${at}: only its types, as a project brings its own`];
       const known = DEPENDENCIES[name]?.[folder === 'src' ? 'src' : 'all'] ?? [];
       return known.some((dependency) => module === dependency || module.startsWith(`${dependency}/`)) ? [] : [`${at}: it is not in the dependencies of ${name}`];
     }
@@ -69,6 +74,12 @@ test('every package keeps to the import rules, its tests too', () => {
   assert.deepEqual(all.flatMap(broken), []);
 });
 
+test('the DOM adapter brings no browser tool of its own', () => {
+  const { dependencies, peerDependencies, peerDependenciesMeta } = JSON.parse(readFileSync(join(PACKAGES, 'adapter-dom/package.json'), 'utf8')) as Record<string, Record<string, unknown>>;
+  assert.deepEqual(Object.keys(dependencies!), ['@layout-oracle/core']);
+  assert.deepEqual(peerDependenciesMeta, Object.fromEntries(Object.keys(peerDependencies!).map((name) => [name, { optional: true }])));
+});
+
 for (const [path, line] of [
   ['core/src/layout/check.ts', "import { agentDeviceAdapter } from '@layout-oracle/adapter-agent-device';"],
   ['core/src/index.ts', "export * from '@layout-oracle/cli';"],
@@ -86,7 +97,9 @@ for (const [path, line] of [
   ['core/src/layout/check.ts', "import type { RawPage } from '../../../adapter-dom/src/index.ts';"],
   ['adapter-dom/src/translate.ts', "import { toTree } from '@layout-oracle/adapter-agent-device';"],
   ['adapter-dom/src/translate.ts', "import { cli } from '@layout-oracle/cli';"],
-  ['adapter-dom/src/capture/capture.ts', "import { test } from '@playwright/test';"],
+  ['adapter-dom/src/capture/capture.ts', "import { launch } from 'puppeteer';"],
+  ['adapter-dom/src/playwright/reporter.ts', "import { test } from '@playwright/test';"],
+  ['adapter-dom/src/capture/capture.ts', "import { type Page, chromium } from 'playwright';"],
   ['cli/src/cli.ts', "import { toScreen } from '../../core/src/layout/screen.ts';"],
   ['core/src/layout/check.ts', "import tokens from '@oracles/shop';"],
   ['core/src/layout/check.ts', "import type { E2EConfig } from 'e2e';"],
@@ -105,6 +118,14 @@ test('the e2e tests import only the capture', () => {
     .filter((file) => /\.(ts|mjs)$/.test(file))
     .flatMap((file) => importsOf(readFileSync(join(shop, file), 'utf8')));
   assert.deepEqual([...new Set(code.filter((module) => module.includes('layout-oracle') || module.includes('packages/')))], ['@layout-oracle/adapter-agent-device/capture']);
+});
+
+test('the web shop names the oracle only in its config and its fixtures', () => {
+  const shop = join(PACKAGES, '../apps/shop-web');
+  const code = ['playwright.config.ts', ...['src', 'e2e'].flatMap((dir) => readdirSync(join(shop, dir), { recursive: true, encoding: 'utf8' }).map((file) => join(dir, file)))].filter((file) => /\.tsx?$/.test(file));
+  assert.ok(code.includes('e2e/tests/cart.spec.ts') && code.includes('src/main.tsx'));
+  const uses = code.flatMap((file) => importsOf(readFileSync(join(shop, file), 'utf8')).filter((module) => module.includes('layout-oracle') || module.includes('packages/')).map((module) => [file, module]));
+  assert.deepEqual(uses, [['playwright.config.ts', '@layout-oracle/adapter-dom/playwright'], ['e2e/fixtures/test.ts', '@layout-oracle/adapter-dom/playwright']]);
 });
 
 test('the core and the adapters name no file of the shop or of the test page, and the core no raw node', () => {

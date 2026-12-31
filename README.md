@@ -1,7 +1,7 @@
 # Testing oracles
 
 A reference repo for adding **testing oracles** to end-to-end tests. It has a
-React Native app, an ordinary [e2e](https://github.com/e2e-inc/e2e) test suite,
+React Native app and a small [web version](apps/shop-web/README.md) of it, an ordinary [e2e](https://github.com/e2e-inc/e2e) test suite,
 a set of bugs that the suite misses, and a layout oracle that finds them.
 
 ## What is a testing oracle?
@@ -133,6 +133,7 @@ Swap `cart-row-overflow` for any other bug in the [catalog](docs/bugs.md).
 |---|---|
 | [`apps/shop`](apps/shop/README.md) | The shop app, its launch arguments and a map of its screens |
 | [`apps/shop/e2e`](apps/shop/e2e/README.md) | The tests, how to run them on iOS and Android, and CI |
+| [`apps/shop-web`](apps/shop-web/README.md) | The web shop, with its own tests, specs and planted bugs, on a phone and a desktop size |
 | [`packages`](packages/README.md) | The packages of the layout oracle, and its reference |
 | [`apps/shop/e2e/layout`](packages/README.md#the-files-of-an-app) | What the oracle knows of the shop: its specs, design and waivers |
 | [`docs/checks.md`](docs/checks.md) | What is checked automatically, what needs a spec, and how to adjust it |

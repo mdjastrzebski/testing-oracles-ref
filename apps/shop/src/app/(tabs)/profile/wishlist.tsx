@@ -4,6 +4,7 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, EmptyState } from '@/components/ui';
 import { getProduct } from '@/data/api';
+import { imageOf } from '@/data/product-images';
 import { isSoldOut } from '@/data/products';
 import { useColors, useMoney, useT } from '@/state/prefs';
 import { useAppState, useDispatch } from '@/state/store';
@@ -47,7 +48,7 @@ function WishlistRow({ productId }: { productId: string }) {
         accessibilityLabel={`${product.name}, ${money(product.priceUsd)}${soldOut ? `, ${t('product.outOfStock')}` : ''}`}
         onPress={() => router.navigate({ pathname: '/shop/product/[id]', params: { id: product.id } })}
         style={styles.item}>
-        <Image source={product.image} style={styles.thumb} />
+        <Image source={imageOf(product)} style={styles.thumb} />
         <View style={styles.flex}>
           <AppText variant="bodyStrong" numberOfLines={2}>
             {product.name}

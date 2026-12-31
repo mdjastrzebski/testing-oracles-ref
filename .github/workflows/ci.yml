@@ -41,6 +41,49 @@ jobs:
       # The layout oracle reads the design tokens from a committed copy. It fails when the copy is behind the app.
       - run: bun run --cwd apps/shop export-tokens --check
 
+  # The web shop in a browser: its suite without bugs and with every planted bug on, on a phone and a desktop size.
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/shop-web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: bun install --frozen-lockfile
+      - run: bun run playwright install --with-deps --only-shell chromium
+      - name: Run the tests without bugs
+        run: bun run e2e
+      - name: Run the tests with every planted bug on
+        # Also after failed tests, as the score below shows both runs.
+        if: ${{ !cancelled() }}
+        run: bun run e2e:planted
+      - name: Score the oracle
+        # Fails when a test failed, a planted bug was missed or there is a false alarm.
+        if: ${{ !cancelled() }}
+        run: |
+          code=0
+          for size in mobile desktop; do
+            echo "# Web shop, $size" >> "$GITHUB_STEP_SUMMARY"
+            bun run --silent layout detection ".layout/planted/$size" ".layout/clean/$size" >> "$GITHUB_STEP_SUMMARY" || code=1
+          done
+          exit $code
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-results
+          path: |
+            apps/shop-web/.layout
+            apps/shop-web/test-results
+          include-hidden-files: true
+          retention-days: 3
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45

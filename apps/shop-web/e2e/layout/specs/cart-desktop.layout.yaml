@@ -1,0 +1,12 @@
+# The cart on a wide screen: the summary is next to the items. Only a wide screen shows the offer in the header.
+version: 0
+name: cart-desktop
+precondition: { visible: [$summary, $offer] }
+
+elements:
+  $offer: { test-id: "header-offer" }
+  $list: { test-id: "cart-list" }
+  $summary: { test-id: "cart-summary" }
+
+rules:
+  summary-next-to-items: { row: [$list, $summary], align: top, gap: space.xl }

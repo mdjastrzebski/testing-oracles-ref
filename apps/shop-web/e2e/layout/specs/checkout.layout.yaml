@@ -1,0 +1,23 @@
+# What the checkout must look like, on every screen size.
+version: 0
+name: checkout
+precondition: { visible: $delivery }
+
+elements:
+  $delivery: { test-id: "checkout-delivery" }
+  $payment: { test-id: "checkout-payment" }
+  $name: { test-id: "checkout-name" }
+  $email: { test-id: "checkout-email" }
+  $street: { test-id: "checkout-street" }
+  $city: { test-id: "checkout-city" }
+  $postal-code: { test-id: "checkout-postal-code" }
+  $card: { test-id: "checkout-card" }
+  $expiry: { test-id: "checkout-expiry" }
+  $cvc: { test-id: "checkout-cvc" }
+  $place-order: { test-id: "checkout-place-order" }
+
+rules:
+  delivery-fields: { column: [$name, $email, $street, $city, $postal-code], align: start }
+  payment-fields: { column: [$card, $expiry, $cvc, $place-order], align: start }
+  fields-are-equal: { expect: [$name, $email, $street, $city, $postal-code, $card, $expiry, $cvc], same: size }
+  place-order: { expect: $place-order, inside: $payment, background: color.primary, min-size: size.touch }

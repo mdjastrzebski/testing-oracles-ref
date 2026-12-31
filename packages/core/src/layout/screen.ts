@@ -214,11 +214,16 @@ function isContentIn(box: Rect, element: Element): boolean {
   );
 }
 
-/** The view with a test id in the same window, such as a card, that an element starts in and goes on past the side of. */
+/**
+ * The view with a test id in the same window, such as a card, that an element starts in and goes on past the side of.
+ * A source that knows what covers what also knows what is in what, so there only a view around the element is its card,
+ * and not one that it lies over.
+ */
 function cardItSticksOutOf(screen: Screen, element: Element): Element | undefined {
   const { box } = element;
   const window = windowOf(element);
-  return screen.elements.slice(0, screen.elements.indexOf(element)).filter((view) => windowOf(view) === window).find(
+  const around = (view: Element) => windowOf(view) === window && (!element.coveredBy || isAncestor(view, element));
+  return screen.elements.slice(0, screen.elements.indexOf(element)).filter(around).find(
     ({ id, scrolls, box: card, scroller }) =>
       id && !scrolls && scroller === element.scroller &&
       box.y >= card.y - 1 && bottom(box) <= bottom(card) + 1 &&

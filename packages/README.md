@@ -30,7 +30,8 @@ now.
 
 What the oracle knows of an app is not in the packages. The shop has it next to
 its tests, in `apps/shop/e2e/layout/`: `specs/`, `design.yaml`, `tokens.json`,
-`fonts/`, `waivers.yaml` and `planted.yaml`. The shop's `layout` script starts the
+`fonts/`, `waivers.yaml` and `planted.yaml`. The [web shop](../apps/shop-web/README.md)
+has its own in `apps/shop-web/e2e/layout/`. The shop's `layout` script starts the
 CLI with these files. This page names them without the folder.
 
 ## Use
@@ -205,6 +206,7 @@ swift scripts/font-widths.swift Inter.ttf 15/400 … > fonts/inter.json
 ```
 
 A style with a `fontFamily` also needs that name under `fonts` in `design.yaml`.
+Leave `fonts` out for a web app only: without it, texts on a phone are not checked.
 
 ### How colours are read
 

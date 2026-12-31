@@ -4,7 +4,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./capture": "./src/capture/capture.ts"
+    "./capture": "./src/capture/capture.ts",
+    "./playwright": "./src/playwright/with-layout-oracle.ts",
+    "./playwright-reporter": "./src/playwright/reporter.ts"
   },
   "scripts": {
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'tests/*.test.ts'",
@@ -14,14 +16,19 @@
     "@layout-oracle/core": "workspace:*"
   },
   "peerDependencies": {
+    "@playwright/test": ">=1.63.0",
     "playwright": ">=1.63.0"
   },
   "peerDependenciesMeta": {
+    "@playwright/test": {
+      "optional": true
+    },
     "playwright": {
       "optional": true
     }
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/node": "^26.6.12",
     "playwright": "1.63.0",
     "typescript": "^7.0.2"

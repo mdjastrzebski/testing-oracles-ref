@@ -1,0 +1,44 @@
+# What the cart must look like, on every screen size and in every language.
+version: 0
+name: cart
+precondition: { visible: $summary }
+
+elements:
+  $list: { test-id: "cart-list" }
+  $summary: { test-id: "cart-summary" }
+  $subtotal: { test-id: "cart-subtotal" }
+  $discount?: { test-id: "cart-discount" }
+  $shipping: { test-id: "cart-shipping" }
+  $total: { test-id: "cart-total" }
+  $checkout: { test-id: "cart-checkout" }
+
+  $promo-input?: { test-id: "promo-input" }
+  $promo-apply?: { test-id: "promo-apply" }
+  $promo-error?: { test-id: "promo-error" }
+  $promo-applied?: { test-id: "promo-applied" }
+
+  $line: { test-id: "cart-line-{key}" }
+  $line.name: { test-id-suffix: "name" }
+  $line.price: { test-id-suffix: "price" }
+  $line.size?: { test-id-suffix: "size" }
+  $line.stepper: { test-id-suffix: "quantity" }
+  $line.decrease: { test-id-suffix: "quantity-decrease" }
+  $line.quantity: { test-id-suffix: "quantity-value" }
+  $line.increase: { test-id-suffix: "quantity-increase" }
+  $line.remove: { test-id-suffix: "remove" }
+
+rules:
+  # Summary
+  summary-column: { column: [$subtotal, $discount, $shipping, $total, $checkout], align: end, gap: equal }
+  amounts-stand-out: { expect: [$subtotal, $discount, $shipping, $total], text-color: color.text }
+  checkout: { expect: $checkout, inside: $summary, background: color.primary, min-size: size.touch }
+
+  # Promo code
+  promo-row: { row: [$promo-input, $promo-apply], align: center-y, gap: { min: space.sm } }
+  promo-error-looks-like-error: { expect: $promo-error, text-color: color.danger }
+  promo-applied-looks-like-success: { expect: $promo-applied, text-color: color.success }
+
+  # Every cart line
+  line-holds-content: { expect: [$line.name, $line.price, $line.remove], inside: $line }
+  line-controls: { row: [$line.decrease, $line.quantity, $line.increase, $line.remove], align: center-y }
+  stepper-buttons-match: { expect: [$line.decrease, $line.increase], same: size }

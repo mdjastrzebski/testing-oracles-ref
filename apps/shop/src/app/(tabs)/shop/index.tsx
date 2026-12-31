@@ -6,6 +6,7 @@ import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 're
 import { bug } from '@/bugs';
 import { AppText, Button, Chip, EmptyState, Loading } from '@/components/ui';
 import { fetchProducts } from '@/data/api';
+import { imageOf } from '@/data/product-images';
 import { CATEGORIES, isSoldOut, type CategoryId, type Product } from '@/data/products';
 import { useColors, useMoney, useT } from '@/state/prefs';
 import { radius, space } from '@/theme/tokens';
@@ -129,7 +130,7 @@ function ProductCard({ product }: { product: Product }) {
         styles.card,
         { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.85 : 1 },
       ]}>
-      <Image source={product.image} style={styles.image} contentFit="cover" />
+      <Image source={imageOf(product)} style={styles.image} contentFit="cover" />
       <View style={styles.cardBody}>
         <View testID={`product-card-${product.id}-name-box`} style={bug('card-name-clipped') && styles.bugNameClip}>
           {name}

@@ -6,6 +6,7 @@ import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { bug } from '@/bugs';
 import { AppText, Button, EmptyState, Stepper } from '@/components/ui';
 import { getProduct } from '@/data/api';
+import { imageOf } from '@/data/product-images';
 import { stockFor } from '@/data/products';
 import { checkPromo } from '@/data/promos';
 import { useColors, useMoney, useT } from '@/state/prefs';
@@ -188,7 +189,7 @@ function CartRow({ line }: { line: CartLine }) {
 
   return (
     <View testID={`cart-line-${id}`} style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Image source={product.image} style={styles.thumb} contentFit="cover" />
+      <Image source={imageOf(product)} style={styles.thumb} contentFit="cover" />
       <View style={bug('cart-row-overflow') ? styles.bugRowBody : styles.rowBody}>
         <AppText testID={`cart-line-${id}-name`} variant="bodyStrong" numberOfLines={2}>
           {product.name}

@@ -1,0 +1,110 @@
+# The bugs planted in the web shop (docs/bugs.md), and the findings that prove each one was found.
+# See apps/shop/e2e/layout/planted.yaml for what each field means. `not-on` names a project of playwright.config.ts.
+
+card-name-clipped:
+  what: Long product names are cut in half
+  kind: Clipping
+  found-by:
+    - { rule: text-fit, on: product-card-*-name }
+    - { rule: catalog/name-fits-its-box (inside), on: product-card-*-name-box }
+sizes-off-screen:
+  what: The last shoe sizes are off-screen
+  kind: Off-screen
+  not-on: [desktop]
+  found-by:
+    - { rule: off-screen, on: size-* }
+  explains:
+    - { rule: off-screen, on: 'text "4*"' }
+image-stretched:
+  what: The product photo is squashed
+  kind: Distortion
+  found-by:
+    - { rule: product/photo-is-square (aspect-ratio), on: product-image }
+cart-row-overflow:
+  what: A long name pushes the price off-screen
+  kind: Off-screen
+  not-on: [desktop]
+  found-by:
+    - { rule: off-screen, on: cart-line-*-price }
+  explains:
+    - { rule: off-screen, on: cart-line-*-name }
+    - { rule: cart/line-holds-content (inside), on: cart-line-* }
+tiny-decrease:
+  what: The "−" button is too small to tap
+  kind: Touch target
+  found-by:
+    - { rule: touch-target, on: "*-quantity-decrease" }
+  explains:
+    - { rule: cart/stepper-buttons-match (same), on: "*-quantity-decrease" }
+    - { rule: product/stepper-buttons-match (same), on: "*-quantity-decrease" }
+summary-label-truncated:
+  what: German summary labels end in "…"
+  kind: Truncation
+  found-by:
+    - { rule: text-fit, on: 'text "Zwischensumme"' }
+    - { rule: text-fit, on: 'text "Versandkosten"' }
+    - { rule: text-fit, on: 'text "Gesamtsumme"' }
+dark-total-label:
+  what: '"Total" is almost invisible in dark mode'
+  kind: Contrast
+  found-by:
+    - { rule: contrast, on: 'text "Total"' }
+confirmation-overlap:
+  what: '"Continue shopping" covers the text above it'
+  kind: Overlap
+  found-by:
+    - { rule: overlap, on: confirmation-* }
+  explains:
+    - { rule: confirmation/page-order (column), on: confirmation-continue }
+summary-uneven:
+  what: Shipping sits too close to the row above it
+  kind: Spacing
+  found-by:
+    - { rule: cart/summary-column (gap), on: cart-* }
+checkout-wrong-color:
+  what: The checkout button is green, not blue
+  kind: Wrong colour
+  found-by:
+    - { rule: cart/checkout (background), on: cart-checkout }
+promo-error-gray:
+  what: The promo code error is grey, not red
+  kind: Wrong colour
+  found-by:
+    - { rule: cart/promo-error-looks-like-error (text-color), on: promo-error }
+grid-not-responsive:
+  what: The product grid keeps three columns on a phone
+  kind: Off-screen
+  not-on: [desktop]
+  found-by:
+    - { rule: off-screen, on: product-card-* }
+  explains:
+    - { rule: catalog/card-stays-in-grid (inside), on: product-card-* }
+header-covers-catalog:
+  what: The header covers the title of the catalog
+  kind: Occlusion
+  found-by:
+    - { rule: catalog/page-starts-below-header (column), on: catalog-title }
+  explains:
+    - { rule: overlap, on: catalog-title }
+summary-covers-cart:
+  what: The summary covers the prices of the items
+  kind: Overlap
+  not-on: [mobile]
+  found-by:
+    - { rule: cart-desktop/summary-next-to-items, on: cart-summary }
+  explains:
+    - { rule: overlap, on: cart-line-*-price }
+checkout-columns-misaligned:
+  what: The payment column starts lower than the delivery one
+  kind: Alignment
+  not-on: [mobile]
+  found-by:
+    - { rule: checkout-desktop/two-columns (align), on: checkout-payment }
+email-overflows:
+  what: A long email address runs out of its card
+  kind: Overflow
+  not-on: [desktop]
+  found-by:
+    - { rule: confirmation/email-fits-its-card (inside), on: confirmation-email }
+  explains:
+    - { rule: off-screen, on: confirmation-email }

@@ -71,6 +71,13 @@ test('what goes on past the side of its card is clipped by it', () => {
   for (const [x, y, width] of [[100, 120, 116], [100, 120, 116.5], [10, 120, 250], [216, 120, 50], [100, 90, 150], [100, 150, 150]] as const) assert.equal(badge(x, y, width).state, 'whole', `${x}, ${y}, ${width}`);
 });
 
+test('a view that lies over the side of a card is not cut by it, when the source says what covers what', () => {
+  const button = (parent: number, more: object) => seen(treeOf([['group', '', [16, 100, 200, 60], 0, 'card'], ['button', 'Pay', [100, 120, 150, 20], parent, 'pay', more]]), 'pay').state;
+  assert.equal(button(0, { coveredBy: [] }), 'whole');
+  assert.equal(button(1, { coveredBy: [] }), 'clipped', 'in the card');
+  assert.equal(button(0, {}), 'clipped', 'a source that does not know');
+});
+
 test('only what does not scroll, in a view with a size, is past the bottom of the screen', () => {
   const pay = (...views: Shown[]) => seen(treeOf([...views, ['button', 'Pay', [16, 850, 370, 48], views.length, 'pay']]), 'pay').offBottom;
   assert.deepEqual(pay(), { past: 24 });

@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { loadDesign } from '../src/layout/design.ts';
 import { androidSize } from '../src/layout/text-size.ts';
 import { linesOf, widthOf } from '../src/layout/text.ts';
-import { design } from './helpers.ts';
+import { design, SHOP } from './helpers.ts';
 
 const style = (platform: 'android' | 'ios', name: string) => design.styles[platform].find((s) => s.name === name)!;
 
@@ -41,4 +45,16 @@ test('Android enlarges small text more than large text', () => {
 test("counts the style's letter spacing once per character", () => {
   const body = style('ios', 'body');
   assert.ok(Math.abs(widthOf('CONTACT', { ...body, spacing: 0.5 })! - widthOf('CONTACT', body)! - 3.5) < 0.001);
+});
+
+test('a design with text styles and no fonts has no styles to measure with', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'layout-design-'));
+  try {
+    writeFileSync(join(dir, 'design.yaml'), `tokens: ${JSON.stringify(join(SHOP, 'tokens.json'))}\n`);
+    const { styles, colors } = await loadDesign(join(dir, 'design.yaml'));
+    assert.deepEqual(styles, { android: [], ios: [], web: [] });
+    assert.deepEqual(colors, design.colors);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

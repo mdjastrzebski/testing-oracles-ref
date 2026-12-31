@@ -22,7 +22,8 @@ interface DesignFile {
   'ios-app-label'?: string;
   /** A file in the W3C Design Tokens format. */
   tokens: string;
-  fonts: Record<string, string | Record<'android' | 'ios', string>>;
+  /** Left out when the source measures each text itself. */
+  fonts?: Record<string, string | Record<'android' | 'ios', string>>;
   'may-shorten'?: Record<string, number>;
 }
 
@@ -59,13 +60,14 @@ export async function loadDesign(file: string): Promise<Design> {
     return number;
   };
 
-  const textTokens = group('text', 'typography') as Record<string, Typography>;
+  const { fonts } = config;
+  const textTokens = fonts ? (group('text', 'typography') as Record<string, Typography>) : {};
   const styles = (platform: 'android' | 'ios') =>
     Object.entries(textTokens).map(([name, style]): TextStyle => {
       const fontSize = length(`text.${name}.fontSize`, style.fontSize);
       // The format gives the line height as a multiple of the size. Phones lay out to a hundredth.
       const lineHeight = Math.round(style.lineHeight * fontSize * 100) / 100;
-      const font = config.fonts[style.fontFamily] ?? fail(`${file}: no font for fontFamily "${style.fontFamily}" of style "${name}"`);
+      const font = fonts![style.fontFamily] ?? fail(`${file}: no font for fontFamily "${style.fontFamily}" of style "${name}"`);
       const table = typeof font === 'string' ? font : font[platform];
       const key = `${fontSize}/${style.fontWeight}`;
       const tables = JSON.parse(readFileSync(resolve(dir, `fonts/${table}.json`), 'utf8')) as Record<string, TextStyle['widths']>;

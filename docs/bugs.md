@@ -1,5 +1,7 @@
 # Seeded layout and colour bugs
 
+This is about the mobile shop. The bugs of the web shop are [at the end](#the-web-shop).
+
 27 bugs, 19 in layout and 8 in colours, that the e2e tests do not catch. They are off by default, and
 each turns on with a launch argument. The code is behind `bug('<id>')` calls;
 the ids are in `apps/shop/src/bugs/index.ts`.
@@ -90,3 +92,32 @@ app, record its test from `apps/shop/`:
 ```bash
 bun run e2e:bugs sizes-off-screen --record /tmp/bugs
 ```
+
+## The web shop
+
+[`apps/shop-web`](../apps/shop-web/README.md) has 16 bugs of its own. The first 11
+have the same id as in the mobile shop. "Size" is the screen size where the bug
+shows: `mobile` is 390 × 844 and `desktop` is 1280 × 800.
+
+| Bug | Kind | Screen | What is wrong | Size | Shows when |
+|---|---|---|---|---|---|
+| `card-name-clipped` | Clipping | Catalog | The second line of a long product name is cut in half. | Both | Always |
+| `sizes-off-screen` | Off-screen | Product | Sizes do not wrap. The last ones are off-screen. | Mobile | Shoes |
+| `image-stretched` | Distortion | Product | The photo is squashed to the wrong aspect ratio. | Both | Always |
+| `cart-row-overflow` | Off-screen | Cart | A long name does not wrap, and pushes the price off-screen. | Mobile | Long product name |
+| `tiny-decrease` | Touch target | Product, cart | The "−" button is 20 × 20 pixels. | Both | Always |
+| `summary-label-truncated` | Truncation | Cart | Summary labels end in "…". | Both | German |
+| `dark-total-label` | Contrast | Cart | "Total" is almost black on dark grey. | Both | Dark mode |
+| `confirmation-overlap` | Overlap | Confirmation | "Continue shopping" covers the text above it. | Both | Always |
+| `summary-uneven` | Spacing | Cart | The gap above Shipping is 6 pixels smaller than the others. | Both | Always |
+| `checkout-wrong-color` | Wrong colour | Cart | The checkout button is green instead of blue. | Both | Always |
+| `promo-error-gray` | Wrong colour | Cart | The promo code error is grey instead of red. | Both | Invalid promo code |
+| `grid-not-responsive` | Off-screen | Catalog | The product grid keeps three wide columns. | Mobile | Always |
+| `header-covers-catalog` | Occlusion | Catalog | The fixed header covers the title of the page. | Both | Always |
+| `summary-covers-cart` | Overlap | Cart | The summary lies over the prices of the items. | Desktop | Always |
+| `checkout-columns-misaligned` | Alignment | Checkout | The payment column starts 20 pixels lower than the delivery one. | Desktop | Always |
+| `email-overflows` | Overflow | Confirmation | A long email address runs out of its card. | Mobile | Long email address |
+
+To see one, add `?bugs=<id,id>` to the address of the shop. To plant another one, add
+its id to `apps/shop-web/src/bugs.ts`, its style to the end of `src/styles.css`, and
+the finding that proves it to `apps/shop-web/e2e/layout/planted.yaml`.

@@ -1,5 +1,5 @@
-import { getProduct } from '@/data/api';
-import { findPromo } from '@/data/promos';
+import { getProduct } from '../data/products';
+import { findPromo } from '../data/promos';
 
 import type { CartLine } from './types';
 

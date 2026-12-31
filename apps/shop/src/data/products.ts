@@ -9,8 +9,6 @@ export type Product = {
   description: string;
   /** Empty when the product has no size choice. */
   sizes: string[];
-  /** A bundled asset (`require` result). */
-  image: number;
   /** Units in stock per size, or under ONE_SIZE for products without sizes. */
   stock: Record<string, number>;
 };
@@ -34,34 +32,7 @@ export const CATEGORIES: CategoryId[] = ['apparel', 'shoes', 'home', 'accessorie
 const APPAREL_SIZES = ['XS', 'S', 'M', 'L', 'XL'];
 const SHOE_SIZES = ['38', '39', '40', '41', '42', '43', '44', '45'];
 
-const images: Record<string, number> = {
-  p01: require('@/assets/products/p01.png'),
-  p02: require('@/assets/products/p02.png'),
-  p03: require('@/assets/products/p03.png'),
-  p04: require('@/assets/products/p04.png'),
-  p05: require('@/assets/products/p05.png'),
-  p06: require('@/assets/products/p06.png'),
-  p07: require('@/assets/products/p07.png'),
-  p08: require('@/assets/products/p08.png'),
-  p09: require('@/assets/products/p09.png'),
-  p10: require('@/assets/products/p10.png'),
-  p11: require('@/assets/products/p11.png'),
-  p12: require('@/assets/products/p12.png'),
-  p13: require('@/assets/products/p13.png'),
-  p14: require('@/assets/products/p14.png'),
-  p15: require('@/assets/products/p15.png'),
-  p16: require('@/assets/products/p16.png'),
-  p17: require('@/assets/products/p17.png'),
-  p18: require('@/assets/products/p18.png'),
-  p19: require('@/assets/products/p19.png'),
-  p20: require('@/assets/products/p20.png'),
-  p21: require('@/assets/products/p21.png'),
-  p22: require('@/assets/products/p22.png'),
-  p23: require('@/assets/products/p23.png'),
-  p24: require('@/assets/products/p24.png'),
-};
-
-type Seed = Omit<Product, 'image' | 'sizes' | 'stock'> & {
+type Seed = Omit<Product, 'sizes' | 'stock'> & {
   sizes?: string[];
   /** Overrides for the default stock of 10 per size. */
   stock?: Record<string, number>;
@@ -131,5 +102,9 @@ export const PRODUCTS: Product[] = seeds.map((s) => {
   const sizes = s.sizes ?? [];
   const keys = sizes.length > 0 ? sizes : [ONE_SIZE];
   const stock = Object.fromEntries(keys.map((k) => [k, s.stock?.[k] ?? DEFAULT_STOCK]));
-  return { ...s, sizes, stock, image: images[s.id] };
+  return { ...s, sizes, stock };
 });
+
+export function getProduct(id: string): Product | undefined {
+  return PRODUCTS.find((p) => p.id === id);
+}

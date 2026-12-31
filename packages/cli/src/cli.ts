@@ -20,7 +20,7 @@ bun run layout score <run>...     which seeded bugs were found; needs runs witho
 bun run layout sample <run> <part of a test title> <step> <name>
                                   keep the capture of one screen for the tests of these packages
 
-A run is a directory written by an e2e run with E2E_LAYOUT_DIR set, or by startRun of the DOM adapter.
+A run is a directory written by an e2e run with E2E_LAYOUT_DIR set, or by the DOM adapter.
 Its run.json says which adapter reads it. Every command that checks a run translates it again, and
 never reads or writes ui-tree/.
 check and report leave out what the waivers waive, and list it; detection counts everything.

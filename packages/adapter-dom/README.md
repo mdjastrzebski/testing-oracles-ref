@@ -2,9 +2,65 @@
 
 A prototype. Saves what a web page shows, and turns it into the [UI
 trees](../core/README.md#the-ui-tree) that the [layout oracle](../README.md)
-checks. It runs in a [Playwright](https://playwright.dev) test.
+checks. It reads the DOM itself, and [Playwright](https://playwright.dev) only opens
+the page and says when to read it.
 
-## Use
+## Use it with Playwright Test
+
+Wrap `test` once, and import it from there in your tests. They need no other change:
+
+```ts
+// e2e/fixtures/test.ts
+import { test as base } from '@playwright/test';
+import { withLayoutOracle } from '@layout-oracle/adapter-dom/playwright';
+
+export const test = withLayoutOracle(base);
+```
+
+```ts
+// playwright.config.ts
+import { defineConfig } from '@playwright/test';
+import type { LayoutOracleUse } from '@layout-oracle/adapter-dom/playwright';
+
+export default defineConfig<LayoutOracleUse>({
+  use: { layoutOracle: { dir: '.layout' } },
+  projects: [
+    { name: 'mobile', use: { viewport: { width: 390, height: 844 } } },
+    { name: 'desktop', use: { viewport: { width: 1280, height: 800 } } },
+  ],
+  reporter: [['list'], ['@layout-oracle/adapter-dom/playwright-reporter']],
+});
+```
+
+Each project gets a run of its own, here `.layout/mobile` and `.layout/desktop`, with
+the screens of all its workers. Check them with the [CLI](../cli/README.md). Add a
+`layout` script like that of the [shop](../../apps/shop/package.json), with the paths
+of your own files:
+
+```bash
+bun run layout check .layout/mobile .layout/desktop
+```
+
+- **What is saved:** the page right before each action, and at the end of the test. An
+  action is one of a locator, the page, the keyboard, the mouse or the touchscreen, or a
+  navigation. A blank page before the first one is left out.
+- **Options** next to `dir`: `bugs`, `timeout` and `screenshots`. Without `layoutOracle`,
+  nothing is saved and the tests run as usual.
+- **A capture never fails a test.** What could not be read is a gap in the report.
+- **It takes time:** 0.1 seconds or more for each action, until the page is at rest. When an element
+  does not come, the test fails up to `timeout` later (3 seconds).
+- **Only the `page` of the test is saved.** Popups, pages from `context.newPage()` and
+  actions of an `ElementHandle` are not.
+- Playwright has no public way to run something before each action. So this wraps its
+  methods while the tests run, and says so when a new version misses one.
+
+Playwright is an optional peer dependency: the package uses the version of your
+project, and never installs one. Your project needs `"type": "module"` in its
+`package.json`, as the package is not built for CommonJS.
+
+## Use it by hand
+
+`startRun` saves the screens that you name, in any script that has a Playwright page:
 
 ```ts
 import { startRun } from '@layout-oracle/adapter-dom/capture';
@@ -17,28 +73,13 @@ await run.test({ title: 'pays', file: 'pay.test.ts' }, page, async (capture) => 
 });                                            // the last screen is saved too
 ```
 
-A run needs a folder of its own: `startRun` stops when there is one in it already.
-Playwright starts a new worker for each file that runs at the same time, and after
-each test that fails. So give each worker its own folder, and delete the old ones
-before you run the tests again:
+A run needs a folder of its own: `startRun` stops when there is one in it already. So
+give each worker its own, and delete the old ones before you run it again.
 
-```ts
-import { test as base } from '@playwright/test';
-
-export const test = base.extend<{}, { run: ReturnType<typeof startRun> }>({
-  run: [({}, use, testInfo) => use(startRun(`.layout/worker-${testInfo.workerIndex}`)), { scope: 'worker' }],
-});
-```
-
-Then check the runs with the [CLI](../cli/README.md). Add a `layout` script like that
-of the [shop](../../apps/shop/package.json), with the paths of your own files:
-
-```bash
-bun run layout check .layout/worker-*
-```
+## Good to know
 
 - An element goes by its `data-testid`.
-- `startRun` takes `bugs`, `timeout` and `screenshots`. Turn on `screenshots` for
+- Both ways take `bugs`, `timeout` and `screenshots`. Turn on `screenshots` for
   colours that the page does not say, such as those of a text over a photo.
 - A design for the web needs no text styles and no fonts, as in the
   [test page's](tests/page/design.yaml).
@@ -157,4 +198,5 @@ bun run test
 ```
 
 `tests/page/` has a page with its own spec and design. `basket.html?bug=small-button`
-turns on one of its planted bugs.
+turns on one of its planted bugs. `tests/playwright/` has tests that
+`tests/playwright.test.ts` runs with Playwright Test, to see what is saved of them.

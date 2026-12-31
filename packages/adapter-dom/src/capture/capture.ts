@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { RunInfo } from '@layout-oracle/core';
 import type { Page } from 'playwright';
 
@@ -39,7 +40,7 @@ const STILL = 100;
  *       await page.getByTestId('pay').click();
  *     });
  */
-export function startRun(dir: string, { bugs = [], screenshots = false, timeout = 3000 }: RunOptions = {}) {
+export function startRun(dir: string, { bugs = [], ...options }: RunOptions = {}) {
   // Another worker or an earlier run wrote it, and its results would be lost.
   if (existsSync(join(dir, 'run.json'))) throw new Error(`${dir} already has a run. Delete it first, and give each worker a folder of its own, with testInfo.workerIndex in its name`);
   mkdirSync(dir, { recursive: true });
@@ -51,21 +52,7 @@ export function startRun(dir: string, { bugs = [], screenshots = false, timeout 
     /** Runs a test and keeps its result. An error in it is thrown on. */
     async test({ title, file }: TestOf, page: Page, body: (capture: Capture) => Promise<void>): Promise<void> {
       const attemptId = `t${Object.keys(info.tests).length + 1}`;
-      const records: CaptureRecord[] = [];
-      const keep = () => writeFileSync(join(dir, `${attemptId}.jsonl`), records.map((record) => `${JSON.stringify(record)}\n`).join(''));
-      const capture: Capture = async (before) => {
-        const at = { version: CAPTURE_VERSION, attemptId, step: records.length, before };
-        try {
-          const { raw, settled } = await atRest(page, timeout);
-          const screenshot = screenshots && settled ? `${attemptId}-${at.step}.png` : undefined;
-          // As large as the viewport that was read, so without scroll bars.
-          if (screenshot) await page.screenshot({ path: join(dir, screenshot), clip: { x: 0, y: 0, ...raw.viewport } });
-          records.push({ ...at, settled, page: raw, ...(screenshot ? { screenshot } : {}) });
-        } catch (error) {
-          records.push({ ...at, error: `the page could not be read: ${(error as Error).message.split('\n')[0]}` });
-        }
-        keep();
-      };
+      const capture = captureTo(dir, attemptId, page, options);
       const start = Date.now();
       const end = (status: string, error?: string) => {
         info.tests[attemptId] = { title, file, status, durationMs: Date.now() - start, ...(error === undefined ? {} : { error }) };
@@ -85,12 +72,30 @@ export function startRun(dir: string, { bugs = [], screenshots = false, timeout 
   };
 }
 
+/** Saves the screens of one attempt of a test in `<attempt id>.jsonl`. An older file of that name goes. */
+export function captureTo(dir: string, attemptId: string, page: Page, { screenshots = false, timeout = 3000 }: Omit<RunOptions, 'bugs'> = {}): Capture {
+  const records: CaptureRecord[] = [];
+  return async (before) => {
+    const at = { version: CAPTURE_VERSION, attemptId, step: records.length, before };
+    try {
+      const { raw, settled } = await atRest(page, timeout);
+      const screenshot = screenshots && settled ? `${attemptId}-${at.step}.png` : undefined;
+      // As large as the viewport that was read, so without scroll bars.
+      if (screenshot) await page.screenshot({ path: join(dir, screenshot), clip: { x: 0, y: 0, ...raw.viewport } });
+      records.push({ ...at, settled, page: raw, ...(screenshot ? { screenshot } : {}) });
+    } catch (error) {
+      records.push({ ...at, error: `the page could not be read: ${(error as Error).message.split('\n')[0]}` });
+    }
+    writeFileSync(join(dir, `${attemptId}.jsonl`), records.map((record) => `${JSON.stringify(record)}\n`).join(''));
+  };
+}
+
 /** What a page shows once nothing on it changes any more, or what it shows when the time is up. */
 async function atRest(page: Page, timeout: number): Promise<{ raw: RawPage; settled: boolean }> {
   const until = Date.now() + timeout;
   let last = await capturePage(page);
   for (;;) {
-    await page.waitForTimeout(STILL);
+    await sleep(STILL);
     const raw = await capturePage(page);
     if (JSON.stringify(raw) === JSON.stringify(last)) return { raw, settled: true };
     if (Date.now() > until) return { raw, settled: false };

@@ -1,6 +1,6 @@
 import type { E2EConfig } from 'e2e';
 import { mobile } from '@e2e-dev/mobile';
-import { layoutRunReporter, withLayoutCapture } from '@layout-oracle/adapter-agent-device/capture';
+import { layoutOracleReporter, withLayoutOracle } from '@layout-oracle/adapter-agent-device/capture';
 
 import pool from './devices.json' with { type: 'json' };
 import { launchArguments } from './launch-arguments.ts';
@@ -28,7 +28,7 @@ const devices = process.env.E2E_DEVICE?.split(',') ?? pool.ios.map((device) => d
  * the layout oracle to check after the run. See oracles/layout/README.md.
  */
 const layoutDir = process.env.E2E_LAYOUT_DIR;
-const observed = <E extends object>(engine: E) => (layoutDir ? withLayoutCapture(engine, layoutDir) : engine);
+const observed = <E extends object>(engine: E) => (layoutDir ? withLayoutOracle(engine, layoutDir) : engine);
 
 export default {
   targets: [
@@ -56,6 +56,6 @@ export default {
   launchTimeout: slow ? 180_000 : 60_000,
   assertionTimeout: slow ? 30_000 : 5_000,
   ...(layoutDir
-    ? { reporters: ['list', layoutRunReporter(layoutDir, (process.env.E2E_BUGS ?? '').split(',').filter(Boolean))] }
+    ? { reporters: ['list', layoutOracleReporter(layoutDir, (process.env.E2E_BUGS ?? '').split(',').filter(Boolean))] }
     : {}),
 } satisfies E2EConfig;

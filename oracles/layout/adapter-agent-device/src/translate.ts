@@ -10,7 +10,7 @@ import { textScaleOf } from './text-scale.ts';
  */
 
 /**
- * Reads the captures that `withLayoutCapture` saved, with a gap for each one that shows no screen of the app at rest.
+ * Reads the captures that `withLayoutOracle` saved, with a gap for each one that shows no screen of the app at rest.
  * `appName` is the label of the app on the root of an iOS capture. Android names the app on each node.
  */
 export const agentDeviceAdapter: UiAdapter = {

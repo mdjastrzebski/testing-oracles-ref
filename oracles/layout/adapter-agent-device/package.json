@@ -4,7 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./capture": "./src/capture/with-layout-capture.ts",
+    "./capture": "./src/capture/with-layout-oracle.ts",
     "./samples": "./src/samples.ts"
   },
   "scripts": {

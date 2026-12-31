@@ -93,7 +93,7 @@ interface Attempt {
 /** The root of every observation in `@e2e-dev/mobile`. Its id never goes stale. */
 const ROOT_ID = 'root';
 
-export function withLayoutCapture<E extends object>(engine: E, dir: string): E {
+export function withLayoutOracle<E extends object>(engine: E, dir: string): E {
   const base = engine as unknown as WrappedEngine;
   mkdirSync(dir, { recursive: true });
 
@@ -257,7 +257,7 @@ const focused = (snapshot: RawSnapshot) =>
   normalize(snapshot).nodes.filter((node) => node.focused).map(({ identifier, label }) => identifier ?? label).join('|');
 
 /** Writes `run.json`: which test each capture file belongs to, how the tests went and which seeded bugs were on. */
-export function layoutRunReporter(dir: string, bugs: string[]): Reporter {
+export function layoutOracleReporter(dir: string, bugs: string[]): Reporter {
   return {
     name: 'layout-oracle',
     async onRunFinished({ report }) {

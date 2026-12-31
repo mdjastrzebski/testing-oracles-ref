@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { validateTree, type AdapterOptions, type UiRecord, type UiTree } from '@layout-oracle/core';
 
-import { layoutRunReporter } from '../src/capture/with-layout-capture.ts';
+import { layoutOracleReporter } from '../src/capture/with-layout-oracle.ts';
 import { agentDeviceAdapter, toTree, type RawSnapshot } from '../src/index.ts';
 import { loadSample, sampleNames } from '../src/samples.ts';
 import { checkCaptures, drawn, elementsOf, type Drawn } from './helpers.ts';
@@ -141,7 +141,7 @@ test('the reporter writes the source of the run in run.json', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'layout-reporter-'));
   try {
     const report = { run: { status: 'passed', durationMs: 1, errors: [], results: [] } };
-    const { onRunFinished } = layoutRunReporter(dir, ['a-bug']) as unknown as { onRunFinished(event: object): Promise<unknown> };
+    const { onRunFinished } = layoutOracleReporter(dir, ['a-bug']) as unknown as { onRunFinished(event: object): Promise<unknown> };
     await onRunFinished({ report });
     const info = JSON.parse(readFileSync(join(dir, 'run.json'), 'utf8'));
     assert.equal(info.source, agentDeviceAdapter.source);

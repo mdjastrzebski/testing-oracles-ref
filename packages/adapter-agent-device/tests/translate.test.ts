@@ -6,10 +6,10 @@ import { test } from 'node:test';
 import { checkTree, parseSpec, type Rect, type UiNode } from '@layout-oracle/core';
 import { PNG } from 'pngjs';
 
-import { toTree } from '../src/index.ts';
+import { toTree, type RawSnapshot } from '../src/index.ts';
 import { loadSample } from '../src/samples.ts';
 import { textScaleOf } from '../src/text-scale.ts';
-import { checkCaptures, design, drawn, elementsOf, findings, type Drawn } from './helpers.ts';
+import { checkCaptures, design, drawn, drawnOnAndroid, elementsOf, findings, type Drawn } from './helpers.ts';
 
 /** What the automatic checks find on a capture of its own. */
 const checked = (...nodes: Drawn[]) => findings(drawn(...nodes), []);
@@ -191,6 +191,25 @@ test('android: a second window of the app does not have the header or the list o
   const popup = over(['group', '', [40, 300, 120, 48]], ['button', 'Undo', [40, 300, 120, 48], 0, 'undo']);
   assert.deepEqual(popup.found, [], 'it is no floating button of the page');
   assert.deepEqual(toTree(over(['button', 'Undo', [40, 300, 120, 48], undefined, 'undo']).snapshot).root.children!.at(-1)!.children![0]!.testId, 'undo', 'a control can be a window of its own');
+});
+
+test('android: a dialog at the bottom with two buttons stays a window, and is no tab bar', () => {
+  const buttons = (parent: number): Drawn[] => [['button', 'Cancel', [16, 720, 176, 48], parent, 'cancel'], ['button', 'OK', [208, 720, 176, 48], parent, 'ok']];
+  const treeWith = (bar: Drawn, ...views: Drawn[]) => {
+    const snapshot = drawnOnAndroid(['text', 'Your cart', [16, 80, 200, 24], 0, 'title'], bar, ...views);
+    snapshot.nodes[0]!.rect = { x: 0, y: 0, width: 800, height: 1600 };
+    return snapshot;
+  };
+  const roles = (snapshot: RawSnapshot) => elementsOf(snapshot).filter(({ role }) => role === 'window' || role === 'tab-bar').map(({ role }) => role);
+  const box = [0, 700, 400, 100];
+  const dialog = treeWith(['other', '', box], ...buttons(2));
+  delete dialog.nodes[2]!.parentIndex;
+  assert.deepEqual(roles(dialog), ['window']);
+  assert.deepEqual(roles(treeWith(['other', '', box], ...buttons(2))), ['tab-bar'], 'the same view in the page');
+
+  const own = treeWith(['other', '', box], ['other', '', box, 2], ...buttons(3));
+  delete own.nodes[2]!.parentIndex;
+  assert.deepEqual(roles(own), ['window', 'tab-bar'], 'a window can have a tab bar of its own');
 });
 
 test('ios: a partly open sheet can have a bar for its first view', () => {

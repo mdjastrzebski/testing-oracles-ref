@@ -56,7 +56,8 @@ The types are in [`tree.ts`](src/ui-tree/tree.ts). Everything in them is
 - **`rect` is the whole element,** also where it is out of view, in points, dp or
   CSS px from the top left of the screen. When a source only gives the part in
   view, `clippedEdges` lists the edges that are not real. With no size, the
-  element is completely past that edge.
+  element is completely past that edge. With a size, `off-screen` says how much
+  is showing, as nobody knows how far it goes on.
 - **Edges are physical.** `left` stays left in a right-to-left language.
 - **A missing state is false.** Any other fact that is missing is unknown, and
   never a pass.
@@ -68,7 +69,8 @@ The types are in [`tree.ts`](src/ui-tree/tree.ts). Everything in them is
 - **A second window of the app is a `window`,** such as a dialog or a popup.
   Put it under the root, after the page it lies over. The header,
   the scroll views and the edges of the page do not count for it. `overlap` does
-  compare it with the page, unless `coveredBy` says that the page is covered.
+  compare it with the page, but only where the element of the page has no
+  `coveredBy`: with a list, the source knows what lies there, also when it is empty.
 
 `validateTree` refuses anything else, also a field it does not know, and names
 the node: `root.children[2].rect`.
@@ -114,8 +116,9 @@ export const myAdapter: UiAdapter = {
    out, or it looks like a pass.
 3. Set `scrolledSinceFocus` if the source knows it. Without it, `under-keyboard`
    is not checked.
-4. Write nothing. The core checks the records and saves them in the run's
-   `ui-tree/`, one file for each test attempt.
+4. Write nothing. The core checks the records. A check does not save them either:
+   `writeTrees` does, in the run's `ui-tree/`, one file for each test attempt.
+   Only the `translate` command calls it.
 5. Add it to [`adapters.ts`](../cli/src/adapters.ts) in the CLI, which picks it by
    `source`. Or pass it to `checkRun` yourself.
 
@@ -131,4 +134,5 @@ bun run test   # here
 
 The tests use small UI trees that are written by hand. `treeOf` draws a layout for
 one check, and `tests/screens.ts` has the shop's screens for the specs: a test
-breaks one thing there and expects one finding.
+breaks one thing there and expects one finding. `tests/contract.test.ts` has what an
+adapter may say and agent-device can't, such as a cut at the left or the bottom.

@@ -25,14 +25,19 @@ const insideScreen: Rule = {
         edge && (isEmpty(box) || (edge.past ?? Infinity) > limit || edge.past! >= size) ? edge : undefined;
       const [side, below] = [over(seen.offScreen, box.width), over(seen.offBottom, box.height)];
       if (!side && !below) return [];
-      const edges = [...(side?.past === undefined ? [] : [`${points(side.past)} past the side`]), ...(below ? [`${points(below.past)} past the bottom`] : [])];
-      const message = edges.length
-        ? `${isEmpty(box) ? 'starts' : 'runs'} ${edges.join(' and ')} of the screen`
-        : `is cut off at the side of the screen, with ${points(box.width)} showing`;
+      const showing = isEmpty(box) ? {} : { ...(side && side.past === undefined ? { width: box.width } : {}), ...(below && below.past === undefined ? { height: box.height } : {}) };
+      const past = [...(side?.past === undefined ? [] : [`${points(side.past)} past the side`]), ...(below?.past === undefined ? [] : [`${points(below.past)} past the bottom`])];
+      const cut = [...(showing.width === undefined ? [] : ['the side']), ...(showing.height === undefined ? [] : ['the bottom'])];
+      const size = [showing.width, showing.height].filter((value) => value !== undefined);
+      const message = [
+        ...(past.length ? [`${isEmpty(box) ? 'starts' : 'runs'} ${past.join(' and ')} of the screen`] : []),
+        ...(cut.length ? [`is cut off at ${cut.join(' and ')}${past.length ? '' : ' of the screen'}, with ${size.length > 1 ? `${tenth(size[0]!)} × ` : ''}${points(size.at(-1)!)} showing`] : []),
+      ].join(' and ');
       const data: FindingData = {
         ...(side?.past === undefined ? {} : { past: tenth(side.past) }),
-        ...(below ? { below: tenth(below.past) } : {}),
-        ...(isEmpty(box) ? { showing: 0 } : side && side.past === undefined ? { showing: tenth(box.width) } : {}),
+        ...(below?.past === undefined ? {} : { below: tenth(below.past) }),
+        ...(isEmpty(box) ? { showing: 0 } : showing.width === undefined ? {} : { showing: tenth(showing.width) }),
+        ...(showing.height === undefined ? {} : { showingHeight: tenth(showing.height) }),
       };
       return [{ rule: 'off-screen', elements: { [nameOf(element)]: box }, message: `${nameOf(element)} ${message}`, data }];
     }),
@@ -50,8 +55,9 @@ const noOverlap: Rule = {
         // Titles in two navigation bars are on two screens: a modal sheet and the page behind it.
         const [barA, barB] = [barOf(a), barOf(b)];
         if (barA && barB && barA !== barB) return [];
-        // A window lies over the page on purpose. Without word from the source, it may be one that should not cover this.
-        if (a.coveredBy?.length && windowOf(a) !== windowOf(b)) return [];
+        // A window lies over the page on purpose. When the source knows what lies on the page, the window either covers this,
+        // as it may, or it does not. Without word from the source, it may be one that should not cover this.
+        if (a.coveredBy && windowOf(a) !== windowOf(b)) return [];
         if (isBadgeOn(a, b) || isBadgeOn(b, a)) return [];
         return [{
           rule: 'overlap',

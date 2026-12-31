@@ -15,7 +15,7 @@ Three lists are elsewhere, next to what they are about:
 |---|---|---|
 | `UiTree.drawOrder` describes one habit of iOS: what is in the top-left corner of a view can be listed before the view. | The agent-device adapter sets `approximate`, and the core then also looks at what comes before a view. | Find a form that is not about iOS when another source has an order that is not exact, or make the adapter sort the nodes. Moving only those in the corner let a picture cover texts of the page, and `text-fit` then skipped them without a word. |
 | agent-device does not say what lies on top of an element. | The core estimates it from the boxes and their order, except under a system sheet. | Set `coveredBy` in the adapter when agent-device can tell. |
-| `overlap` compares a dialog with the page behind it when the source does not say that the dialog covers it. | It can report a dialog that lies over a button on purpose. | Decide if two windows should be compared at all. |
+| `overlap` compares a dialog with the page behind it when the source does not say what lies on the page (no `coveredBy`). | It can report a dialog that lies over a button on purpose. | Decide if two windows should be compared at all. |
 | `$system.header` and `$system.tab-bar` in a spec are the first ones on the screen, whatever window they are in. | A spec about a dialog with its own header can get the header of the page. | Look for them in the window of the other elements of the rule. |
 | Without a saved text size, the core works out the size on iOS from the heights of the texts. | With many texts cut off, it can pick the wrong size and miss them. | Drop this with the last runs from before the size was saved. |
 

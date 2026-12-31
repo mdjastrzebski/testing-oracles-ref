@@ -50,6 +50,12 @@ test('a box that is cut at the left side of the screen is the mirror of one at t
   assert.deepEqual(seen(tree, 'size-45'), { state: 'clipped', trusted: { ...ALL, left: false, right: false }, cause: 'the screen', offScreen: { past: 21 } });
 });
 
+test('a box that is cut at the bottom of the screen goes on below it, by an unknown length', () => {
+  const tree = treeOf([['button', 'Pay', [16, 834, 100, 40], 0, 'pay', { clippedEdges: ['bottom'] }], ['button', 'Help', [16, 884, 100, 0], 0, 'help', { clippedEdges: ['bottom'] }]]);
+  assert.deepEqual(seen(tree, 'pay'), { state: 'clipped', trusted: { ...ALL, bottom: false }, cause: 'the screen', offBottom: {} });
+  assert.deepEqual(seen(tree, 'help'), { state: 'clipped', trusted: { ...ALL, top: false, bottom: false }, cause: 'the screen', offBottom: { past: 10 } });
+});
+
 test('a box is cut by a sideways scroll view only where that view ends', () => {
   const cause = (x: number) => seen(treeOf([['group', '', [0, 100, 300, 36], 0, 'row', { scroll: { axis: 'horizontal' } }], ['button', 'Shoes', [x, 100, 60, 36], 1, 'chip', { clippedEdges: ['right'] }]]), 'chip').cause;
   assert.equal(cause(240), 'scroll view row');

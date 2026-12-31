@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { checkRun, readTrees, translateRun, type AdapterOptions, type RawRun, type UiAdapter, type UiRecord } from '../src/index.ts';
-import { writeTrees } from '../src/run/index.ts';
+import { checkRun, readTrees, translateRun, writeTrees, type AdapterOptions, type RawRun, type UiAdapter, type UiRecord } from '../src/index.ts';
 import { adapterOf, design, treeOf } from './helpers.ts';
 
 /** Gives an empty run with the attempts `a` and `b` to a test. */
@@ -72,8 +71,8 @@ test('an adapter for another source is an error, and a run without a source is f
     assert.ok(!existsSync(join(dir, 'ui-tree')));
   }, { source: 'browser' });
   withRun((dir) => {
-    translateRun(dir, adapterOf(records));
-    assert.equal(readTrees(dir).records.length, 1);
+    assert.deepEqual(translateRun(dir, adapterOf(records)).records, records);
+    assert.ok(!existsSync(join(dir, 'ui-tree')), 'saving them is up to the caller');
   }, { source: undefined });
 });
 
@@ -88,7 +87,7 @@ for (const [what, record, message] of [
   ['a scrolledSinceFocus that is no boolean', { ...at('a', 0), tree, scrolledSinceFocus: 1 }, /scrolledSinceFocus must be true or false/],
   ['a field it does not know', { ...at('a', 0), tree, scrolled: true }, /does not know "scrolled"/],
 ] as const) {
-  test(`a record with ${what} is an error that names the adapter, and nothing is saved`, () => {
+  test(`a record with ${what} is an error that names the adapter`, () => {
     const records = [{ ...at('b', 0), tree }, record] as UiRecord[];
     withRun((dir) => {
       assert.throws(() => checkRun(dir, adapterOf(records), { design }), (error: Error) => {
@@ -103,7 +102,7 @@ for (const [what, record, message] of [
 
 test('a file of trees that was changed by hand is checked too', () => {
   withRun((dir) => {
-    translateRun(dir, adapterOf([{ ...at('a', 0), tree }]));
+    writeTrees(dir, [{ ...at('a', 0), tree }]);
     writeFileSync(join(dir, 'ui-tree', 'a.jsonl'), JSON.stringify({ ...at('a', 0), version: 9, tree }));
     assert.throws(() => readTrees(dir), /a\.jsonl:1: attempt "a", step 0: UI tree version 9, expected 1/);
   });

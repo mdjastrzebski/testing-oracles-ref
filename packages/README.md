@@ -52,9 +52,9 @@ adds it to the summary of each run, and to the pull request as a comment:
 bun run --silent layout detection <run with bugs> <run without> > report.md
 ```
 
-`translate` only does the first step, and writes the UI trees of a run to its
-`ui-tree/`, to look at what the checks read. Every command that checks a run
-translates it first, so a better adapter can be tried on old runs:
+`translate` saves the UI trees of a run in its `ui-tree/`, to look at what the
+checks see. No check needs that: each one translates the run again, so a better
+adapter can be tried on old runs, and leaves `ui-tree/` alone:
 
 ```bash
 bun run layout translate .e2e/layout/my-run

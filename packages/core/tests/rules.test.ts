@@ -154,9 +154,10 @@ test('the tab bar of the page says nothing about a dialog over it', () => {
   assert.deepEqual(found(['tab-bar', '', [0, 791, 402, 83]], ['scroll-area', '', [0, 300, 402, 574]], ['text', 'A long text that does not fit', [16, 820, 60, 20], 2, 'note']), [], 'covered in the page itself');
 });
 
-test('overlap takes the word of the source that a dialog covers the page', () => {
+test('overlap takes the word of the source on whether a dialog covers the page', () => {
   const overlaps = (more: Partial<UiNode>) => drawn(['button', 'Pay', [16, 400, 370, 48], 0, 'pay', more], ['window', '', [0, 300, 402, 300]], ['button', 'OK', [16, 400, 370, 48], 2, 'ok']);
   assert.deepEqual(overlaps({ coveredBy: ['ok'] }), []);
+  assert.deepEqual(overlaps({ coveredBy: [] }), [], 'nor is there one when nothing lies on the page');
   assert.deepEqual(overlaps({}), ['overlap: pay, ok'], 'when the source does not know');
   assert.deepEqual(drawn(['button', 'Pay', [16, 400, 370, 48], 0, 'pay', { coveredBy: ['ok'] }], ['button', 'OK', [16, 400, 370, 48], 0, 'ok']), ['overlap: pay, ok'], 'on the page itself it is a bug');
 });

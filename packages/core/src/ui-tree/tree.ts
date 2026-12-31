@@ -9,7 +9,8 @@ export interface UiTree {
   readonly platform: Platform;
   /**
    * How far the order of the nodes is the draw order. `approximate`: what starts in the top-left corner of a view can
-   * come before the view, though it is drawn on it. Missing is `exact`.
+   * come before the view, though it is drawn on it. Missing is `exact`. Provisional: it describes the one source that
+   * needs it, and another may need something more general.
    */
   readonly drawOrder?: DrawOrder;
   /** Its rect is the screen. */

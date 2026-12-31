@@ -10,8 +10,9 @@ today, and today's layout can be wrong. So a run tells you what to ask, and neve
 proves that a rule is right. The code of the screen can have the same mistake.
 
 The format, with all checks, is in [`layout-format.md`](../../../../docs/layout-format.md).
-Read it first. Run all commands in the folder with the layout files: the one with
-`design.yaml` or `specs/`.
+Read it first. Run all commands in the folder with the layout files, the one with
+`design.yaml` or `specs/`, or with the app's own script if it has one, such as
+`bun run layout check <run>`.
 
 ## 1. Get a saved run
 

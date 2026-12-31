@@ -4,7 +4,7 @@ Regular end-to-end tests for `apps/shop`, written with
 [e2e](https://github.com/e2e-inc/e2e) and exact locators only (no agent
 steps, no model, no API key). They check what a typical shop team checks:
 the outcome of each user journey. They deliberately do **not** check
-layout; that is the job of the [layout oracle](../packages/README.md). What it knows of
+layout; that is the job of the [layout oracle](../../../packages/README.md). What it knows of
 the shop is in `layout/`.
 
 ## Run
@@ -17,12 +17,12 @@ bun run ios:release   # build, and install on the first simulator
 bun run ios:install   # boot every simulator in devices.json and install there
 ```
 
-Then, from `e2e/`:
+Then, from `apps/shop/`:
 
 ```bash
-bun run doctor        # check the setup
-bun run test          # every test, one worker per simulator
-bun run test:p0       # one priority tier: test:p0, test:p1, test:p2
+bun run e2e:doctor    # check the setup
+bun run e2e           # every test, one worker per simulator
+bun run e2e --tag p0  # one priority tier: p0, p1 or p2
 ```
 
 `E2E_DEVICE=<name or UDID>` (or a comma-separated list) runs on other
@@ -31,7 +31,7 @@ on each other and any test can run on any simulator. The two screen sizes are
 on purpose: a helper that only works at one size fails on the other.
 
 On Android, build and install the Release app on a booted emulator, then run
-`bun run test:android --workers 1`. Give an emulator a few minutes after it
+`bun run e2e:android --workers 1`. Give an emulator a few minutes after it
 starts, and don't run other emulators next to it: on a busy machine, opening
 the app can take longer than the tests allow.
 
@@ -40,11 +40,11 @@ the app can take longer than the tests allow.
 `.github/workflows/ci.yml` runs on every pull request and on `main`. It builds
 the Android Release app, then runs the whole suite twice, each time on a new
 Pixel 7 emulator (Android 16, API 36), with no retries: once with every
-[planted bug](../docs/bugs.md) on, and once without bugs. iOS is only covered by
+[planted bug](../../../docs/bugs.md) on, and once without bugs. iOS is only covered by
 local runs. The runners are slower than a Mac, so the config allows more time there.
 
 Both runs save their screens, and the `report` job has the
-[layout oracle](../packages/README.md) check them. The run's summary page on
+[layout oracle](../../../packages/README.md) check them. The run's summary page on
 GitHub then shows three things:
 
 - **Business scenarios:** the tests that passed with the bugs on.
@@ -65,7 +65,7 @@ logs, the device log and a CPU and memory log, as `e2e-results-…`.
 ## Priorities
 
 Every test is tagged `p0`, `p1` or `p2` and starts its title with the same
-marker. `e2e run --tag p0` selects a tier.
+marker. `bun run e2e --tag p0` selects a tier.
 
 | Tier | Meaning |
 |---|---|
@@ -110,7 +110,7 @@ marker. `e2e run --tag p0` selects a tier.
 
 ## Test data
 
-The app's mock backend is deterministic; see [SPEC.md](../SPEC.md#app).
+The app's mock backend is deterministic; see [SPEC.md](../../../SPEC.md#app).
 Tests act like users: a failing payment uses a test card that the payment
 provider declines (`4000 0000 0000 0002`), a successful one uses
 `4242 4242 4242 4242`. Seeded accounts (`alex.morgan@example.com`,

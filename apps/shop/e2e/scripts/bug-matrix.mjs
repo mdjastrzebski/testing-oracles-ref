@@ -2,9 +2,9 @@
 // E2E_DEVICE), and prints which bugs keep the tests green. Simulators run in
 // parallel, but each runs every bug itself: layout depends on screen size.
 //
-//   node scripts/bug-matrix.mjs                  only the tests in bugs.json
-//   node scripts/bug-matrix.mjs --all            the whole suite per bug
-//   node scripts/bug-matrix.mjs id1 none         some bugs; "none" = no bug,
+//   node e2e/scripts/bug-matrix.mjs                  only the tests in bugs.json
+//   node e2e/scripts/bug-matrix.mjs --all            the whole suite per bug
+//   node e2e/scripts/bug-matrix.mjs id1 none         some bugs; "none" = no bug,
 //                                                with the tests of the others
 //   --record <dir>                               save a video of each run
 //   --layout <dir>                               save the layout of each run's
@@ -18,10 +18,10 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: { all: { type: 'boolean' }, record: { type: 'string' }, layout: { type: 'string' } },
 });
-const root = new URL('..', import.meta.url).pathname;
+const root = new URL('../..', import.meta.url).pathname;
 const json = (file) => JSON.parse(readFileSync(join(root, file), 'utf8'));
-const reachedBy = json('bugs.json');
-const devices = process.env.E2E_DEVICE?.split(',') ?? json('devices.json').ios.map((d) => d.udid);
+const reachedBy = json('e2e/bugs.json');
+const devices = process.env.E2E_DEVICE?.split(',') ?? json('e2e/devices.json').ios.map((d) => d.udid);
 const bugs = positionals.length ? positionals : Object.keys(reachedBy);
 for (const bug of bugs) if (bug !== 'none' && !reachedBy[bug]) throw new Error(`Unknown bug: ${bug}`);
 if (values.record) mkdirSync(values.record, { recursive: true });

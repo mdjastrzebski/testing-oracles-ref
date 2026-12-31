@@ -92,7 +92,7 @@ files, its automatic checks find 18 of the bugs on iOS and 15 on Android.
 You need macOS with Xcode, an iOS simulator, [bun](https://bun.sh) and
 Node 22 or newer.
 
-The simulators in [`e2e/devices.json`](e2e/devices.json) exist only on our
+The simulators in [`apps/shop/e2e/devices.json`](apps/shop/e2e/devices.json) exist only on our
 machine. Find the UDID of yours with `xcrun simctl list devices`, and set it
 first:
 
@@ -111,8 +111,8 @@ export E2E_DEVICE=<your simulator's UDID>
 2. Run one test with a planted bug, and save the screens it visits:
 
    ```bash
-   cd e2e
-   bun run bugs cart-row-overflow --layout .e2e/layout/demo
+   cd apps/shop
+   bun run e2e:bugs cart-row-overflow --layout .e2e/layout/demo
    ```
 
    The test is green.
@@ -120,8 +120,7 @@ export E2E_DEVICE=<your simulator's UDID>
 3. Ask the oracle about the same screens:
 
    ```bash
-   cd layout
-   bun run check ../.e2e/layout/demo/*
+   bun run layout check .e2e/layout/demo/*
    ```
 
    The Remove button is in the report.
@@ -133,9 +132,9 @@ Swap `cart-row-overflow` for any other bug in the [catalog](docs/bugs.md).
 | Folder | What is in it |
 |---|---|
 | [`apps/shop`](apps/shop/README.md) | The shop app, its launch arguments and a map of its screens |
-| [`e2e`](e2e/README.md) | The tests, how to run them on iOS and Android, and CI |
+| [`apps/shop/e2e`](apps/shop/e2e/README.md) | The tests, how to run them on iOS and Android, and CI |
 | [`packages`](packages/README.md) | The packages of the layout oracle, and its reference |
-| [`e2e/layout`](packages/README.md#the-files-of-an-app) | What the oracle knows of the shop: its specs, design and waivers |
+| [`apps/shop/e2e/layout`](packages/README.md#the-files-of-an-app) | What the oracle knows of the shop: its specs, design and waivers |
 | [`docs/checks.md`](docs/checks.md) | What is checked automatically, what needs a spec, and how to adjust it |
 | [`docs/bugs.md`](docs/bugs.md) | The planted bugs and how to switch each one on |
 | [`SPEC.md`](SPEC.md) | The original plan, and the details of the mock backend |

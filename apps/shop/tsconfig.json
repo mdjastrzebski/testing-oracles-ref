@@ -17,6 +17,6 @@
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
   ],
-  // Node scripts, run with node's own TypeScript support, outside the app.
-  "exclude": ["node_modules", "scripts"]
+  // Node scripts and the e2e tests, run with node's own TypeScript support, outside the app.
+  "exclude": ["node_modules", "scripts", "e2e", "e2e.config.ts"]
 }

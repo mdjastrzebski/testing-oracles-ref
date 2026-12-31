@@ -6,7 +6,7 @@ import { textFit } from '../src/layout/rules/text-fit.ts';
 import { classifyElements, toScreen, WHOLE, type Element, type Screen } from '../src/layout/screen.ts';
 import { appliesTo, specRules } from '../src/layout/spec-rules.ts';
 import { loadSpecs } from '../src/layout/spec.ts';
-import type { Rect, UiTree } from '../src/ui-tree/index.ts';
+import type { Rect, UiRole, UiTree } from '../src/ui-tree/index.ts';
 import { design, screenOf, SHOP, treeOf, type Shown } from './helpers.ts';
 import { cart, catalog, product, SCREENS } from './screens.ts';
 
@@ -136,6 +136,22 @@ const sizes: Shown[] = [
 
 test('android: controls past the side of the screen, cut or completely hidden', () => {
   assert.deepEqual(drawn(...sizes), ['off-screen: size-44', 'off-screen: size-45']);
+});
+
+test('controls past the left side of the screen, cut or completely hidden', () => {
+  assert.deepEqual(drawn(
+    ['button', '43', [44, 300, 48, 36], 0, 'size-43'],
+    ['button', '44', [0, 300, 36, 36], 0, 'size-44', { clippedEdges: ['left'] }],
+    ['button', '45', [-20, 300, 0, 36], 0, 'size-45', { clippedEdges: ['left'] }],
+  ), ['off-screen: size-44', 'off-screen: size-45']);
+});
+
+test('the tab bar of the page says nothing about a dialog over it', () => {
+  const found = (...shown: Shown[]) => findings(screenOf(treeOf(shown)));
+  const dialog = (bar: UiRole): Shown[] => [[bar, '', [0, 791, 402, 83]], ['window', '', [0, 300, 402, 574]], ['scroll-area', '', [0, 300, 402, 574], 2], ['text', 'A long text that does not fit', [16, 820, 60, 20], 3, 'note']];
+  assert.deepEqual(found(...dialog('group')), ['text-fit: note']);
+  assert.deepEqual(found(...dialog('tab-bar')), ['text-fit: note']);
+  assert.deepEqual(found(['tab-bar', '', [0, 791, 402, 83]], ['scroll-area', '', [0, 300, 402, 574]], ['text', 'A long text that does not fit', [16, 820, 60, 20], 2, 'note']), [], 'covered in the page itself');
 });
 
 test('android: a control that starts exactly at the side of the screen is out of view', () => {

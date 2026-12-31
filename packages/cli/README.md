@@ -5,9 +5,9 @@ knows both the checks and the adapters: `src/adapters.ts` lists the adapters, an
 picks one by the `source` in the run's `run.json`. A run from before there was a
 `source` is from agent-device.
 
-Run the commands in the folder with the app's own files, as the scripts in
-[`e2e/layout`](../../e2e/layout/package.json) do. Options name files that are somewhere
-else:
+The commands look for the app's own files in the current folder. Options name
+files that are somewhere else, as the `layout` script of the
+[shop](../../apps/shop/package.json) does:
 
 | Option | Default |
 |---|---|
@@ -19,7 +19,7 @@ else:
 Without a design or specs the automatic checks still run, and the CLI says what is
 missing. A file that an option names has to be there.
 
-`bun run check` without a run lists all commands.
+`bun run layout check` without a run lists all commands.
 
 ## Skills for a coding agent
 

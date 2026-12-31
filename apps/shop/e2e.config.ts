@@ -2,8 +2,8 @@ import type { E2EConfig } from 'e2e';
 import { mobile } from '@e2e-dev/mobile';
 import { layoutOracleReporter, withLayoutOracle } from '@layout-oracle/adapter-agent-device/capture';
 
-import pool from './devices.json' with { type: 'json' };
-import { launchArguments } from './launch-arguments.ts';
+import pool from './e2e/devices.json' with { type: 'json' };
+import { launchArguments } from './e2e/launch-arguments.ts';
 
 // GitHub's runners take several times longer than a Mac to launch the
 // app, read a screen or finish a transition.
@@ -31,6 +31,7 @@ const layoutDir = process.env.E2E_LAYOUT_DIR;
 const observed = <E extends object>(engine: E) => (layoutDir ? withLayoutOracle(engine, layoutDir) : engine);
 
 export default {
+  tests: ['e2e/tests/**/*.e2e.ts'],
   targets: [
     {
       name: 'ios',

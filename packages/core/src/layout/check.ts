@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { readTrees, translateRun, UI_TREE_VERSION, type AdapterOptions, type RunInfo, type UiAdapter, type UiRecord } from '../run/index.ts';
+import { translateRun, UI_TREE_VERSION, type AdapterOptions, type RunInfo, type UiAdapter, type UiRecord } from '../run/index.ts';
 import { validateTree, type UiTree } from '../ui-tree/index.ts';
 import { automaticChecks } from './rules/automatic.ts';
 import { fingerprint, type Finding, type FindingData, type Result, type Rule } from './rules/rule.ts';
@@ -77,8 +77,7 @@ export interface TreeReport {
  */
 export function checkRun(dir: string, adapter: UiAdapter, { design = NO_DESIGN, specs = [], appName = design.iosAppLabel }: CheckOptions & AdapterOptions = {}): RunReport {
   // Always again, so a change to the adapter never meets old trees.
-  translateRun(dir, adapter, appName === undefined ? {} : { appName });
-  const { info, records } = readTrees(dir);
+  const { info, records } = translateRun(dir, adapter, appName === undefined ? {} : { appName });
   return checkRecords(info, records, specs, design, (screenshot) => join(dir, screenshot)).report;
 }
 

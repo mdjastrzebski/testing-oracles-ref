@@ -29,22 +29,21 @@ now.
 ## The files of an app
 
 What the oracle knows of an app is not in the packages. The shop has it next to
-its tests, in `e2e/layout/`: `specs/`, `design.yaml`, `tokens.json`, `fonts/`,
-`waivers.yaml` and `planted.yaml`. The `package.json` there only has the scripts
-below, which start the CLI in that folder. This page names these files without
-the folder.
+its tests, in `apps/shop/e2e/layout/`: `specs/`, `design.yaml`, `tokens.json`,
+`fonts/`, `waivers.yaml` and `planted.yaml`. The shop's `layout` script starts the
+CLI with these files. This page names them without the folder.
 
 ## Use
 
-From `e2e/`, save the screens of a run. From `e2e/layout/`, check them, as often
-as you like and without a simulator:
+In `apps/shop/`, save the screens of a run. Then check them, as often as you like
+and without a simulator:
 
 ```bash
-E2E_LAYOUT_DIR=.e2e/layout/my-run bun run test:android --workers 1   # in e2e/, or `bun run test` for iOS
-bun run check ../.e2e/layout/my-run                             # in e2e/layout/
+E2E_LAYOUT_DIR=.e2e/layout/my-run bun run e2e:android --workers 1   # or `bun run e2e` for iOS
+bun run layout check .e2e/layout/my-run
 
-bun run bugs none cart-row-overflow --layout .e2e/layout/bugs   # in e2e/
-bun run score ../.e2e/layout/bugs/*                             # in e2e/layout/
+bun run e2e:bugs none cart-row-overflow --layout .e2e/layout/bugs
+bun run layout score .e2e/layout/bugs/*
 ```
 
 `detection` compares a run with planted bugs to one without, and writes a
@@ -52,7 +51,7 @@ Markdown page with the tests, the bugs that were found and the false alarms. CI
 adds it to the summary of each run, and to the pull request as a comment:
 
 ```bash
-bun run --silent detection <run with bugs> <run without> > report.md
+bun run --silent layout detection <run with bugs> <run without> > report.md
 ```
 
 `translate` only does the first step, and writes the UI trees of a run to its
@@ -60,7 +59,7 @@ bun run --silent detection <run with bugs> <run without> > report.md
 translates it first, so a better adapter can be tried on old runs:
 
 ```bash
-bun run translate ../.e2e/layout/my-run
+bun run layout translate .e2e/layout/my-run
 ```
 
 `planted.yaml` says which finding proves each bug. Any other finding doesn't
@@ -70,7 +69,7 @@ was missed or there is a false alarm.
 `report` writes the tests and the findings of one run as a Markdown page:
 
 ```bash
-bun run --silent report ../.e2e/layout/my-run > report.md
+bun run --silent layout report .e2e/layout/my-run > report.md
 ```
 
 In the report, findings of one rule on elements that differ only in a number or
@@ -85,7 +84,7 @@ passes.
 
 ### Waivers
 
-A finding the team accepts for now goes in [`waivers.yaml`](../e2e/layout/waivers.yaml):
+A finding the team accepts for now goes in [`waivers.yaml`](../apps/shop/e2e/layout/waivers.yaml):
 
 ```yaml
 - rule: cart/summary-column       # or one check of it: "cart/summary-column (gap)"
@@ -244,7 +243,7 @@ format](../docs/layout-format.md) explains how to read and write them.
 Check them without a run or a simulator:
 
 ```bash
-bun run validate
+bun run layout validate
 ```
 
 The screenshot shows whether the screen is in light or dark mode, so a rule
@@ -301,7 +300,7 @@ agent-device. There is one for each type so far, and they are not a baseline: th
 app is never compared with them.
 
 ```bash
-bun run sample <run> "full cart" 18 android-cart
+bun run layout sample <run> "full cart" 18 android-cart
 ```
 
 In the root of the repo, `bun run test` runs the tests of all packages. Those of

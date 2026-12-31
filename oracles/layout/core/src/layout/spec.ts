@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parse } from 'yaml';
 
-import type { Design } from './design.ts';
+import { NO_DESIGN, type Design } from './design.ts';
 import { automaticChecks } from './rules/automatic.ts';
 import { EDGES_OF, edges, same, type AlignEdge, type Arrangement, type Gap } from './rules/relations.ts';
 
@@ -88,7 +88,7 @@ export interface Spec {
 
 export const isRepeated = ({ testId }: Declared) => testId.includes('{key}');
 
-export function loadSpecs(dir: string, design: Design): Spec[] {
+export function loadSpecs(dir: string, design: Design = NO_DESIGN): Spec[] {
   const specs = specFiles(dir).map((file) => parseSpec(readFileSync(join(dir, file), 'utf8'), basename(file), design));
   const twice = specs.find(({ name }, i) => specs.findIndex((other) => other.name === name) !== i);
   if (twice) throw new Error(`two spec files have the name "${twice.name}"`);
@@ -107,7 +107,7 @@ type Fields = Record<string, unknown>;
 const isRecord = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Parses a spec and refuses anything it does not know, so a typo is an error and not a rule that never runs. */
-export function parseSpec(text: string, file: string, design: Design): Spec {
+export function parseSpec(text: string, file: string, design: Design = NO_DESIGN): Spec {
   const failIn = (where: string) => (message: string): never => {
     throw new Error(`${file}: ${where}${message}`);
   };
@@ -247,7 +247,7 @@ function ratio(value: unknown, fail: (message: string) => never): number {
 
 function lengthOf(length: unknown, what: string, design: Design, fail: (message: string) => never): number {
   if (typeof length === 'number' && Number.isFinite(length) && length >= 0) return length;
-  if (typeof length === 'string') return (Object.hasOwn(design.sizes, length) ? design.sizes[length] : undefined) ?? fail(`the design has no size "${length}", only ${Object.keys(design.sizes).join(', ')}`);
+  if (typeof length === 'string') return (Object.hasOwn(design.sizes, length) ? design.sizes[length] : undefined) ?? fail(`the design has no size "${length}"${Object.keys(design.sizes).length ? `, only ${Object.keys(design.sizes).join(', ')}` : ', as it has no size tokens at all'}`);
   return fail(`${what} must be a number of points or a size such as space.sm`);
 }
 
@@ -316,6 +316,7 @@ function parseRule(
       Object.entries(states).map(([state, token]) => {
         if (typeof token !== 'string' || !token.startsWith('color.')) return fail(`${what} must be a colour such as color.primary, got ${JSON.stringify(token)}`);
         const name = token.slice('color.'.length);
+        if (!Object.keys(design.colors).length) fail(`the design has no colour "${name}", as it has no colour tokens at all`);
         for (const [scheme, colors] of Object.entries(design.colors)) if (!Object.hasOwn(colors, name)) fail(`${scheme} has no colour "${name}"`);
         return [state, name];
       }),

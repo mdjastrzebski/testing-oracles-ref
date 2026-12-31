@@ -31,7 +31,7 @@ const tree: UiTree = {
     ],
   },
 };
-const { findings, notChecked } = checkTree(tree, { design: await loadDesign('design.yaml') });
+const { findings, notChecked } = checkTree(tree, { design: await loadDesign('design.yaml') }); // or without a design
 // findings: touch-target, as item-remove is 20 × 20
 ```
 

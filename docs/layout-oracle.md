@@ -197,7 +197,11 @@ your app has e2e mobile tests. Its packages, `core`, `adapter-agent-device` and
 
 1. Wrap the engine and add the reporter, as in
    [`e2e.config.ts`](../e2e/e2e.config.ts).
-2. Write your design tokens to `tokens.json` in the W3C Design Tokens format,
+2. Optional: describe your design, for the check on cut-off text and for the
+   tokens in spec files. The other automatic checks run without it. A coding agent
+   can do this step with the [`create-layout-design`
+   skill](../oracles/layout/cli/skills/create-layout-design/SKILL.md). By hand,
+   write your design tokens to `tokens.json` in the W3C Design Tokens format,
    with a script like the shop's
    [`export-tokens.ts`](../apps/shop/scripts/export-tokens.ts): colours for
    each scheme, lengths, and text styles. Commit the file, and have CI run the

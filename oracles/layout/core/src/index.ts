@@ -11,7 +11,7 @@ export {
 
 /** The checks, and what they need: the design of the app, its specs and its waivers. */
 export { checkRun, checkTree, type CheckOptions, type ReportedFinding, type RunReport, type TreeReport } from './layout/check.ts';
-export { loadDesign, type Design } from './layout/design.ts';
+export { loadDesign, NO_DESIGN, type Design } from './layout/design.ts';
 export { automaticChecks } from './layout/rules/automatic.ts';
 export { type Finding, type FindingData } from './layout/rules/rule.ts';
 export { specRules } from './layout/spec-rules.ts';

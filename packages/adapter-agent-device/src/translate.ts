@@ -219,11 +219,12 @@ function stateOf({ enabled, selected, checked, focused }: RawNode): UiState | un
 
 const kindOf = (node: RawNode) => node.kind ?? 'other';
 
-/** Neither platform names its tab bar, so this looks for a full-width group of buttons at the bottom edge. */
+/** Neither platform names its tab bar, so this looks for a full-width group of buttons at the bottom edge. A dialog there is a window, not a bar. */
 const findTabBar = (items: Item[], screen: Rect): Item | undefined =>
   items.find(
-    ({ kind, node: { rect, children } }) =>
+    ({ kind, node: { role, rect, children } }) =>
       kind === 'other' &&
+      role !== 'window' &&
       rect.y > screen.height * 0.75 &&
       bottom(rect) >= screen.height - 1 &&
       rect.width >= screen.width - 1 &&

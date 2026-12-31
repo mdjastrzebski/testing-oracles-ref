@@ -26,6 +26,7 @@ test('check translates again, so it never uses old trees', () => {
     cli(['check', dir]);
     assert.equal(reportOf(dir).screens, 1);
     assert.ok(reportOf(dir).findings.length);
+    assert.equal(readFileSync(join(dir, 'ui-tree', 'a.jsonl'), 'utf8'), 'an old translation', 'and leaves them alone');
   });
 });
 

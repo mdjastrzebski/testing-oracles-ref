@@ -91,7 +91,7 @@ export function validateRecord(value: unknown, { tests }: RunInfo): asserts valu
   }
 }
 
-/** Replaces the UI trees of a run. */
+/** Saves the UI trees of a run in its directory, to look at. Those of an earlier translation go. No check reads them. */
 export function writeTrees(dir: string, records: readonly UiRecord[]) {
   const trees = join(dir, TREES_DIR);
   rmSync(trees, { recursive: true, force: true });

@@ -6,7 +6,7 @@ export {
 
 /** Runs on disk, and the contract of the adapters that translate them. */
 export {
-  readRunInfo, readTrees, translateRun, TREES_DIR, UI_TREE_VERSION, type AdapterOptions, type RawRun, type RunInfo, type UiAdapter, type UiGap, type UiRecord, type UiScreen,
+  readRunInfo, readTrees, translateRun, TREES_DIR, UI_TREE_VERSION, writeTrees, type AdapterOptions, type RawRun, type RunInfo, type UiAdapter, type UiGap, type UiRecord, type UiScreen,
 } from './run/index.ts';
 
 /** The checks, and what they need: the design of the app, its specs and its waivers. */

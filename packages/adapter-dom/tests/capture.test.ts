@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { checkRun, loadDesign, loadSpecs, readRunInfo, readTrees, type UiScreen } from '@layout-oracle/core';
+import { checkRun, loadDesign, loadSpecs, readRunInfo, translateRun, type UiScreen } from '@layout-oracle/core';
 import { chromium, devices } from 'playwright';
 
 import { capturePage, startRun } from '../src/capture/capture.ts';
@@ -42,8 +42,8 @@ test('a run is saved as one line for each screen, and checked through the adapte
     assert.deepEqual([report.screens, report.gaps], [3, []]);
     const stuck = report.findings.find(({ elements }) => 'item-rice-name' in elements)!;
     assert.deepEqual([stuck.rule, stuck.step, stuck.before, stuck.seenOn.length], ['stuck-under-bar', 1, 'end', 2]);
-    // What the browser said is still there after the trees were saved and read.
-    const saved = readTrees(dir).records.map((record) => JSON.stringify(record)).join('');
+    // What the browser said is still there in the trees that the checks read.
+    const saved = translateRun(dir, domAdapter).records.map((record) => JSON.stringify(record)).join('');
     assert.ok(saved.includes('"coveredBy":[]') && saved.includes('"coveredBy":["basket-summary"]'));
   }));
 
@@ -80,7 +80,7 @@ test('the screen is as large as its picture, also on a phone with a page that is
         await on.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><body style="margin: 0"><div style="height: 2000px"></div><p data-testid="note" style="position: absolute; top: 0; left: 380px; width: 120px">Some words</p>');
         await startRun(join(dir, name), { screenshots: true }).test(shop, on, async () => {});
         assert.deepEqual(found(checkRun(join(dir, name), domAdapter, { design })).filter((one) => one.startsWith('off-screen')), ['off-screen: note'], name);
-        const [record] = readTrees(join(dir, name)).records;
+        const [record] = translateRun(join(dir, name), domAdapter).records;
         const { width, height } = (record as UiScreen).tree.root.rect;
         const png = readFileSync(join(dir, name, 't1-0.png'));
         assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [Math.round(width * scale), Math.round(height * scale)], name);

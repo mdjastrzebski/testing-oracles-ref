@@ -118,7 +118,11 @@ in the code.
 
 - No iframes, shadow DOM, canvas or pseudo-elements.
 - `stuck-under-bar` finds a bar by the order of the page, so it misses one that
-  comes before the list.
+  comes before the list. It also misses an `absolute` bar with only a text, when that
+  is not along a side of the page but of a smaller box.
+- `off-screen` misses what is completely below the screen on a page as high as the
+  screen that can't scroll (`height: 100vh; overflow: hidden`). What the screen cuts in
+  part is reported.
 - `ragged-values` compares texts with one parent, such as a `dl`. It misses a table
   whose rows are elements of their own.
 - `touch-target` also reports links in a paragraph, which are as high as a line.

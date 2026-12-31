@@ -77,5 +77,7 @@ What gives them away:
 
 ## Samples
 
-`samples/` holds a few saved screens. The [layout oracle's
+`samples/` holds a few saved screens of real phones, most of them from iOS, as CI
+runs the app only on Android. They test what a UI tree made by hand can't: that
+the adapter reads what a phone gives. The [layout oracle's
 README](../README.md#changing-it) says when to add one, and how.

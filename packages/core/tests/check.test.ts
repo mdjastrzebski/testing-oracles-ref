@@ -7,8 +7,8 @@ import { PNG } from 'pngjs';
 
 import { checkTree, loadSpecs, parseSpec, type Rect, type TreeReport, type UiNode, type UiTree } from '../src/index.ts';
 import { toScreen, whyNot } from '../src/layout/screen.ts';
-import { loadSample, sampleNames } from '../src/samples.ts';
 import { checkScreens, design, SHOP, treeOf } from './helpers.ts';
+import { SCREENS } from './screens.ts';
 
 const specs = loadSpecs(`${SHOP}specs`, design);
 const found = ({ findings }: TreeReport) => findings.map(({ rule, elements }) => `${rule}: ${Object.keys(elements).join(', ')}`);
@@ -44,14 +44,13 @@ test('a check does not change the tree', () => {
     if (typeof value === 'object' && value !== null) Object.values(Object.freeze(value)).forEach(freeze);
     return value;
   };
-  for (const name of sampleNames()) checkTree(freeze(loadSample(name).tree), { design, specs, scrolledSinceFocus: false });
+  for (const screen of Object.values(SCREENS)) checkTree(freeze(screen()), { design, specs, scrolledSinceFocus: false });
 });
 
-for (const name of sampleNames()) {
+for (const [name, screen] of [...Object.entries(SCREENS), ['a screen with findings', () => tree]] as [string, () => UiTree][]) {
   test(`${name}: checkTree and checkRun find the same`, () => {
-    const { tree, scrolledSinceFocus } = loadSample(name);
-    const run = checkScreens([{ tree, scrolledSinceFocus }], { specs });
-    const one = checkTree(tree, { design, specs, scrolledSinceFocus });
+    const run = checkScreens([{ tree: screen(), scrolledSinceFocus: false }], { specs });
+    const one = checkTree(screen(), { design, specs, scrolledSinceFocus: false });
     assert.deepEqual(one.findings, run.findings.map(({ rule, elements, message, data }) => ({ rule, elements, message, data })));
     for (const [rule, reasons] of Object.entries(run.unchecked)) for (const reason of reasons) assert.ok(one.notChecked.some((other) => other.rule === rule && other.reason === reason));
   });

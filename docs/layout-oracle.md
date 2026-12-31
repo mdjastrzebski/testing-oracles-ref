@@ -59,7 +59,7 @@ When you get a finding, it can mean one of four things:
 - **The design changed.** Update the rule in the spec file.
 - **The design wants this.** [Adjust the automatic check](checks.md#turn-off-or-adjust-an-automatic-check)
   for that screen.
-- **The oracle is wrong.** Save the screen as a sample and fix the rule. The
+- **The oracle is wrong.** Write a small test of the layout and fix the rule. The
   [reference](../packages/README.md#changing-it) shows how.
 
 ## Use it with a coding agent

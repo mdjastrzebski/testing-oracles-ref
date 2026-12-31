@@ -279,17 +279,18 @@ translates](adapter-agent-device/README.md#how-it-translates).
 | Read more from a capture | `adapter-agent-device/src/translate.ts`, or `android.ts` for what Android does differently |
 | Check another source of UI | [A new adapter](core/README.md#write-an-adapter), and `cli/src/adapters.ts` |
 
-`adapter-agent-device/samples/` holds a few saved screens for the tests, and
-`core/samples/` their UI trees. They are not a baseline: the app is never
-compared with them. Add one for every false alarm or missed bug:
+Test a check with a small UI tree that is written by hand, as in
+`core/tests/rules.test.ts`. That is also the first choice for a false alarm or a
+missed bug. When it comes from how a phone reports a screen, keep the capture of
+that screen for the adapter's tests:
 
 ```bash
 bun run sample <run> "full cart" 18 cart-full-keyboard
 ```
 
-After a change to the adapter, `bun run sample` without arguments translates them
-again. The diff shows what the change does. In the root of the repo, `bun run
-test` runs the tests of all packages.
+`cli/tests/samples.test.ts` lists what the oracle finds on each kept capture. They
+are not a baseline: the app is never compared with them. In the root of the repo,
+`bun run test` runs the tests of all packages.
 
 ## Limits
 

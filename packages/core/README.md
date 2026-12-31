@@ -129,5 +129,6 @@ and the text size.
 bun run test   # here
 ```
 
-`samples/` holds the UI trees of a few real screens. [The adapter's
-samples](../adapter-agent-device/README.md#samples) are where they come from.
+The tests use small UI trees that are written by hand. `treeOf` draws a layout for
+one check, and `tests/screens.ts` has the shop's screens for the specs: a test
+breaks one thing there and expects one finding.

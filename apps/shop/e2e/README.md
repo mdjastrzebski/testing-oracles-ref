@@ -30,6 +30,11 @@ simulators. Each test starts with `context.storage.clear()`, so tests never depe
 on each other and any test can run on any simulator. The two screen sizes are
 on purpose: a helper that only works at one size fails on the other.
 
+On iOS, disconnect the hardware keyboard of the simulator first. With one, the
+on-screen keyboard stays hidden, and tests that fill a form fail with "… does not
+stay in view in …". [Known gaps](../../../docs/known-gaps.md#tests-and-ci) has more
+of these.
+
 On Android, build and install the Release app on a booted emulator, then run
 `bun run e2e:android --workers 1`. Give an emulator a few minutes after it
 starts, and don't run other emulators next to it: on a busy machine, opening

@@ -1,6 +1,6 @@
 import { bottom, isEmpty, overlap, right, type Rect } from '../../ui-tree/index.ts';
 
-import { barOf, drawnOn, drawnOnCorner, headerOf, isAncestor, isControl, isText, nameOf, ROUNDING, tabBarOf, WHOLE, type Element, type Screen } from '../screen.ts';
+import { barOf, drawnOn, drawnOnCorner, headerOf, isAncestor, isClear, isControl, isText, nameOf, ROUNDING, tabBarOf, WHOLE, windowOf, type Element, type Screen } from '../screen.ts';
 import { DEFAULTS, points, tenth, TOLERANCE, type Finding, type FindingData, type Rule } from './rule.ts';
 
 /** Rules that hold on any screen of any app. They must not name elements of this one. */
@@ -50,6 +50,8 @@ const noOverlap: Rule = {
         // Titles in two navigation bars are on two screens: a modal sheet and the page behind it.
         const [barA, barB] = [barOf(a), barOf(b)];
         if (barA && barB && barA !== barB) return [];
+        // A window lies over the page on purpose. Without word from the source, it may be one that should not cover this.
+        if (a.coveredBy?.length && windowOf(a) !== windowOf(b)) return [];
         if (isBadgeOn(a, b) || isBadgeOn(b, a)) return [];
         return [{
           rule: 'overlap',
@@ -160,6 +162,7 @@ const reachable: Rule = {
         if (covers.length || (floats.length && atEnd)) checked = true;
         const floating = atEnd && floats.find((float) => float !== bar && limits.enabled(element, float) && coversMiddle(float, element) && !canScrollFrom(float, element));
         if (floating) covers.push([nameOf(floating), floating.box]);
+        if (isClear(element)) continue;
         for (const [name, cover] of covers) {
           const depth = overlap(element.box, cover);
           if (depth <= TOLERANCE) continue;
@@ -187,10 +190,12 @@ function contentOf(scroller: Element, element: Element): Pick<Element, 'box' | '
 /** A bar drawn over the end of a scroll view, such as a sticky "Add to cart". */
 function bottomBar(screen: Screen, scroller: Element): Element | undefined {
   const { elements } = screen;
+  const window = windowOf(scroller);
   return elements
     .slice(elements.indexOf(scroller) + 1)
     .filter(
       (element) =>
+        windowOf(element) === window &&
         !isAncestor(scroller, element) &&
         element.box.width >= scroller.box.width * 0.9 &&
         element.box.height < scroller.box.height / 2 &&

@@ -308,6 +308,9 @@ In the root of the repo, `bun run test` runs the tests of all packages. Those of
 
 ## Limits
 
+What the checks can't see. [Known gaps](../docs/known-gaps.md) lists what is still to
+fix in the code.
+
 - Nothing looks at what an image shows, or at which font a text is in.
 - On iOS, the text of a button is part of the button, and nothing says whether
   it is a text or an icon. `contrast` asks 3:1 there, as WCAG does for icons, so

@@ -209,7 +209,9 @@ and adapt them, if your app has e2e mobile tests. The packages, `core`,
    script with `--check`. Name your fonts in
    [`design.yaml`](../e2e/layout/design.yaml).
 3. Replace the files in `specs/` with your own. Begin with none: the automatic
-   checks already run.
+   checks already run. A coding agent can write them from a saved run with the
+   [`create-layout-spec` skill](../packages/cli/skills/create-layout-spec/SKILL.md).
+   It lists what looks like a bug instead of making it a rule.
 
 The capture relies on parts of e2e that may change between versions, so check it
 when you upgrade. The adapter's README explains [which

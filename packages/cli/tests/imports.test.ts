@@ -120,6 +120,14 @@ test('the e2e tests import only the capture', () => {
   assert.deepEqual([...new Set(code.filter((module) => module.includes('layout-oracle') || module.includes('packages/')))], ['@layout-oracle/adapter-agent-device/capture']);
 });
 
+test('the web shop names the oracle only in its config and its fixtures', () => {
+  const shop = join(PACKAGES, '../apps/shop-web');
+  const code = ['playwright.config.ts', ...['src', 'e2e'].flatMap((dir) => readdirSync(join(shop, dir), { recursive: true, encoding: 'utf8' }).map((file) => join(dir, file)))].filter((file) => /\.tsx?$/.test(file));
+  assert.ok(code.includes('e2e/tests/cart.spec.ts') && code.includes('src/main.tsx'));
+  const uses = code.flatMap((file) => importsOf(readFileSync(join(shop, file), 'utf8')).filter((module) => module.includes('layout-oracle') || module.includes('packages/')).map((module) => [file, module]));
+  assert.deepEqual(uses, [['playwright.config.ts', '@layout-oracle/adapter-dom/playwright'], ['e2e/fixtures/test.ts', '@layout-oracle/adapter-dom/playwright']]);
+});
+
 test('the core and the adapters name no file of the shop or of the test page, and the core no raw node', () => {
   const shop = [
     ...readdirSync(SHOP, { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name !== 'package.json').map(({ name }) => name),

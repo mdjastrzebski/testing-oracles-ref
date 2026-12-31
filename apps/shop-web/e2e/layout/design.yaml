@@ -1,0 +1,9 @@
+# What the shop's design says, for the rules about texts, colours and sizes.
+# See apps/shop/e2e/layout/design.yaml for what each part means.
+
+# Both shops share one design, so the mobile shop's file is used here too.
+tokens: ../../../shop/e2e/layout/tokens.json
+
+# Texts that the design shortens with "…" when they are long, and the lines they keep.
+may-shorten:
+  product-card-*-name: 2

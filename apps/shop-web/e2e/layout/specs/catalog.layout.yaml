@@ -1,0 +1,34 @@
+# What the catalog must look like, on every screen size. Rules come from the design, not from docs/bugs.md.
+# See docs/layout-format.md for the format.
+version: 0
+name: catalog
+precondition: { visible: $list }
+
+elements:
+  $list: { test-id: "catalog-list" }
+  $header: { test-id: "header" }
+  $title: { test-id: "catalog-title" }
+  $category: { test-id: "category-{key}" }
+  $card: { test-id: "product-card-{key}" }
+  $card.name: { test-id-suffix: "name" }
+  $card.name-box: { test-id-suffix: "name-box" }
+  $card.price: { test-id-suffix: "price" }
+  $card.sold-out?: { test-id-suffix: "sold-out" }
+
+rules:
+  # The header stays at the top, so the page has to start below it.
+  page-starts-below-header: { column: [$header, $title] }
+  title-above-products: { expect: [$title, $list], align: start }
+
+  # The chosen category stands out from the others.
+  category-shows-selection:
+    expect: $category
+    background: { default: color.surface, selected: color.primary }
+    text-color: { default: color.text, selected: color.onPrimary }
+
+  # Every product card
+  card-text: { column: [$card.name, $card.price, $card.sold-out], align: start }
+  card-stays-in-grid: { expect: $card, inside: $list }
+  name-fits-its-box: { expect: $card.name, inside: $card.name-box }
+  price-stands-out: { expect: $card.price, text-color: color.text }
+  sold-out-looks-like-warning: { expect: $card.sold-out, text-color: color.danger }

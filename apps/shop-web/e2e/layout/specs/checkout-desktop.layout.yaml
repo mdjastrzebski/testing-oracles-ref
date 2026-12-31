@@ -1,0 +1,12 @@
+# The checkout on a wide screen: two columns. Only a wide screen shows the offer in the header.
+version: 0
+name: checkout-desktop
+precondition: { visible: [$delivery, $offer] }
+
+elements:
+  $offer: { test-id: "header-offer" }
+  $delivery: { test-id: "checkout-delivery" }
+  $payment: { test-id: "checkout-payment" }
+
+rules:
+  two-columns: { row: [$delivery, $payment], align: top, gap: space.xl }

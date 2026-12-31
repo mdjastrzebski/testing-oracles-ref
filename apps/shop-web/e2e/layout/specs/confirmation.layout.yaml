@@ -1,0 +1,16 @@
+# What the order confirmation must look like, on every screen size.
+version: 0
+name: confirmation
+precondition: { visible: $heading }
+
+elements:
+  $heading: { test-id: "confirmation-heading" }
+  $body: { test-id: "confirmation-body" }
+  $updates: { test-id: "confirmation-updates" }
+  $email: { test-id: "confirmation-email" }
+  $hint: { test-id: "confirmation-guest-hint" }
+  $continue: { test-id: "confirmation-continue" }
+
+rules:
+  page-order: { column: [$heading, $body, $updates, $hint, $continue], align: start }
+  email-fits-its-card: { expect: $email, inside: $updates }

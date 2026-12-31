@@ -36,21 +36,15 @@
         "react-native-worklets": "0.13.0",
       },
       "devDependencies": {
-        "@types/react": "~19.3.0",
-        "eslint": "^9.0.0",
-        "eslint-config-expo": "~58.0.4",
-        "typescript": "~6.0.3",
-      },
-    },
-    "e2e": {
-      "name": "@oracles/e2e",
-      "devDependencies": {
         "@e2e-dev/mobile": "0.14.0-nightly-20261228093446",
         "@layout-oracle/adapter-agent-device": "workspace:*",
         "@types/node": "^26.6.12",
+        "@types/react": "~19.3.0",
         "agent-device": "0.22.9",
         "e2e": "0.27.0-nightly-20261228093446",
-        "typescript": "^7.0.2",
+        "eslint": "^9.0.0",
+        "eslint-config-expo": "~58.0.4",
+        "typescript": "~6.0.3",
       },
     },
     "packages/adapter-agent-device": {
@@ -435,8 +429,6 @@
     "@noxcturnal/noxcturnal-win32-x64-msvc": ["@noxcturnal/noxcturnal-win32-x64-msvc@0.2.2", "", { "os": "win32", "cpu": "x64" }, "sha512-zqRib9EDbcss5j6x+nQYJ0Uu1cxIjt3q4Qa5obdwIPPh0f9sRvwUD7WR8eT5CUwBc/bIkBoRQHgymkHauc1Udg=="],
 
     "@opentelemetry/api": ["@opentelemetry/api@1.9.1", "", {}, "sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q=="],
-
-    "@oracles/e2e": ["@oracles/e2e@workspace:e2e"],
 
     "@oracles/shop": ["@oracles/shop@workspace:apps/shop"],
 

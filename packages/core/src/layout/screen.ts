@@ -266,7 +266,7 @@ function classify(screen: Screen, element: Element): Visibility {
 
   // A header's box starts below the status bar, but content that scrolls behind the header goes on behind that too.
   const upToHeader = header && { ...header, y: screen.box.y, height: bottom(header) - screen.box.y };
-  const bars: [string, Rect | undefined][] = [['the keyboard', screen.keyboard], ...(element.scroller ? [['the header', upToHeader], ['the tab bar', screen.tabBar]] as [string, Rect | undefined][] : [])];
+  const bars: [string, Rect | undefined][] = [['the keyboard', screen.keyboard], ...(element.scroller ? [['the header', upToHeader], ['the tab bar', tabBarOf(screen, element)]] as [string, Rect | undefined][] : [])];
   // Boxes that only touch can overlap by less than a thousandth of a point.
   const bar = bars.find(([, rect]) => rect && overlap(box, rect) > 0.1);
   if (bar) return as('covered', bar[0]);
@@ -287,6 +287,7 @@ function pastTheSide(screen: Screen, element: Element): Visibility['offScreen'] 
   const { box, clippedEdges } = element;
   const edge = right(screen.box);
   if (clippedEdges?.includes('right')) return box.width <= 0 ? { past: box.x - edge } : {};
+  if (clippedEdges?.includes('left')) return box.width <= 0 ? { past: screen.box.x - box.x } : {};
   if (isEmpty(box) || inWindow(element)) return undefined;
   const past = Math.max(screen.box.x - box.x, right(box) - edge);
   return past > ROUNDING ? { past } : undefined;
@@ -332,9 +333,20 @@ function inPartlyOpenSheet(screen: Screen, element: Element): boolean {
 
 /** Whether an element is in another window than the page. That one can be on a part of the phone that the page does not reach. */
 function inWindow(element: Element): boolean {
+  return topOf(element).role === 'window';
+}
+
+/** The window or the page that an element is in. */
+function topOf(element: Element): Element {
   let top = element;
   while (top.parent) top = top.parent;
-  return top.role === 'window';
+  return top;
+}
+
+/** The tab bar of the window that an element is in. That of the page is behind a dialog, and says nothing about it. */
+export function tabBarOf(screen: Screen, element: Element): Rect | undefined {
+  const top = topOf(element);
+  return screen.elements.find((other) => other.role === 'tab-bar' && topOf(other) === top)?.box;
 }
 
 /** Whether an element is only a view around others. */

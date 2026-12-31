@@ -1,8 +1,8 @@
 import type { AdapterOptions, UiAdapter } from './adapter.ts';
-import { readRunInfo, validateRecord, writeTrees } from './format.ts';
+import { readRunInfo, validateRecord, writeTrees, type RunInfo, type UiRecord } from './format.ts';
 
-/** Translates a run through the adapter, and saves the UI trees in the run's directory. Those of an earlier translation go. */
-export function translateRun(dir: string, adapter: UiAdapter, options: AdapterOptions = {}): void {
+/** Translates a run through the adapter, and saves the UI trees in the run's directory, to look at. Those of an earlier translation go. */
+export function translateRun(dir: string, adapter: UiAdapter, options: AdapterOptions = {}): { info: RunInfo; records: readonly UiRecord[] } {
   const info = readRunInfo(dir);
   if (info.source !== undefined && info.source !== adapter.source) throw new Error(`${dir}: the run is from "${info.source}", and the adapter is for "${adapter.source}"`);
   const records = adapter.translateRun({ dir, info }, options);
@@ -15,4 +15,5 @@ export function translateRun(dir: string, adapter: UiAdapter, options: AdapterOp
     }
   }
   writeTrees(dir, records);
+  return { info, records };
 }

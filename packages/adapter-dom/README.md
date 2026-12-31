@@ -30,12 +30,11 @@ export const test = base.extend<{}, { run: ReturnType<typeof startRun> }>({
 });
 ```
 
-Then check the runs with the [CLI](../cli/README.md). `bun run check` is a script of
-[`e2e/layout`](../../e2e/layout/package.json), so run it there, or copy the scripts to the
-folder with your `design.yaml` and `specs/`:
+Then check the runs with the [CLI](../cli/README.md). Add a `layout` script like that
+of the [shop](../../apps/shop/package.json), with the paths of your own files:
 
 ```bash
-bun run check .layout/worker-*
+bun run layout check .layout/worker-*
 ```
 
 - An element goes by its `data-testid`.

@@ -44,6 +44,12 @@ test('android: a box that ends at the side of the screen is cut there, and one p
   assert.deepEqual(seen(tree, 'size-45'), { state: 'clipped', trusted: { ...ALL, left: false, right: false }, cause: 'the screen', offScreen: { past: 21 } });
 });
 
+test('a box that is cut at the left side of the screen is the mirror of one at the right', () => {
+  const tree = treeOf([['button', '44', [0, 300, 36, 36], 0, 'size-44', { clippedEdges: ['left'] }], ['button', '45', [-21, 300, 0, 36], 0, 'size-45', { clippedEdges: ['left'] }]]);
+  assert.deepEqual(seen(tree, 'size-44'), { state: 'clipped', trusted: { ...ALL, left: false }, cause: 'the screen', offScreen: {} });
+  assert.deepEqual(seen(tree, 'size-45'), { state: 'clipped', trusted: { ...ALL, left: false, right: false }, cause: 'the screen', offScreen: { past: 21 } });
+});
+
 test('content at the top of a page is only cut when the page has more above it', () => {
   const image = (clippedEdges?: Edge[]) => {
     const shown: Shown[] = [['scroll-area', '', [0, 108, 402, 766], 0, 'page'], ['image', 'Watch', [0, 108, 402, 274], 1, 'photo', clippedEdges ? { clippedEdges } : {}]];

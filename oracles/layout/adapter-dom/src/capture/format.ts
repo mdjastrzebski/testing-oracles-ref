@@ -13,9 +13,12 @@ export const CAPTURE_VERSION = 1;
  * what is in it. Where one names another, it is by its place in this list. The first is the `html` element.
  */
 export interface RawPage {
+  /** Without scroll bars. On a phone, also without what a page that is too wide adds. */
   viewport: { width: number; height: number };
   /** Whether the browser fills what no element paints with a dark colour, as the page asks for with `color-scheme`. */
   darkCanvas?: true;
+  /** Whether a modal dialog is open. It is over all else, with a backdrop that is no element. */
+  modal?: true;
   items: RawItem[];
 }
 
@@ -51,7 +54,7 @@ export interface RawElement extends Placed {
   /** Top, right, bottom and left. */
   border: Sides;
   padding: Sides;
-  /** Where its content is scrolled to and how large all of it is, if it can scroll or cut. */
+  /** How far its view is from the left and the top of its content, and how large all of that is, if it can scroll or cut. */
   scroll?: { left: number; top: number; width: number; height: number };
   disabled?: true;
   selected?: true;
@@ -71,6 +74,7 @@ export interface RawStyle {
   overflowX: string;
   overflowY: string;
   textOverflow: string;
+  /** Also `none` for what is `inert`. */
   pointerEvents: string;
   color: string;
   backgroundColor: string;
@@ -78,8 +82,9 @@ export interface RawStyle {
   /** As drawn, with a zoom or a scale. 0 when that is not one number, as when it is turned. */
   fontSize: number;
   fontWeight: number;
-  /** Whether an opacity, a filter or a blend mode changes the colours of all that is in it. */
-  blended: boolean;
+  opacity: number;
+  filter: string;
+  blendMode: string;
 }
 
 /**
@@ -95,7 +100,7 @@ export interface RawText extends Placed {
   lines: Rect[];
 }
 
-/** The elements at one point, the top one first. The browser leaves out those with `pointer-events: none`. */
+/** The elements at one point, the top one first. The browser leaves out those that take no taps. */
 export interface RawHit {
   x: number;
   y: number;

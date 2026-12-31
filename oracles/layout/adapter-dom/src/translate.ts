@@ -95,7 +95,7 @@ export function toTree(raw: RawPage): UiTree {
       ...(element.kind === 'element' && element.testId ? { testId: element.testId } : {}),
       ...(text ? { text } : {}),
       // The page itself moves when it scrolls. What shows it stays.
-      rect: at === 0 ? screen : item.kind === 'text' ? page.shown[textAt]! : item.rect,
+      rect: at === 0 ? screen : item.kind === 'text' ? page.shown[textAt]! : page.boxOf(at),
       ...(covering ? { coveredBy: namesOf(covering) } : {}),
       ...(state ? { state } : {}),
       ...(scroll ? { scroll } : {}),
@@ -118,6 +118,8 @@ function arrange(page: Page, screen: Rect): Draft[] {
     const item = page.items[at]!;
     const scroll = item.kind === 'element' ? scrollOf(item, at === 0 ? { rect: screen, hasOverlay: page.hasOverlay } : undefined) : undefined;
     const stuck: Draft[] = [];
+    // What stays in place in this one comes after it.
+    const [fixedAt, stuckAt] = [fixed.length, view?.stuck.length];
     const inner = scroll ? { rect: at === 0 ? screen : page.shown[at]!, stuck } : view;
     const parts = page.partsOf(at);
     const children = parts.flatMap((part) => arrangeOne(part, inner));
@@ -125,12 +127,12 @@ function arrange(page: Page, screen: Rect): Draft[] {
     if (page.hidden[at]) return [...children, ...stuck];
     const role = item.kind === 'text' ? 'text' : roleOf(page, at);
     const { position } = item.kind === 'element' ? item.style : { position: 'static' };
-    // A bar that stays in place is more than its text, and so is an element with an icon or a field in the line.
+    // A bar is more than its text, and so is an element with an icon or a field in the line.
     const isText = parts.length === 1 && page.items[parts[0]!]!.kind === 'text' && page.partsOf(parts[0]!).every((part) => page.elementAt(part).lines);
-    const only = isText && children.length === 1 && role === 'group' && !scroll && position !== 'fixed' && position !== 'sticky' ? children[0]! : undefined;
+    const only = isText && children.length === 1 && role === 'group' && !scroll && !page.isBar(page.elementAt(at)) ? children[0]! : undefined;
     const draft: Draft = only ? { ...only, at, text: only.at } : { at, role, ...(scroll ? { scroll } : {}), children };
-    if (position === 'fixed') fixed.push(draft, ...stuck);
-    else if (position === 'sticky' && view && isWithin(page.shown[at]!, view.rect)) view.stuck.push(draft, ...stuck);
+    if (position === 'fixed') fixed.splice(fixedAt, 0, draft, ...stuck);
+    else if (position === 'sticky' && view && isWithin(page.shown[at]!, view.rect)) view.stuck.splice(stuckAt!, 0, draft, ...stuck);
     else return [draft, ...stuck];
     return [];
   };
@@ -139,7 +141,7 @@ function arrange(page: Page, screen: Rect): Draft[] {
 
 /**
  * Where an element scrolls, if it does. A page scrolls down, so what makes it wider than the screen is past the side.
- * Under a dialog or a toast it is a scroll area also when it can't scroll now, as those are no part of its layout.
+ * Under what covers all of it, it is a scroll area also when it can't scroll now, as that is no part of its layout.
  */
 function scrollOf(element: RawElement, page?: { rect: Rect; hasOverlay: boolean }): UiScrollArea | undefined {
   const { scroll, style } = element;

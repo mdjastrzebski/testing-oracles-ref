@@ -13,7 +13,8 @@ export function readPage(): RawPage {
   const LEAVES = new Set(['input', 'textarea', 'select', 'img', 'svg', 'video', 'audio', 'canvas', 'iframe', 'object', 'embed']);
   const NO_VALUE = new Set(['password', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'hidden']);
   const html = document.documentElement;
-  const viewport = { width: innerWidth, height: innerHeight };
+  const { clientWidth, clientHeight } = (document.compatMode === 'BackCompat' && document.body) || html;
+  const viewport = { width: clientWidth, height: clientHeight };
   const items: RawItem[] = [];
   /** The element of each item. For a text, the one it is in. */
   const elements: Element[] = [];
@@ -79,13 +80,18 @@ export function readPage(): RawPage {
   /** Whether the text right in an element shows. With `display: contents` it has no box itself, and its text does. */
   const showsText = (element: Element): boolean => (getComputedStyle(element).display === 'contents' && element.parentElement ? showsText(element.parentElement) : isDrawn(element));
 
+  /** Whether an element is what a `fixed` one in it is placed in, in place of the viewport. */
+  const holdsFixed = ({ transform, translate, scale, rotate, perspective, filter, backdropFilter, contain, willChange }: CSSStyleDeclaration) =>
+    [transform, translate, scale, rotate, perspective, filter, backdropFilter].some((value) => value !== 'none') ||
+    /paint|layout|strict|content/.test(contain) || /transform|translate|scale|rotate|perspective|filter|contain/.test(willChange);
+
   /** The boxes that cut what is in an element, from that element outward. What is positioned passes those that it is not placed in. */
   const cutsFrom = (element: Element | null, position: string): number[] => {
     const cuts: number[] = [];
-    for (let box = element, held = position; box && box !== html && held !== 'fixed'; box = box.parentElement) {
-      const own = getComputedStyle(box).position;
-      if (held === 'absolute' && own === 'static') continue;
-      held = own;
+    for (let box = element, held = position; box && box !== html; box = box.parentElement) {
+      const own = getComputedStyle(box);
+      if ((held === 'fixed' || (held === 'absolute' && own.position === 'static')) && !holdsFixed(own)) continue;
+      held = own.position;
       const overflow = overflowOf(box);
       if (overflow.some((value) => value === 'hidden' || value === 'clip')) cuts.push(placeOf.get(box)!);
       if (overflow.some((value) => value === 'auto' || value === 'scroll')) break;
@@ -114,14 +120,16 @@ export function readPage(): RawPage {
       : undefined;
     const [testId, role, ariaLabel, alt, placeholder] = ['data-testid', 'role', 'aria-label', 'alt', 'placeholder'].map((name) => element.getAttribute(name)?.trim());
     const style: RawStyle = {
-      position: css.position, overflowX, overflowY, textOverflow: css.textOverflow, pointerEvents: css.pointerEvents,
+      position: css.position, overflowX, overflowY, textOverflow: css.textOverflow, pointerEvents: element.closest('[inert]') ? 'none' : css.pointerEvents,
       // That is the one the letters are filled with, and the same as `color` unless a page sets it.
       color: toHex(css.getPropertyValue('-webkit-text-fill-color')), backgroundColor: toHex(css.backgroundColor), backgroundImage: css.backgroundImage,
       fontSize: size === undefined ? 0 : px(css.fontSize), fontWeight: Number(css.fontWeight),
-      blended: Number(css.opacity) < 1 || css.filter !== 'none' || css.mixBlendMode !== 'normal',
+      opacity: Number(css.opacity), filter: css.filter, blendMode: css.mixBlendMode,
     };
-    const { scrollLeft, scrollTop, scrollWidth, scrollHeight } = element === html ? (document.scrollingElement ?? html) : element;
-    const [left, top, width, height] = [scrollLeft, scrollTop, scrollWidth, scrollHeight].map((value) => value * (size ?? 1)) as [number, number, number, number];
+    const { scrollLeft, scrollTop, scrollWidth, scrollHeight, clientWidth } = element === html ? (document.scrollingElement ?? html) : element;
+    // From right to left, the browser counts from the right end. The page takes its direction from `body`.
+    const { direction } = getComputedStyle(element === html ? (document.body ?? html) : element);
+    const [left, top, width, height] = [direction === 'rtl' ? scrollLeft + scrollWidth - clientWidth : scrollLeft, scrollTop, scrollWidth, scrollHeight].map((value) => value * (size ?? 1)) as [number, number, number, number];
     const pseudo = ['::before', '::after'].some((name) => {
       const { content, position, display, backgroundColor, backgroundImage } = getComputedStyle(element, name);
       return content !== 'none' && content !== 'normal' && display !== 'none' && (position === 'absolute' || position === 'fixed') && (backgroundImage !== 'none' || !toHex(backgroundColor).endsWith('00'));
@@ -144,7 +152,7 @@ export function readPage(): RawPage {
       padding: sides('padding'),
       ...(overflowX !== 'visible' || overflowY !== 'visible' ? { scroll: { left, top, width, height } } : {}),
       ...(element.matches(':disabled') || is('disabled') ? { disabled: true } : {}),
-      ...(is('selected') ? { selected: true } : {}),
+      ...(is('selected') || is('pressed') || !['false', ''].includes(element.getAttribute('aria-current') ?? '') ? { selected: true } : {}),
       ...((element instanceof HTMLInputElement && element.checked) || is('checked') ? { checked: true } : {}),
       ...(element === document.activeElement && element !== document.body ? { focused: true } : {}),
       ...(pseudo ? { pseudo } : {}),
@@ -256,5 +264,6 @@ export function readPage(): RawPage {
   const { colorScheme } = getComputedStyle(html);
   const schemes = colorScheme === 'normal' ? (document.querySelector<HTMLMetaElement>('meta[name="color-scheme" i]')?.content ?? '') : colorScheme;
   const dark = schemes.includes('dark') && (!schemes.includes('light') || matchMedia('(prefers-color-scheme: dark)').matches);
-  return { viewport, ...(dark ? { darkCanvas: true } : {}), items };
+  const modal = document.querySelector('dialog:modal') !== null;
+  return { viewport, ...(dark ? { darkCanvas: true } : {}), ...(modal ? { modal } : {}), items };
 }

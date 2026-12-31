@@ -58,7 +58,8 @@ export function startRun(dir: string, { bugs = [], screenshots = false, timeout 
         try {
           const { raw, settled } = await atRest(page, timeout);
           const screenshot = screenshots && settled ? `${attemptId}-${at.step}.png` : undefined;
-          if (screenshot) await page.screenshot({ path: join(dir, screenshot) });
+          // As large as the viewport that was read, so without scroll bars.
+          if (screenshot) await page.screenshot({ path: join(dir, screenshot), clip: { x: 0, y: 0, ...raw.viewport } });
           records.push({ ...at, settled, page: raw, ...(screenshot ? { screenshot } : {}) });
         } catch (error) {
           records.push({ ...at, error: `the page could not be read: ${(error as Error).message.split('\n')[0]}` });

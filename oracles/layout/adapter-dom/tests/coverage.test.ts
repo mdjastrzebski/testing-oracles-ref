@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkTree, loadDesign, type UiTree } from '@layout-oracle/core';
 
-import { byId, found, page, PAGE_DIR, treeOf, withoutCoverage } from './helpers.ts';
+import { byId, found, page, PAGE_DIR, treeNow, treeOf, withoutCoverage } from './helpers.ts';
 
 const design = await loadDesign(`${PAGE_DIR}design.yaml`);
 /** The texts that are hard to read. A text that is covered is not judged, so this shows what the checks take as in view. */
@@ -96,6 +96,20 @@ test('it is unknown out of the viewport, and where something that takes no taps 
     <div data-testid="next" style="${box(0, 100, 100, 40, DARK)}"></div><div data-testid="frame" style="${box(0, 90, 100, 60, 'pointer-events: none')}"></div>`);
   for (const id of ['below', 'under', 'glass']) assert.ok(!('coveredBy' in byId(tree, id)), id);
   assert.deepEqual(byId(tree, 'next').coveredBy, [], 'a view that draws nothing hides nothing');
+  const inert = await treeOf(`<p data-testid="price">Price of this item</p><div inert style="${box(0, 0, 402, 40, DARK)}"></div>`);
+  assert.ok(!('coveredBy' in byId(inert, 'price')), 'nor does what is inert take taps');
+});
+
+test('a modal dialog is over the page, and what is behind it is its backdrop', async () => {
+  const open = async (style: string) => {
+    await treeOf(`<p data-testid="price">Price of this item</p><p style="margin-top: 720px">More</p><dialog style="${style}"><p data-testid="ask" style="color: #ffffff">Delete item?</p></dialog>`, 'body { overflow: hidden; background: #fafafa } dialog { margin: 0; border: 0 } ::backdrop { background: #000000dd }');
+    await page.evaluate(() => document.querySelector('dialog')!.showModal());
+    return treeNow();
+  };
+  const [clear, filled] = [await open('background: none'), await open(DARK)];
+  assert.deepEqual([byId(clear, 'ask').coveredBy, byId(clear, 'ask').style!.backgroundColor, byId(clear, 'price').coveredBy], [[], undefined, undefined]);
+  assert.equal(byId(filled, 'ask').style!.backgroundColor, '#222222');
+  for (const tree of [clear, filled]) assert.deepEqual(found(checkTree(tree, { design })), []);
 });
 
 test('a view that draws nothing does not cover, and a text in it does', async () => {

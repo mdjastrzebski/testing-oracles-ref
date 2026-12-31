@@ -67,17 +67,16 @@ moving becomes a gap. What is typed in a password field is never saved.
 
 - **Roles** come from the `role` attribute, and else from the tag.
 - **Text** that runs on in lines is one `text` node, where the lines are drawn. An
-  element with nothing but text is that node, unless it is `fixed` or `sticky`. What
-  stands in the lines, such as a link, an icon or a field, is a child of the text.
-- **A phrase that goes on in the next line** has the box of its longest line, when
-  its whole box would lie over another phrase.
+  element with nothing but text is that node, unless it is a bar: `fixed`, `sticky`,
+  or `absolute` along a side of the page. What stands in the lines, such as a link, an icon or a field, is a child of the text.
+- **A phrase or a link in a paragraph** that goes on in the next line has the box of
+  its longest line. The text of the paragraph has the box of all its lines.
 - **The style of a control** is that of the texts in it, when they agree.
 - **`textMetrics`** compares the full text with the nearest box that cuts it, by
   `overflow`, `text-overflow` or `line-clamp`.
 - **A page that scrolls** is a scroll area. What is `fixed`, or `sticky` in view,
-  comes after what it stays over. Under a dialog, a toast or anything else that is
-  `fixed` and not a bar along a side, a page is a scroll area also when it can't
-  scroll.
+  comes after what it stays over. Under a modal dialog, or a backdrop that is `fixed`
+  and covers the screen, a page is a scroll area also when it can't scroll.
 - **What nobody can see is left out,** such as `visibility: hidden`, `opacity: 0`
   and texts for screen readers only. So is what is completely left of the page or
   above it, such as a skip link, and a `fixed` element that is completely off the
@@ -96,7 +95,7 @@ and at the centre of each part where another element overlaps it.
 |---|---|
 | `[]` | The element or its content is on top at all those points |
 | Names | Other elements are on top at one point or more. Of an overlay and what is in it, only the overlay is named |
-| Missing | The element is not completely in the viewport, or the browser can't tell: something with `pointer-events: none` is over it, or a pseudo-element may be |
+| Missing | The element is not completely in the viewport, or the browser can't tell: something `inert` or with `pointer-events: none` is over it, or a pseudo-element may be |
 
 The browser gives a `::before` or `::after` as the element it belongs to. So
 `coveredBy` and `backgroundColor` are both left out when that element is at one of
@@ -114,20 +113,31 @@ cover, as nothing of it shows. Its border is not looked at.
 
 ## Limits
 
+This is a prototype. Further false alarms on ordinary pages go in this list, and not
+in the code.
+
 - No iframes, shadow DOM, canvas or pseudo-elements.
 - `stuck-under-bar` finds a bar by the order of the page, so it misses one that
   comes before the list.
 - `ragged-values` compares texts with one parent, such as a `dl`. It misses a table
   whose rows are elements of their own.
 - `touch-target` also reports links in a paragraph, which are as high as a line.
-- `overlap` also reports an `absolute` menu or tooltip that is open over texts, and a
-  button, a label or a prefix that is placed inside a field.
+- `overlap` also reports:
+  - an `absolute` menu or tooltip that is open over texts
+  - a button, a label or a prefix that is placed inside a field
+  - a toast over the text or button of a page that can't scroll
+  - a text that floats, with the paragraph that wraps around it
+  - an element that an `overflow: hidden` box cuts in part, with what comes after
+    the box
 - `text-fit` and `off-screen` also report the cards that a carousel with
   `overflow: hidden` shows in part.
-- While a dialog or a toast is open, `off-screen` does not report what a page that
-  can't scroll loses below the screen, and `overlap` does not compare the two.
+- While a dialog is open, or a `fixed` picture fills the screen, `off-screen` does not
+  report what a page that can't scroll loses below the screen, and `overlap` does not
+  compare the two.
 - A menu that is `fixed` and off the screen by mistake is not reported, nor is a text
   that is completely left of the page.
+- Vertical writing modes are read as lines that run across.
+- A text for screen readers that only `clip-path` hides counts as one that shows.
 - `under-keyboard` is not checked: a capture knows of no keyboard.
 - A view that can scroll both ways counts as one that scrolls down, unless its
   content only goes on sideways.

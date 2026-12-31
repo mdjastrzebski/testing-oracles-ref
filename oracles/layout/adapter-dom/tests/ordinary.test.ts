@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkTree, loadDesign, type UiTree } from '@layout-oracle/core';
+import { checkTree, loadDesign, validateTree, type UiTree } from '@layout-oracle/core';
 
 import { byId, found, nodesOf, page, PAGE_DIR, treeNow, treeOf } from './helpers.ts';
 
@@ -39,21 +39,23 @@ test('a bar that holds only text is still a bar', async () => {
     assert.deepEqual([bar.rect.height, bar.children!.map(({ text }) => text)], [60, ['Total: $12.00']]);
     assert.equal(finds(tree).includes('stuck-under-bar: row-19, bar'), position === 'fixed', position);
   }
+  await treeOf(`<div data-testid="list" style="height: 700px; overflow-y: auto">${rows(20)}</div><div data-testid="bar" style="position: absolute; bottom: 0; width: 100%; height: 60px; background: #eeeeee">Total: $12.00</div>`);
+  await page.getByTestId('list').evaluate((list) => (list.scrollTop = 9999));
+  assert.ok(finds(await treeNow()).includes('stuck-under-bar: row-19, bar'));
 });
 
 const dialog = `<div style="position: fixed; inset: 0; background: #00000080"><div style="margin: 130px 40px; padding: 10px; background: #ffffff"><p>Delete item?</p><button style="height: 40px">Cancel</button></div></div>`;
 
-test('a dialog or a toast does not overlap the page under it, also when that can not scroll', async () => {
+test('a dialog does not overlap the page under it, also when that can not scroll', async () => {
   assert.deepEqual(finds(await treeOf(rows(10) + dialog)), []);
   assert.deepEqual(finds(await treeOf(rows(30) + dialog, 'body { overflow: hidden }')), []);
-  const toast = `<div style="position: fixed; bottom: 10px; left: 20px; right: 20px; height: 44px; background: #222222; color: #ffffff">Saved</div>`;
-  assert.deepEqual(finds(await treeOf(`<div style="height: 640px"></div><button style="width: 100%; height: 44px">Continue</button>${toast}`)), []);
+  assert.deepEqual(finds(await treeOf(rows(10) + dialog.replace('background: #00000080', '').replace('<div', '<div class="dark"'), '.dark::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #00000080 }')), []);
 });
 
-test('bars at the sides of the page are no dialog, and an empty layer is none', async () => {
+test('what is over a part of the page only is no dialog, and an empty layer is none', async () => {
   const lost = async (more: string) => finds(await treeOf(`<div style="height: 720px"></div><p data-testid="lost">Lost</p>${more}`, 'body { overflow: hidden }')).filter((one) => one.startsWith('off-screen'));
   const fixed = (style: string, inside = '') => `<div style="position: fixed; ${style}">${inside}</div>`;
-  for (const more of [fixed('top: 0; width: 100%; height: 50px; background: #eeeeee', 'Shop'), fixed('left: 0; height: 100%; width: 80px; background: #eeeeee'), fixed('inset: 0; pointer-events: none')]) {
+  for (const more of [fixed('top: 0; width: 100%; height: 50px; background: #eeeeee', 'Shop'), fixed('left: 0; height: 100%; width: 80px; background: #eeeeee'), fixed('inset: 0; pointer-events: none', '<p>Saved</p>'), fixed('right: 16px; bottom: 80px; width: 56px; height: 56px; border-radius: 50%; background: #1e5cfa')]) {
     assert.deepEqual(await lost(more), ['off-screen: lost'], more);
   }
   assert.deepEqual(await lost(dialog), []);
@@ -100,6 +102,18 @@ test('what stands in the lines of a wrapped text does not overlap it', async () 
     // An element with more than text in it has the size of its box.
     assert.equal(byId(tree, 'text').role, what === 'two phrases' ? 'text' : 'group', what);
   }
+  // Links are as high as a line, so touch-target finds them.
+  const links = (width: number) => treeOf(`<p data-testid="text" style="width: ${width}px">By creating an account you agree to our <a data-testid="terms" href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.</p>`);
+  for (const width of [300, 340, 350]) assert.deepEqual(finds(await links(width)).filter((one) => !one.startsWith('touch-target')), [], `links at ${width}`);
+  // The box of a phrase does not depend on what is next to it, and that of the whole text has all of its lines.
+  const wraps = await links(340);
+  const { rect } = byId(wraps, 'terms');
+  assert.ok(rect.height < 21 && rect.x < 20 && rect.width < 120, JSON.stringify(rect));
+  assert.equal(byId(wraps, 'text').rect.height, 40);
+  const height = async (inside: string) => byId(await treeOf(`<div style="width: 200px">${inside}</div>`), 'it').rect.height;
+  const long = '<a data-testid="it" href="#">A link with a long text that wraps</a>';
+  assert.ok((await height(`See ${long}`)) < 21 && (await height(`${long} <a href="#">Another</a>`)) < 21);
+  assert.equal(await height('<span data-testid="it">A text that is the only one in its box, and that wraps</span>'), 40);
   const over = await treeOf(`${text('arrive')}<p data-testid="next" style="margin-top: -20px">Another text</p>`);
   assert.deepEqual(finds(over), ['overlap: text, next']);
 });
@@ -145,6 +159,10 @@ test('the size of a text is as drawn, and left out when it is turned', async () 
   assert.equal((await size('transform: scaleX(2)'))[0], undefined);
   const list = byId(await treeOf(`<div data-testid="list" style="transform-origin: 0 0; scale: 0.5; height: 200px; overflow-y: auto">${rows(10)}</div>`), 'list');
   assert.deepEqual([list.rect.height, list.scroll!.content!.height], [100, 200]);
+  // What is drawn flat, such as a menu that is closed, has no text to see.
+  const flat = await treeOf('<div style="transform: scaleY(0)"><p data-testid="it">Hello</p></div>');
+  validateTree(flat);
+  assert.deepEqual(nodesOf(flat).filter(({ text }) => text), []);
 });
 
 test('the colour of a text is what its letters are filled with', async () => {

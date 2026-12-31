@@ -3,9 +3,10 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { checkRun, loadDesign, loadSpecs, readRunInfo, readTrees } from '@layout-oracle/core';
+import { checkRun, loadDesign, loadSpecs, readRunInfo, readTrees, type UiScreen } from '@layout-oracle/core';
+import { chromium, devices } from 'playwright';
 
-import { startRun } from '../src/capture/capture.ts';
+import { capturePage, startRun } from '../src/capture/capture.ts';
 import { domAdapter } from '../src/index.ts';
 import { found, openBasket, page, PAGE_DIR, scrollList } from './helpers.ts';
 
@@ -68,6 +69,31 @@ test('a run does not write over another one, such as that of a worker before it'
     assert.equal(readRunInfo(dir).tests.t1!.status, 'failed');
   }));
 
+test('the screen is as large as its picture, also on a phone with a page that is too wide and next to a scroll bar', () =>
+  withDir(async (dir) => {
+    const withBars = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+    try {
+      for (const [name, on, scale] of [
+        ['phone', await page.context().browser()!.newPage({ ...devices['Pixel 5'] }), 2.75],
+        ['bars', await withBars.newPage({ viewport: { width: 402, height: 700 } }), 1],
+      ] as const) {
+        await on.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><body style="margin: 0"><div style="height: 2000px"></div><p data-testid="note" style="position: absolute; top: 0; left: 380px; width: 120px">Some words</p>');
+        await startRun(join(dir, name), { screenshots: true }).test(shop, on, async () => {});
+        assert.deepEqual(found(checkRun(join(dir, name), domAdapter, { design })).filter((one) => one.startsWith('off-screen')), ['off-screen: note'], name);
+        const [record] = readTrees(join(dir, name)).records;
+        const { width, height } = (record as UiScreen).tree.root.rect;
+        const png = readFileSync(join(dir, name, 't1-0.png'));
+        assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [Math.round(width * scale), Math.round(height * scale)], name);
+        assert.ok(name === 'phone' ? width === 393 : width < 402, `${name}: ${width}`);
+      }
+    } finally {
+      await withBars.close();
+    }
+    await page.goto('about:blank');
+    await page.setContent('<div style="height: 2000px">A page without a doctype</div>');
+    assert.deepEqual((await capturePage(page)).viewport, { width: 402, height: 700 });
+  }));
+
 test('capturing changes nothing on the page', async () => {
   await openBasket(undefined, 0.5);
   const state = () => page.evaluate(() => [document.documentElement.outerHTML, document.querySelector('ul')!.scrollTop, document.activeElement!.tagName]);
@@ -97,6 +123,16 @@ test('a page that keeps moving, one that can not be read and a test that fails a
     assert.match(gaps[0]!, /^fails: the test failed/);
     assert.equal(gaps[1], 'shop, step 0 (end): the page never came to rest');
     assert.match(gaps[2]!, /^closed, step 0 \(end\): the page could not be read: .*closed/);
+  }));
+
+test('a page in the middle of a fade or a blur is not at rest', () =>
+  withDir(async (dir) => {
+    const run = startRun(dir, { timeout: 250 });
+    for (const to of ['opacity: 0.9', 'filter: blur(9px)']) {
+      await page.setContent(`<style>@keyframes change { to { ${to} } } p { opacity: 0.1; animation: change 1s linear infinite alternate }</style><p>Changing</p>`);
+      await run.test({ ...shop, title: to }, page, async () => {});
+    }
+    assert.deepEqual(checkRun(dir, domAdapter, { design }).gaps.map((gap) => gap.split(': ').at(-1)), Array(2).fill('the page never came to rest'));
   }));
 
 test('a capture of another version is refused', () =>

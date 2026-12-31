@@ -36,6 +36,11 @@ test('states come from the element or from its aria attributes, and a password i
   assert.ok(!JSON.stringify(tree).includes('hunter2'));
 });
 
+test('a button that is pressed and the link of this page are selected', async () => {
+  const tree = await treeOf('<button data-testid="on" aria-pressed="true">Bold</button><button data-testid="off" aria-pressed="false">Italic</button><a data-testid="here" href="#" aria-current="page">Home</a><a data-testid="there" href="#" aria-current="false">Orders</a>');
+  assert.deepEqual(['on', 'off', 'here', 'there'].map((id) => byId(tree, id).state?.selected), [true, undefined, true, undefined]);
+});
+
 test('an element with only text is that text, where the text is drawn', async () => {
   const tree = await treeOf('<div data-testid="label" style="padding: 10px; width: 300px">Total  <b>price</b>\n</div>');
   const label = byId(tree, 'label');
@@ -86,6 +91,17 @@ test('text-fit: a text that is cut in height, by its lines or by the box around 
   assert.deepEqual(cut(await treeOf('<p data-testid="note" style="line-height: 1; overflow: hidden">Tight</p><button style="height: 28px; padding: 8px; overflow: hidden">Pay</button>')), []);
 });
 
+test('text-fit: what is placed freely is cut by the box that it is placed in', async () => {
+  const cut = async (position: string, holds: string) => {
+    const tree = await treeOf(`<div style="overflow: hidden; width: 120px; height: 40px; ${holds}"><div style="position: ${position}; white-space: nowrap"><p data-testid="note">A text that is longer than its box</p></div></div>`);
+    return found(checkTree(tree, { design })).includes('text-fit: note');
+  };
+  for (const holds of ['transform: translateX(0)', 'scale: 1', 'filter: blur(0)', 'perspective: 100px', 'contain: paint', 'will-change: transform']) {
+    assert.deepEqual([await cut('absolute', holds), await cut('fixed', holds)], [true, true], holds);
+  }
+  assert.deepEqual([await cut('absolute', ''), await cut('fixed', ''), await cut('absolute', 'position: relative'), await cut('fixed', 'position: relative')], [false, false, true, false]);
+});
+
 test('text-fit: a text that starts late in its box, and one that is placed out of the box around it', async () => {
   const icon = '<i style="display: inline-block; width: 60px; height: 10px"></i>';
   assert.deepEqual(cut(await treeOf(`<div style="width: 180px; overflow: hidden; white-space: nowrap">${icon}<span data-testid="label">Delivery to your door</span></div>`)), ['text-fit: label']);
@@ -124,6 +140,28 @@ test('a page that scrolls is a scroll area, and what stays in place over it is n
   // Under the fixed bar at the end of the page, nothing can bring the last rows out.
   await page.evaluate(() => scrollTo(0, 9999));
   assert.ok(found(checkTree(await treeNow(), { design })).includes('stuck-under-bar: more-11, fixed'));
+});
+
+test('what stays in place comes before what stays in place in it', async () => {
+  const stays = (position: string) => `<div data-testid="outer" style="position: ${position}; top: 0; height: 80px; background: #ffffff"><button data-testid="inner" style="position: ${position}; top: 0; height: 40px">Close</button></div>${ROWS}`;
+  for (const position of ['fixed', 'sticky']) {
+    const names = nodesOf(await treeOf(`${stays(position)}${ROWS.replaceAll('row-', 'more-')}`)).map(({ testId }) => testId).filter((id) => id === 'outer' || id === 'inner');
+    assert.deepEqual(names, ['outer', 'inner'], position);
+  }
+});
+
+test('from right to left, what is scrolled sideways keeps its place', async () => {
+  const cards = '<button style="width: 200px; height: 44px">Card</button>'.repeat(3);
+  await treeOf(`<div style="width: 1000px"><p data-testid="start" style="width: 80px">Start</p><p data-testid="end" style="width: 80px; margin-right: 920px">End</p></div><div data-testid="cards" style="width: 300px; overflow-x: auto; white-space: nowrap">${cards}</div>`);
+  await page.evaluate(() => {
+    document.body.dir = 'rtl';
+    document.querySelector('[data-testid=cards]')!.scrollLeft = -50;
+    scrollTo(-300, 0);
+  });
+  const tree = await treeNow();
+  assert.deepEqual([byId(tree, 'end').rect.x < 0, byId(tree, 'start').rect.x > 402], [true, true]);
+  const { rect, scroll } = byId(tree, 'cards');
+  assert.equal(scroll!.content!.x, rect.x - (600 - 300 - 50));
 });
 
 test('a page that can not scroll loses what is below the screen', async () => {

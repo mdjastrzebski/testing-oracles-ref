@@ -3,7 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 
-import type { Rect, UiStyle } from '../ui-tree/index.ts';
+import { bottom, right, type Rect, type UiStyle } from '../ui-tree/index.ts';
+import { nameOf, type Element, type Screen } from './screen.ts';
 
 /** `0xRRGGBB`. */
 export type Color = number;
@@ -64,11 +65,6 @@ export const exactColors = ({ color, backgroundColor }: UiStyle = {}): { backgro
   ...(color ? { text: parseHex(color) } : {}),
 });
 
-/** The exact colours of a screen as a picture of it, to tell its scheme without a screenshot. Each one counts for the whole box of its element. */
-export const painted = (elements: readonly { box: Rect; style?: UiStyle }[]): Pixels => ({
-  count: () => elements.flatMap(({ box, style }) => Object.values(exactColors(style)).map((color): [Color, number] => [color, box.width * box.height])),
-});
-
 /**
  * A box without its edges. A button can be round, up to half its height, and
  * then its corners show the page behind it. This is what fits inside the round
@@ -79,19 +75,56 @@ export function withoutEdges({ x, y, width, height }: Rect): Rect {
   return { x: x + edge, y: y + edge, width: width - 2 * edge, height: height - 2 * edge };
 }
 
-const schemes = new WeakMap<Pixels, string>();
+type Palettes = Record<string, Record<string, Color>>;
 
-/** The scheme, such as `light`, whose colours fill most of a screen. */
-export function schemeOf(pixels: Pixels, box: Rect, palettes: Record<string, Record<string, Color>>): string {
-  // Many rules ask this of the same screen, and counting all of it is slow.
-  const known = schemes.get(pixels);
-  if (known) return known;
-  const counts = new Map<Color, number>();
-  for (const [color, count] of pixels.count(box)) counts.set(color, (counts.get(color) ?? 0) + count);
-  const area = (colors: Record<string, Color>) => [...new Set(Object.values(colors))].reduce((sum, color) => sum + (counts.get(color) ?? 0), 0);
-  const scheme = Object.keys(palettes).sort((a, b) => area(palettes[b]!) - area(palettes[a]!))[0]!;
-  schemes.set(pixels, scheme);
+/** The palette whose colours count for most, or nothing when none of them is there. */
+function mostUsed(counts: readonly (readonly [Color, number])[], palettes: Palettes): string | undefined {
+  const total = new Map<Color, number>();
+  for (const [color, count] of counts) total.set(color, (total.get(color) ?? 0) + count);
+  const area = (colors: Record<string, Color>) => [...new Set(Object.values(colors))].reduce((sum, color) => sum + (total.get(color) ?? 0), 0);
+  const best = Object.keys(palettes).sort((a, b) => area(palettes[b]!) - area(palettes[a]!))[0]!;
+  return area(palettes[best]!) ? best : undefined;
+}
+
+const schemes = new WeakMap<Pixels | readonly Element[], string>();
+
+/** Remembers the scheme of a screen, as many rules ask for it and counting is slow. The first palette is for a screen with no colour of any. */
+function remember(key: Pixels | readonly Element[], palettes: Palettes, find: () => string | undefined): string {
+  const scheme = schemes.get(key) ?? find() ?? Object.keys(palettes)[0]!;
+  schemes.set(key, scheme);
   return scheme;
+}
+
+/** The scheme, such as `light`, whose colours fill most of a screenshot. */
+export const schemeOf = (pixels: Pixels, box: Rect, palettes: Palettes): string => remember(pixels, palettes, () => mostUsed(pixels.count(box), palettes));
+
+/** How far apart the points are at which a screen without a screenshot is looked at. */
+const STEP = 16;
+
+/**
+ * The scheme of a screen without a screenshot, from the exact colours that its source gives: the one whose colours are
+ * behind most of the screen. Each point counts once, for what is on top there, so neither the colour of a text nor
+ * a view that draws nothing changes it. Only when none of these is in the design do the colours of the texts say it.
+ */
+export const exactSchemeOf = ({ box, elements }: Screen, palettes: Palettes): string =>
+  remember(elements, palettes, () => {
+    const filled = elements.flatMap((element) => (element.style?.backgroundColor && element.seen.state !== 'scrolled-away' ? [{ element, name: nameOf(element), color: parseHex(element.style.backgroundColor) }] : []));
+    const colors: [Color, number][] = [];
+    for (let y = box.y + STEP / 2; y < bottom(box); y += STEP) {
+      for (let x = box.x + STEP / 2; x < right(box); x += STEP) {
+        const here = filled.filter(({ element }) => showsAt(element, x, y));
+        // The last one is on top, unless the source says that one before it lies on it.
+        const top = here.findLast(({ element }) => !here.some(({ name }) => element.coveredBy?.includes(name))) ?? here.at(-1);
+        if (top) colors.push([top.color, 1]);
+      }
+    }
+    return mostUsed(colors, palettes) ?? mostUsed(elements.flatMap(({ style }) => (style?.color ? [[parseHex(style.color), 1] as const] : [])), palettes);
+  });
+
+/** Whether an element is at a point, and in view there in what it scrolls in. */
+function showsAt({ box, scroller }: Element, x: number, y: number): boolean {
+  if (x < box.x || x >= right(box) || y < box.y || y >= bottom(box)) return false;
+  return !scroller || showsAt(scroller, x, y);
 }
 
 /** The contrast of two colours as WCAG defines it, from 1 (the same) to 21 (black on white). */

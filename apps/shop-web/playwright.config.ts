@@ -23,7 +23,8 @@ export default defineConfig<LayoutOracleUse>({
   ],
   reporter: [['list'], ['@layout-oracle/adapter-dom/playwright-reporter']],
   webServer: {
-    command: 'bun run build && bun run preview',
+    // Without a script in between, so that the server is gone when a run ends and the next one can start.
+    command: `bun run build && exec node_modules/.bin/vite preview --port ${port} --strictPort`,
     url: `http://localhost:${port}`,
     // A server that is still there could serve an older build.
     reuseExistingServer: false,

@@ -48,13 +48,28 @@ bun run layout check .layout/mobile .layout/desktop
   navigation. A blank page before the first one is left out.
 - **Options** next to `dir`: `bugs`, `timeout` and `screenshots`. Without `layoutOracle`,
   nothing is saved and the tests run as usual.
-- **A capture never fails a test.** What could not be read is a gap in the report.
-- **It takes time:** 0.1 seconds or more for each action, until the page is at rest. When an element
-  does not come, the test fails up to `timeout` later (3 seconds).
-- **Only the `page` of the test is saved.** Popups, pages from `context.newPage()` and
-  actions of an `ElementHandle` are not.
-- Playwright has no public way to run something before each action. So this wraps its
-  methods while the tests run, and says so when a new version misses one.
+- **A capture never fails a test.** What could not be read is a gap in the report, also when the
+  page does not answer, or is closed before its last screen was saved.
+- **It takes time:** 0.1 seconds or more for each action, until the page is at rest, or up to `timeout`
+  (3 seconds) when it keeps moving or the element does not come. The test gets that time back, so its
+  own timeout grows. An action with a `timeout` option waits no longer than that for its element.
+- **Actions start in the order of the test,** also in a `Promise.all`. They start one after the other.
+- **Only the `page` of the test is saved.** When a test uses another page, the report has a gap.
+- **Not noticed:** a change that is no action, such as `page.evaluate`, `page.clock` or a `mouse.move`,
+  and actions of an `ElementHandle`. The next action or the end of the test saves what they led to.
+
+### How it hooks into Playwright
+
+Playwright has no public way to run something before each action, and tests should not have to
+name the oracle. So `withLayoutOracle` does two things that are not in its public API:
+
+| What | Why | What limits it |
+|---|---|---|
+| It replaces the action methods of Playwright's classes, once in each worker | To save the screen before an action | A page that is not under test gets the original at once. A method that Playwright does not have is a gap in the report |
+| It puts its own `Error.prepareStackTrace` before that of Playwright | So that an error points to the line of the test | Only while a test with a `page` runs. It is put back after that |
+
+After an update of Playwright, run the tests of this package. One of them compares all methods of
+these classes with those that it knows, and fails on a new one.
 
 Playwright is an optional peer dependency: the package uses the version of your
 project, and never installs one. Your project needs `"type": "module"` in its

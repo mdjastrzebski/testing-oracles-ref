@@ -1,6 +1,6 @@
 import { BASKET, expect, test } from './test.ts';
 
-const FORM = '<input id="text"><input id="box" type="checkbox"><input id="file" type="file"><select id="list"><option>a<option>b</select><button id="button">Go</button><p id="end">End</p>';
+const FORM = '<input id="text"><input id="box" type="checkbox"><input id="file" type="file"><select id="list"><option>a<option>b</select><button id="button" ondragover="event.preventDefault()">Go</button><p id="end">End</p>';
 
 test('locator', async ({ page }) => {
   await page.setContent(FORM);
@@ -23,6 +23,7 @@ test('locator', async ({ page }) => {
   await button.tap();
   await button.dispatchEvent('click');
   await button.dragTo(page.locator('#end'));
+  await button.drop({ data: { 'text/plain': 'a' } });
   await page.locator('#end').scrollIntoViewIfNeeded();
   await expect(text).toHaveValue('bcd');
 });
@@ -69,6 +70,7 @@ test('navigation', async ({ page }) => {
   await page.goBack();
   await page.goForward();
   await page.reload();
+  await page.emulateMedia({ colorScheme: 'dark' });
   await page.setViewportSize({ width: 500, height: 500 });
   await page.setContent('<p>New</p>');
   await page.close();

@@ -7,13 +7,32 @@ import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
 import { checkRun, loadDesign, readRunInfo } from '@layout-oracle/core';
 import type { FullConfig, Suite } from '@playwright/test/reporter';
+import { chromium } from 'playwright';
 
 import type { CaptureRecord } from '../src/capture/format.ts';
 import { domAdapter } from '../src/index.ts';
 import LayoutOracleReporter from '../src/playwright/reporter.ts';
+import { ACTIONS } from '../src/playwright/with-layout-oracle.ts';
 import { PAGE_DIR } from './helpers.ts';
 
 const CLI = join(dirname(createRequire(import.meta.url).resolve('@playwright/test/package.json')), 'cli.js');
+
+/** Methods that read, wait, find elements or set something up, and those that a capture leaves out on purpose. */
+const NO_ACTION = new RegExp(`^(${[
+  // Find
+  'locator', 'getBy.*', 'frameLocator', 'filter', 'visible', 'first', 'last', 'nth', 'and', 'or', 'all', 'contentFrame', 'frame.*', 'mainFrame', 'parentFrame', 'childFrames', 'elementHandles?', '\\$\\$?', 'normalize',
+  // Read
+  'is[A-Z].*', 'all(Inner|Text).*', 'inner(HTML|Text)', 'textContent', 'getAttribute', 'inputValue', 'boundingBox', 'count', 'content', 'title', 'url', 'name', 'page', 'context', 'opener', 'video', 'viewportSize', 'screenshot', 'pdf', 'ariaSnapshot(JSON)?', 'describe', 'description', 'toString', 'requests', 'workers', '(clear)?(consoleMessages|pageErrors|ConsoleMessages|PageErrors)',
+  // Wait
+  'waitFor.*', 'pause',
+  // Run code of the test: it can change the page, and the README says that it is not saved
+  'evaluate.*', '\\$\\$?eval', 'add(Script|Style)Tag',
+  // Set up
+  'setDefault.*', 'setExtraHTTPHeaders', 'expose.*', 'addInitScript', '(un)?route.*', '(add|remove)LocatorHandler', 'requestGC', 'bringToFront', '(cancelP|p)ickLocator', '(hideH|h)ighlight',
+  // Go on with what `down` started
+  'up', 'move',
+].join('|')})$`);
+
 const design = await loadDesign(`${PAGE_DIR}design.yaml`);
 
 /** Runs tests of `tests/playwright` with Playwright Test, and hands on its output and the folder with the runs. */
@@ -63,22 +82,50 @@ describe('Playwright Test', { concurrency: 3 }, () => {
       const captures = capturesOf(join(dir, 'phone'));
       const before = Object.fromEntries(Object.entries(captures).map(([title, records]) => [title, records.map((record) => record.before)]));
       assert.deepEqual(before, {
-        locator: ['fill', 'clear', 'press', 'pressSequentially', 'selectText', 'focus', 'blur', 'check', 'uncheck', 'setChecked', 'selectOption', 'setInputFiles', 'hover', 'click', 'dblclick', 'tap', 'dispatchEvent', 'dragTo', 'scrollIntoViewIfNeeded', 'end'],
+        locator: ['fill', 'clear', 'press', 'pressSequentially', 'selectText', 'focus', 'blur', 'check', 'uncheck', 'setChecked', 'selectOption', 'setInputFiles', 'hover', 'click', 'dblclick', 'tap', 'dispatchEvent', 'dragTo', 'drop', 'scrollIntoViewIfNeeded', 'end'],
         page: ['fill', 'press', 'type', 'focus', 'check', 'uncheck', 'setChecked', 'selectOption', 'setInputFiles', 'hover', 'click', 'dblclick', 'tap', 'dispatchEvent', 'dragAndDrop', 'click', 'end'],
         devices: ['press', 'type', 'insertText', 'down', 'click', 'dblclick', 'down', 'wheel', 'tap', 'end'],
-        navigation: ['goto', 'goBack', 'goForward', 'reload', 'setViewportSize', 'setContent', 'close'],
+        navigation: ['goto', 'goBack', 'goForward', 'reload', 'emulateMedia', 'setViewportSize', 'setContent', 'close'],
         'no page': [],
         'nothing opened': [],
         late: ['click', 'click', 'end'],
         moving: ['end'],
-        'other page': ['end'],
+        'other page': ['other page', 'end'],
       });
       // The second screen is the one that the test clicks on, and not the empty one before it.
       assert.ok(JSON.stringify(captures.late![1]).includes('"testId":"late"'));
       const { gaps } = checkRun(join(dir, 'phone'), domAdapter, { design });
       // A test that shows no page is said to have none.
-      assert.deepEqual(gaps, ['no page: nothing was captured', 'nothing opened: nothing was captured', 'moving, step 0 (end): the page never came to rest']);
+      assert.deepEqual(gaps, ['no page: nothing was captured', 'nothing opened: nothing was captured', 'moving, step 0 (end): the page never came to rest', 'other page, step 0 (other page): the test uses another page too, and only its own page is saved']);
     }));
+
+  test('a test does the same as without the captures, and what they miss is in the report', async () => {
+    for (const layout of [true, false]) await play('order.spec.ts', ({ out, dir }) => {
+      assert.match(out, /5 passed/);
+      if (!layout) return;
+      const steps = Object.fromEntries(Object.entries(capturesOf(join(dir, 'phone'))).map(([title, records]) => [title, records.map(({ step, before }) => `${step} ${before}`)]));
+      assert.deepEqual(steps['two at once'], ['0 click', '1 click', '2 end']);
+      assert.deepEqual(steps['one that waits does not stop the others'], ['0 click', '1 click', '2 end']);
+      const { gaps } = checkRun(join(dir, 'phone'), domAdapter, { design });
+      assert.deepEqual(gaps.filter((gap) => !gap.includes('never came to rest')), ['closed by its context, step 1 (end): the page was closed before its last screen was saved']);
+    }, { layout });
+  });
+
+  test('every method of Playwright is known: it saves the screen first, or it is no action', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      const methods = (one: object) => Object.getOwnPropertyNames(Object.getPrototypeOf(one)).filter((name) => name !== 'constructor' && !name.startsWith('_'));
+      const all = { locator: methods(page.locator('html')), frame: methods(page.mainFrame()), page: methods(page), keyboard: methods(page.keyboard), mouse: methods(page.mouse), touchscreen: methods(page.touchscreen) };
+      for (const [kind, names] of Object.entries(all)) {
+        const saves: readonly string[] = ACTIONS[kind as keyof typeof ACTIONS];
+        assert.deepEqual(saves.filter((name) => !names.includes(name)), [], `${kind} has no such method`);
+        assert.deepEqual(names.filter((name) => !saves.includes(name) && !NO_ACTION.test(name)), [], `add them to ACTIONS or to NO_ACTION: ${kind}`);
+      }
+    } finally {
+      await browser.close();
+    }
+  });
 
   test('the run says how each attempt went', () =>
     play('results.spec.ts', ({ dir }) => {

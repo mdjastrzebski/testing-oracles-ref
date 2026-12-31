@@ -27,8 +27,8 @@ Four lists are elsewhere, next to what they are about:
 |---|---|---|
 | `withLayoutOracle` uses `context.unstable_raw` and the way engines are put together in one version of e2e. | An upgrade can break it, and the versions are pinned. | Ask e2e for a public way to read the raw screen. |
 | A capture makes agent-device forget the element that e2e was about to act on. | The wrapper answers `NODE_STALE` once, and e2e finds the element again. | Capture without a new snapshot session in agent-device. |
-| `withLayoutOracle` of `adapter-dom` wraps the methods of Playwright's own classes, and hides itself from stack traces. | A new Playwright can add an action that is not saved. One that is missing stops the tests with a message. | Ask Playwright for a public way to run something before each action. |
-| Only the `page` of a Playwright test is saved. | Popups and pages from `context.newPage()` are missed. | Watch every page of the context. |
+| `withLayoutOracle` of `adapter-dom` wraps the methods of Playwright's own classes, and hides itself from stack traces. | A project can use a newer Playwright than the one tested here, with an action that is not saved. For the one here, a test names every method that is not known. | Ask Playwright for a public way to run something before each action. |
+| Only the `page` of a Playwright test is saved. | Popups and other pages are not checked. The report has a gap for them. | Watch every page of the context. |
 | The browser gives no element for a `::before` or `::after`, and `coveredBy: []` comes from a few points of an element. | What lies between these points, or shows only as a pseudo-element, can be missed. | Look at more points, or at the pixels of a screenshot. |
 
 ## Tests and CI

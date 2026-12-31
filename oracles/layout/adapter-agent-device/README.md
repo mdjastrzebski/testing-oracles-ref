@@ -10,7 +10,7 @@ Wrap the engine and add the reporter, as in
 [`e2e.config.ts`](../../../e2e/e2e.config.ts):
 
 ```ts
-import { layoutRunReporter, withLayoutCapture } from '@layout-oracle/adapter-agent-device/capture';
+import { layoutOracleReporter, withLayoutOracle } from '@layout-oracle/adapter-agent-device/capture';
 ```
 
 `agentDeviceAdapter`, from the package itself, is what reads such a run. The
@@ -18,7 +18,7 @@ import { layoutRunReporter, withLayoutCapture } from '@layout-oracle/adapter-age
 
 ## How it captures
 
-`withLayoutCapture` wraps the e2e engine in `e2e.config.ts`. It reads the
+`withLayoutOracle` wraps the e2e engine in `e2e.config.ts`. It reads the
 screen before every action except scrolling, and at the end of each test. The
 one scroll it does read the screen before is e2e's `scrollIntoView`, when no
 swipe came first: e2e sends it even when nothing has to move. It

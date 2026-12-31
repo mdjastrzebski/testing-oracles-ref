@@ -7,7 +7,7 @@ import { checkRun, readRunInfo } from '@layout-oracle/core';
 import { PNG } from 'pngjs';
 
 import { readCaptures, type RawSnapshot } from '../src/capture/format.ts';
-import { withLayoutCapture } from '../src/capture/with-layout-capture.ts';
+import { withLayoutOracle } from '../src/capture/with-layout-oracle.ts';
 import { agentDeviceAdapter } from '../src/index.ts';
 import { design } from './helpers.ts';
 
@@ -57,7 +57,7 @@ async function run(steps: (actions: Actions) => Promise<void>) {
     settings: { update: async () => ({}) },
   };
   const nothing = async (..._args: unknown[]) => {};
-  const mobile = withLayoutCapture(
+  const mobile = withLayoutOracle(
     {
       start: async () => ({
         launch: async (_options: { id: string }) => ({

@@ -2,13 +2,13 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 
+import { saveSample } from '@layout-oracle/adapter-agent-device/samples';
 import {
   applyWaivers, automaticChecks, checkRun, count, describeWaiver, loadDesign, loadPlanted, loadSpecs, loadWaivers, namesRule, parseSpec, readRunInfo, readTrees,
   renderDetection, renderReport, score, specFiles, specRules, translateRun, TREES_DIR, type RunReport, type Waiver,
 } from '@layout-oracle/core';
 
 import { adapterFor } from './adapters.ts';
-import { keepSample, translateSamples } from './sample.ts';
 
 const USAGE = `bun run validate                  whether the spec files are right, without a run
 bun run check <run>...            what is wrong on the screens of each run
@@ -18,8 +18,7 @@ bun run detection <run with bugs> <run without>
                                   the tests, the planted bugs that were found and the false alarms, for CI
 bun run score <run>...            which seeded bugs were found; needs runs without a bug too
 bun run sample <run> <part of a test title> <step> <name>
-                                  keep one screen for the tests of these packages: its capture and its UI tree
-bun run sample                    translate the kept captures again, after a change to an adapter
+                                  keep the capture of one screen for the tests of these packages
 
 A run is a directory written by an e2e run with E2E_LAYOUT_DIR set, or by startRun of the DOM adapter.
 Its run.json says which adapter reads it. Every command that checks a run translates it first.
@@ -35,15 +34,11 @@ const { values, positionals } = parseArgs({ allowPositionals: true, options: { d
 const [command, ...dirs] = positionals;
 if (command === 'sample') {
   const [dir, title, step, name] = dirs;
-  if (!dirs.length) {
-    console.log(`translated ${translateSamples()} samples`);
-    process.exit(0);
-  }
   if (!dir || !title || !step || !name) {
     console.error(USAGE);
     process.exit(2);
   }
-  for (const file of keepSample(dir, title, Number(step), name)) console.log(`wrote ${file}`);
+  console.log(`wrote ${saveSample(dir, title, Number(step), name)}`);
   process.exit(0);
 }
 if (command === 'validate' ? dirs.length > 0 : (!dirs.length || !['check', 'translate', 'report', 'detection', 'score'].includes(command!) || (command === 'report' && dirs.length > 1) || (command === 'detection' && dirs.length !== 2))) {

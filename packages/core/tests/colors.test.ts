@@ -8,8 +8,9 @@ import { specRules } from '../src/layout/spec-rules.ts';
 import { scaled } from '../src/layout/text-size.ts';
 import { widthOf } from '../src/layout/text.ts';
 import { parseSpec } from '../src/layout/spec.ts';
-import { bottom, right, type Rect } from '../src/ui-tree/index.ts';
+import { bottom, right, type Rect, type UiTree } from '../src/ui-tree/index.ts';
 import { design, screenOf } from './helpers.ts';
+import { cart, catalog, product } from './screens.ts';
 
 const { light, dark } = design.colors as { light: Record<string, Color>; dark: Record<string, Color> };
 
@@ -47,7 +48,7 @@ test('tells light from dark mode by the colours that fill the screen', () => {
 
 /** The cart in dark mode, with the total painted in a colour of its own. */
 function darkCart(total: Color) {
-  const screen = screenOf('cart-full-discount');
+  const screen = screenOf(cart());
   const { box } = screen.elements.find((e) => e.id === 'cart-total')!;
   screen.pixels = painted(dark.surface!, dark.text!, { box, background: dark.surface!, text: total });
   return screen;
@@ -60,21 +61,21 @@ test('contrast: dark text in dark mode', () => {
 });
 
 test('contrast: text scrolled behind the status bar, above the header, is not read', () => {
-  const screen = screenOf('checkout-scrolled-from-field');
-  const label = screen.elements.find((e) => e.role === 'text' && e.label === 'Street and number')!;
+  const screen = screenOf(cart());
+  const label = screen.elements.find((e) => e.id === 'cart-line-p01-name')!;
   const faint = () => {
     screen.pixels = painted(light.surface!, light.text!, { box: label.box, background: light.surface!, text: 0xfeffff });
     classifyElements(screen);
     return readable(design).check(screen).findings.flatMap((finding) => Object.keys(finding.elements));
   };
   label.box = { ...label.box, y: bottom(screen.header!) + 10 };
-  assert.deepEqual(faint(), ['text "Street and number"'], 'below the header it is in view');
+  assert.deepEqual(faint(), ['cart-line-p01-name'], 'below the header it is in view');
   label.box = { ...label.box, y: screen.header!.y - label.box.height - 5 };
   assert.deepEqual(faint(), []);
 });
 
 test('contrast: text that sticks out of its card is not read, as the page behind it shows', () => {
-  const screen = screenOf('android-cart');
+  const screen = screenOf(cart());
   const price = screen.elements.find((e) => /^cart-line-.*-price$/.test(e.id ?? ''))!;
   const card = screen.elements.find((e) => e.id === price.id!.replace(/-price$/, ''))!;
   const faint = () => {
@@ -95,7 +96,7 @@ test('spec: a colour by its name in the design, in the scheme of the screen', ()
 });
 
 test('colours without a screenshot are not checked', () => {
-  assert.equal(readable(design).check(screenOf('cart-full-discount')).notChecked, 'the capture has no screenshot');
+  assert.equal(readable(design).check(screenOf(cart())).notChecked, 'the capture has no screenshot');
 });
 
 test('spec: a colour for each state of a control', () => {
@@ -114,8 +115,8 @@ test('spec: a colour for each state of a control', () => {
 });
 
 /** A screen with one element painted in colours of its own, and the ids that `contrast` reports. */
-function unreadable(sample: string, id: string, text: Color, background: Color, state: { focused?: boolean } = {}) {
-  const screen = screenOf(sample);
+function unreadable(tree: UiTree, id: string, text: Color, background: Color, state: { focused?: boolean } = {}) {
+  const screen = screenOf(tree);
   const element = screen.elements.find((e) => e.id === id)!;
   Object.assign(element, state);
   screen.pixels = painted(light.surface!, light.text!, { box: withoutEdges(element.box), background, text });
@@ -124,13 +125,13 @@ function unreadable(sample: string, id: string, text: Color, background: Color, 
 
 test('contrast: the hint of a field', () => {
   const hint = parseHex('#C7C7CC');
-  assert.deepEqual(unreadable('catalog', 'catalog-search', hint, light.surface!), ['catalog-search']);
-  assert.deepEqual(unreadable('catalog', 'catalog-search', hint, light.surface!, { focused: true }), [], 'the cursor has a colour too');
+  assert.deepEqual(unreadable(catalog(), 'catalog-search', hint, light.surface!), ['catalog-search']);
+  assert.deepEqual(unreadable(catalog(), 'catalog-search', hint, light.surface!, { focused: true }), [], 'the cursor has a colour too');
 });
 
 test('contrast: the label of a button that iOS does not list, held to the limit for icons', () => {
-  assert.deepEqual(unreadable('cart-full-discount', 'cart-checkout', parseHex('#8FB0FF'), light.primary!), ['cart-checkout']);
-  assert.deepEqual(unreadable('cart-full-discount', 'cart-checkout', light.badge!, light.background!), []);
+  assert.deepEqual(unreadable(cart(), 'cart-checkout', parseHex('#8FB0FF'), light.primary!), ['cart-checkout']);
+  assert.deepEqual(unreadable(cart(), 'cart-checkout', light.badge!, light.background!), []);
 });
 
 test('contrast: large text may have less, but only in a box of just its size', () => {
@@ -138,7 +139,7 @@ test('contrast: large text may have less, but only in a box of just its size', (
   const gray = parseHex('#8A8A8A');
   const [body, title, display] = ['body', 'title', 'display'].map((name) => design.styles.ios.find((style) => style.name === name)!);
   const least = (height: number, style = title!, wider = 0, label = 'Save', textScale = 1) => {
-    const screen = screenOf('product-sold-out-end');
+    const screen = screenOf(product('sold-out'));
     const element = screen.elements.find((e) => e.id === 'product-name')!;
     element.label = label;
     element.box = { ...element.box, y: 300, width: widthOf(label, style)! + wider, height };
@@ -181,10 +182,10 @@ test('spec: the background of a bar is not the colour of the button on it', () =
 });
 
 test('differs-by-state: a selected chip must look different from the others, in any colours', () => {
-  const screen = screenOf('catalog');
+  const screen = screenOf(catalog());
   const chips = screen.elements.filter((e) => e.id?.startsWith('category-') && e.seen.state === 'whole');
   const selected = chips.find((chip) => chip.selected)!;
-  assert.ok(selected && chips.length > 2, 'the sample has a selected chip and others in view');
+  assert.ok(selected && chips.length > 2, 'the screen has a selected chip and others in view');
   const rule = specRules(
     parseSpec('version: 0\nname: s\nprecondition: { visible: $list }\nelements:\n  $list: { test-id: "catalog-list", scrolls: true }\n  $chip: { test-id: "category-{key}" }\nrules:\n  r: { expect: $chip, background: { differs-by-state: [default, selected] } }\n', 's.layout.yaml', design),
     design,

@@ -5,18 +5,17 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { loadSpecs, parseSpec } from '../src/layout/spec.ts';
-import { loadSample } from '../src/samples.ts';
 import type { UiNode, UiTree } from '../src/ui-tree/index.ts';
 import { checkScreens, design, SHOP } from './helpers.ts';
+import { product } from './screens.ts';
 
 const specs = loadSpecs(`${SHOP}specs`, design);
 
-const IN_STOCK = 'android-product-all-bugs';
-const SOLD_OUT = 'product-sold-out-end';
+const IN_STOCK = product('in-stock');
+const SOLD_OUT = product('sold-out');
 
-/** A sample's tree without the elements whose test ids are given, as if the app had not drawn them. */
-function without(sample: string, ...ids: string[]): UiTree {
-  const { tree } = loadSample(sample);
+/** A tree without the elements whose test ids are given, as if the app had not drawn them. */
+function without(tree: UiTree, ...ids: string[]): UiTree {
   const keep = ({ children, ...node }: UiNode): UiNode => ({ ...node, ...(children ? { children: children.filter(({ testId }) => !ids.includes(testId ?? '')).map(keep) } : {}) });
   return { ...tree, root: keep(tree.root) };
 }
@@ -28,14 +27,14 @@ const rules = (report: ReturnType<typeof check>) => report.findings.map(({ rule 
 
 test('an in-stock product without its stepper is a finding', () => {
   const missing = (report: ReturnType<typeof check>) => rules(report).filter((rule) => rule.startsWith('product-in-stock: '));
-  assert.deepEqual(missing(check(loadSample(IN_STOCK).tree)), []);
+  assert.deepEqual(missing(check(IN_STOCK)), []);
   const report = check(without(IN_STOCK, 'product-quantity-decrease', 'product-quantity-value', 'product-quantity-increase'));
   assert.deepEqual(missing(report), ['product-in-stock: $decrease', 'product-in-stock: $quantity', 'product-in-stock: $increase']);
   assert.deepEqual(report.findings.find(({ rule }) => rule === 'product-in-stock: $quantity')!.data, { missing: 'product-quantity-value' });
 });
 
 test('a run without a sold-out product lists that state as never seen', () => {
-  const { unchecked, gaps } = check(loadSample(IN_STOCK).tree);
+  const { unchecked, gaps } = check(IN_STOCK);
   assert.deepEqual(unchecked['product-sold-out'], ['its screen never appeared: no screen showed product-bar, notify-me, without add-to-cart']);
   assert.equal(unchecked['product-in-stock'], undefined);
   // It rules out "Notify me", so that is not something it left unchecked.
@@ -44,14 +43,14 @@ test('a run without a sold-out product lists that state as never seen', () => {
 });
 
 test('a sold-out product is checked by its own state, and not as in stock', () => {
-  const { unchecked } = check(loadSample(SOLD_OUT).tree);
+  const { unchecked } = check(SOLD_OUT);
   assert.match(unchecked['product-in-stock']![0]!, /never appeared/);
   assert.equal(unchecked['product-sold-out'], undefined);
 });
 
 test('a product in a state that no spec describes is a gap', () => {
   const neither = without(IN_STOCK, 'add-to-cart');
-  const report = check(loadSample(SOLD_OUT).tree, neither, neither);
+  const report = check(SOLD_OUT, neither, neither);
   assert.deepEqual(report.gaps, ['product is in a state that no spec describes, on 2 screens, first in shop, step 1']);
 });
 

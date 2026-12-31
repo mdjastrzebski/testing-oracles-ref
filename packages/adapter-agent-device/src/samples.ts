@@ -3,7 +3,7 @@ import { readRunInfo } from '@layout-oracle/core';
 
 import { readCaptures, trustedTextSize, type RawSnapshot } from './capture/format.ts';
 
-/** One capture kept in the repo to test the translation with, and through its UI tree in the core package, the rules. It is not a baseline: no app run is compared with it. */
+/** One capture kept in the repo to test the translation with, and the way from there to the findings. It is not a baseline: no app run is compared with it. */
 export interface Sample {
   /** The capture version it was saved from. Old samples do not have it, and are version 1. */
   version?: number;

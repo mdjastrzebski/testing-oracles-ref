@@ -50,6 +50,28 @@ test('a box that is cut at the left side of the screen is the mirror of one at t
   assert.deepEqual(seen(tree, 'size-45'), { state: 'clipped', trusted: { ...ALL, left: false, right: false }, cause: 'the screen', offScreen: { past: 21 } });
 });
 
+test('a box is cut by a sideways scroll view only where that view ends', () => {
+  const cause = (x: number) => seen(treeOf([['group', '', [0, 100, 300, 36], 0, 'row', { scroll: { axis: 'horizontal' } }], ['button', 'Shoes', [x, 100, 60, 36], 1, 'chip', { clippedEdges: ['right'] }]]), 'chip').cause;
+  assert.equal(cause(240), 'scroll view row');
+  assert.equal(cause(200), 'the screen');
+});
+
+test('what goes on past the side of its card is clipped by it', () => {
+  const badge = (x: number, y: number, width: number) => seen(treeOf([['group', '', [16, 100, 200, 60], 0, 'card'], ['text', 'New', [x, y, width, 20], 0, 'badge']]), 'badge');
+  assert.deepEqual(badge(100, 120, 150), { state: 'clipped', trusted: ALL, cause: 'its card card' });
+  assert.equal(badge(16, 100, 250).state, 'clipped', 'from its corner');
+  assert.equal(badge(15.5, 99.5, 250).state, 'clipped', 'from its corner, rounded');
+  assert.equal(badge(100, 140.5, 150).state, 'clipped', 'at its end, rounded');
+  for (const [x, y, width] of [[100, 120, 116], [100, 120, 116.5], [10, 120, 250], [216, 120, 50], [100, 90, 150], [100, 150, 150]] as const) assert.equal(badge(x, y, width).state, 'whole', `${x}, ${y}, ${width}`);
+});
+
+test('only what does not scroll, in a view with a size, is past the bottom of the screen', () => {
+  const pay = (...views: Shown[]) => seen(treeOf([...views, ['button', 'Pay', [16, 850, 370, 48], views.length, 'pay']]), 'pay').offBottom;
+  assert.deepEqual(pay(), { past: 24 });
+  assert.equal(pay(['scroll-area', '', [0, 100, 402, 774]]), undefined);
+  assert.equal(pay(['group', '', [0, 850, 402, 0]]), undefined);
+});
+
 test('content at the top of a page is only cut when the page has more above it', () => {
   const image = (clippedEdges?: Edge[]) => {
     const shown: Shown[] = [['scroll-area', '', [0, 108, 402, 766], 0, 'page'], ['image', 'Watch', [0, 108, 402, 274], 1, 'photo', clippedEdges ? { clippedEdges } : {}]];

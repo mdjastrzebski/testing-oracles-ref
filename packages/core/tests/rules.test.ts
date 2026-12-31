@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { genericRules } from '../src/layout/rules/generic.ts';
-import { textFit } from '../src/layout/rules/text-fit.ts';
+import { possibleStyles, textFit } from '../src/layout/rules/text-fit.ts';
 import { classifyElements, toScreen, WHOLE, type Element, type Screen } from '../src/layout/screen.ts';
 import { appliesTo, specRules } from '../src/layout/spec-rules.ts';
 import { loadSpecs } from '../src/layout/spec.ts';
@@ -200,6 +200,13 @@ test('generic: content that is too short to scroll out from under the header', (
   );
 });
 
+test('generic: content that can scroll out from under the header is fine', () => {
+  // It ends in view, but with the header above it, it is higher than the list.
+  const under = (height: number) => drawn(['header', '', [0, 47, 402, 54]], ['scroll-area', '', [0, 0, 402, 761], 0, 'list'], ['group', '', [0, 0, 402, height], 2], ['button', 'Home', [16, 16, 370, 128], 3, 'home']);
+  assert.deepEqual(under(660), ['stuck-under-bar: home, the header']);
+  assert.deepEqual(under(700), []);
+});
+
 /** A button in a list whose content ends here, with a sticky bar over the end of the list. */
 const underBar = (contentEnds: number) =>
   drawn(
@@ -349,6 +356,25 @@ test('generic: summary rows cut off at a large text size, on iOS, with the saved
   assert.deepEqual(largeCart('ios', 36, 36, 1.786), []);
   // Without it, the six cut rows outvote the rest, and their height passes for another text size.
   assert.deepEqual(largeCart('ios', 36, 22), []);
+});
+
+test('generic: without a saved text size on iOS, the lines of the texts give it', () => {
+  const lineHeights = (...heights: number[]) => {
+    const screen = screenOf(treeOf(heights.map((height, i): Shown => ['text', 'Mug', [16, 100 + i * 100, 370, height]])));
+    return possibleStyles(screen, design)(screen.elements[1]!).map(({ lineHeight }) => Math.round(lineHeight * 10) / 10);
+  };
+  assert.deepEqual(lineHeights(80), [16, 20, 20], 'the normal size, though another takes fewer lines');
+  assert.deepEqual(lineHeights(36), [17.9, 35.8], 'one line of a larger size, not two of a smaller one');
+  assert.deepEqual(lineHeights(35.7, 35.7, 39.3, 20), [35.7, 35.7], 'the size that most texts have');
+});
+
+test('generic: a text that is hardly there or covered has no room to measure', () => {
+  const fit = (...shown: Shown[]) => findings(screenOf(treeOf([['text', 'Total', [16, 100, 200, 20]], ...shown]))).filter((finding) => finding.startsWith('text-fit'));
+  const long = 'A long text that does not fit';
+  assert.deepEqual(fit(['text', long, [16, 200, 60, 20], 0, 'note']), ['text-fit: note']);
+  assert.deepEqual(fit(['text', long, [16, 200, 0.5, 20], 0, 'note']), []);
+  assert.deepEqual(fit(['text', long, [16, 200, 60, 0.5], 0, 'note']), []);
+  assert.deepEqual(fit(['text', long, [16, 200, 60, 20], 0, 'note', { coveredBy: ['menu'] }]), []);
 });
 
 test('generic: a text that is wider than its box', () => {

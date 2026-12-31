@@ -17,11 +17,25 @@ await run.test({ title: 'pays', file: 'pay.test.ts' }, page, async (capture) => 
 });                                            // the last screen is saved too
 ```
 
-Then check the run with the [CLI](../cli/README.md), in a folder with your
-`design.yaml` and `specs/`:
+A run needs a folder of its own: `startRun` stops when there is one in it already.
+Playwright starts a new worker for each file that runs at the same time, and after
+each test that fails. So give each worker its own folder, and delete the old ones
+before you run the tests again:
+
+```ts
+import { test as base } from '@playwright/test';
+
+export const test = base.extend<{}, { run: ReturnType<typeof startRun> }>({
+  run: [({}, use, testInfo) => use(startRun(`.layout/worker-${testInfo.workerIndex}`)), { scope: 'worker' }],
+});
+```
+
+Then check the runs with the [CLI](../cli/README.md). `bun run check` is a script of
+[`oracles/layout`](../package.json), so run it there, or copy the scripts to the
+folder with your `design.yaml` and `specs/`:
 
 ```bash
-bun run check .layout/my-run
+bun run check .layout/worker-*
 ```
 
 - An element goes by its `data-testid`.

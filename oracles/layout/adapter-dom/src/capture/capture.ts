@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunInfo } from '@layout-oracle/core';
 import type { Page } from 'playwright';
@@ -30,7 +30,7 @@ export type Capture = (before: string) => Promise<void>;
 const STILL = 100;
 
 /**
- * Starts a run in a directory, for the layout oracle to check. Each test gets the
+ * Starts a run in a directory of its own, for the layout oracle to check. Each test gets the
  * function that saves a screen, and its last screen is saved when it ends:
  *
  *     const run = startRun('.layout/my-run');
@@ -40,6 +40,8 @@ const STILL = 100;
  *     });
  */
 export function startRun(dir: string, { bugs = [], screenshots = false, timeout = 3000 }: RunOptions = {}) {
+  // Another worker or an earlier run wrote it, and its results would be lost.
+  if (existsSync(join(dir, 'run.json'))) throw new Error(`${dir} already has a run. Delete it first, and give each worker a folder of its own, with testInfo.workerIndex in its name`);
   mkdirSync(dir, { recursive: true });
   const info: RunInfo = { source: SOURCE, bugs, tests: {} };
   const save = () => writeFileSync(join(dir, 'run.json'), JSON.stringify(info, null, 2));
@@ -51,8 +53,6 @@ export function startRun(dir: string, { bugs = [], screenshots = false, timeout 
       const attemptId = `t${Object.keys(info.tests).length + 1}`;
       const records: CaptureRecord[] = [];
       const keep = () => writeFileSync(join(dir, `${attemptId}.jsonl`), records.map((record) => `${JSON.stringify(record)}\n`).join(''));
-      // A run that was here before can have left its own.
-      keep();
       const capture: Capture = async (before) => {
         const at = { version: CAPTURE_VERSION, attemptId, step: records.length, before };
         try {

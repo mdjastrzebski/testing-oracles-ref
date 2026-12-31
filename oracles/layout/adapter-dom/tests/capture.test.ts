@@ -51,12 +51,21 @@ test('a screenshot gives the colours that the page does not say', () =>
     await page.goto('about:blank');
     await page.setContent('<!doctype html><body style="margin: 0; background: #ffffff"><p data-testid="note" style="color: #00000040; font: 40px/50px Arial">Some words</p>');
     for (const screenshots of [false, true]) {
-      await startRun(dir, { screenshots }).test(shop, page, async () => {});
-      assert.equal(existsSync(join(dir, 't1-0.png')), screenshots);
-      const report = checkRun(dir, domAdapter, { design });
+      const own = join(dir, `${screenshots}`);
+      await startRun(own, { screenshots }).test(shop, page, async () => {});
+      assert.equal(existsSync(join(own, 't1-0.png')), screenshots);
+      const report = checkRun(own, domAdapter, { design });
       assert.deepEqual(found(report), screenshots ? ['contrast: note'] : []);
       assert.deepEqual(report.unchecked.contrast, screenshots ? undefined : ['the capture has no screenshot']);
     }
+  }));
+
+test('a run does not write over another one, such as that of a worker before it', () =>
+  withDir(async (dir) => {
+    const run = startRun(dir);
+    await assert.rejects(run.test(shop, page, () => Promise.reject(new Error('no such button'))));
+    assert.throws(() => startRun(dir), /already has a run.*testInfo\.workerIndex/);
+    assert.equal(readRunInfo(dir).tests.t1!.status, 'failed');
   }));
 
 test('capturing changes nothing on the page', async () => {

@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "testing-oracles-ref",
+      "name": "layout-oracle-root",
     },
     "apps/shop": {
       "name": "@oracles/shop",

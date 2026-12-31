@@ -7,6 +7,8 @@ the page and says when to read it.
 
 ## Use it with Playwright Test
 
+The [web shop](../../apps/shop-web/README.md) is a full example.
+
 Wrap `test` once, and import it from there in your tests. They need no other change:
 
 ```ts
@@ -81,8 +83,8 @@ give each worker its own, and delete the old ones before you run it again.
 - An element goes by its `data-testid`.
 - Both ways take `bugs`, `timeout` and `screenshots`. Turn on `screenshots` for
   colours that the page does not say, such as those of a text over a photo.
-- A design for the web needs no text styles and no fonts, as in the
-  [test page's](tests/page/design.yaml).
+- A design for the web needs no `fonts`, as the browser measures each text. The
+  [web shop's](../../apps/shop-web/e2e/layout/design.yaml) shares its tokens with a phone app.
 
 `capturePage(page)` and `toTree` give the tree of one page, for `checkTree`:
 

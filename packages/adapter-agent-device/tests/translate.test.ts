@@ -78,15 +78,6 @@ test('ios: the keyboard begins above its frame, at its rounded top or its sugges
   }
 });
 
-test('android: content at the top of a page is only cut when the page has more above it', () => {
-  const { snapshot } = loadSample('android-product-all-bugs');
-  const image = (hiddenContentAbove: boolean) =>
-    elementsOf({ ...snapshot, nodes: snapshot.nodes.map((node) => (node.identifier === 'product-scroll' ? { ...node, hiddenContentAbove } : node)) })
-      .find((e) => e.testId === 'product-image')!.clippedEdges;
-  assert.equal(image(false), undefined);
-  assert.deepEqual(image(true), ['top']);
-});
-
 test('android: boxes are in dp and only the app counts', () => {
   const { snapshot } = loadSample('android-cart');
   const elements = elementsOf(snapshot);

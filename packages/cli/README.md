@@ -19,6 +19,5 @@ else:
 `bun run check` without a run lists all commands.
 
 The tests here are those that need more than one package: the import rules, and
-what the oracle finds on the adapter's [saved
-screens](../adapter-agent-device/README.md#samples), from the capture to the
-findings.
+that the oracle finds nothing on the [screens of real
+phones](../adapter-agent-device/README.md#samples).

@@ -35,8 +35,8 @@ rule for the same problem.
 
 ## 3. Draft candidates
 
-`check` has written each screen as a UI tree in `ui-tree/` of the run, with test
-IDs, places and texts, and some runs have colours in it too. A short script that
+Run `translate <run>`. It writes each screen as a UI tree in `ui-tree/` of the run, with
+test IDs, places and texts, and some runs have colours in it too. A short script that
 prints one line for each element makes them easy to read. Read these, the
 screenshots, the code of the screen, its shared components, and the tokens.
 

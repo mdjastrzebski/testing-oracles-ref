@@ -26,7 +26,7 @@ export interface Visibility {
    */
   offScreen?: { past?: number };
   /** The same for the bottom of the screen. */
-  offBottom?: { past: number };
+  offBottom?: { past?: number };
 }
 
 /** One element of a UI tree, linked to those around it. Its box is the whole element, also off-screen or scrolled away, except at its `clippedEdges`. */
@@ -306,15 +306,17 @@ const PAGE_TOP = 0.1;
 /**
  * Whether an element that does not scroll reaches past the bottom of the screen. Not in a sheet that is partly open, as
  * there is more to drag up. One that is completely below may wait there to slide in, so it only counts in a page that
- * goes on past the bottom too.
+ * goes on past the bottom too. When the source cut the box right there, only one with no height says how far.
  */
 function pastTheBottom(screen: Screen, element: Element): Visibility['offBottom'] {
   const { box, clippedEdges, parent, scroller } = element;
   const edge = bottom(screen.box);
   if (scroller || (parent && isEmpty(parent.box))) return undefined;
   if (clippedEdges?.includes('bottom') && box.height <= 0) return { past: box.y - edge };
+  if (isEmpty(box) || inPartlyOpenSheet(screen, element)) return undefined;
   const past = bottom(box) - edge;
-  if (isEmpty(box) || past <= ROUNDING || inWindow(element) || inPartlyOpenSheet(screen, element)) return undefined;
+  if (clippedEdges?.includes('bottom')) return past >= -1 ? {} : undefined;
+  if (past <= ROUNDING || inWindow(element)) return undefined;
 
   const holders = holdersOf(screen, element).filter((holder) => bottom(holder.box) > edge + 1);
   if (holders.some((holder) => !startsAsPage(screen, holder) && holder.box.height >= screen.box.height / 4)) return undefined;

@@ -4,15 +4,15 @@ import { parseArgs } from 'node:util';
 
 import { saveSample } from '@layout-oracle/adapter-agent-device/samples';
 import {
-  applyWaivers, automaticChecks, checkRun, count, describeWaiver, loadDesign, loadPlanted, loadSpecs, loadWaivers, namesRule, NO_DESIGN, parseSpec, readRunInfo, readTrees,
-  renderDetection, renderReport, score, specFiles, specRules, translateRun, TREES_DIR, type RunReport, type Waiver,
+  applyWaivers, automaticChecks, checkRun, count, describeWaiver, loadDesign, loadPlanted, loadSpecs, loadWaivers, namesRule, NO_DESIGN, parseSpec, readRunInfo,
+  renderDetection, renderReport, score, specFiles, specRules, translateRun, TREES_DIR, writeTrees, type RunReport, type Waiver,
 } from '@layout-oracle/core';
 
 import { adapterFor } from './adapters.ts';
 
 const USAGE = `bun run layout validate           whether the design and the spec files are right, without a run
 bun run layout check <run>...     what is wrong on the screens of each run
-bun run layout translate <run>... only turn the captures of each run into UI trees, in its ui-tree/
+bun run layout translate <run>... save the UI trees of each run in its ui-tree/, to look at
 bun run layout report <run>       the tests and the findings of a run as one Markdown page, for CI
 bun run layout detection <run with bugs> <run without>
                                   the tests, the planted bugs that were found and the false alarms, for CI
@@ -21,7 +21,8 @@ bun run layout sample <run> <part of a test title> <step> <name>
                                   keep the capture of one screen for the tests of these packages
 
 A run is a directory written by an e2e run with E2E_LAYOUT_DIR set, or by startRun of the DOM adapter.
-Its run.json says which adapter reads it. Every command that checks a run translates it first.
+Its run.json says which adapter reads it. Every command that checks a run translates it again, and
+never reads or writes ui-tree/.
 check and report leave out what the waivers waive, and list it; detection counts everything.
 
 The app's own files are looked for in the current folder, or where these say:
@@ -67,8 +68,9 @@ const design = designFile === undefined ? NO_DESIGN : await loadDesign(designFil
 if (command === 'translate') {
   const appName = design.iosAppLabel;
   for (const dir of dirs) {
-    translateRun(dir, adapterFor(dir), appName === undefined ? {} : { appName });
-    console.log(`${join(dir, TREES_DIR)}: ${count(readTrees(dir).records.filter((record) => 'tree' in record).length, 'screen')}`);
+    const { records } = translateRun(dir, adapterFor(dir), appName === undefined ? {} : { appName });
+    writeTrees(dir, records);
+    console.log(`${join(dir, TREES_DIR)}: ${count(records.filter((record) => 'tree' in record).length, 'screen')}`);
   }
   process.exit(0);
 }

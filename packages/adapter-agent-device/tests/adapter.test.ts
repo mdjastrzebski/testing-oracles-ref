@@ -8,7 +8,7 @@ import { validateTree, type AdapterOptions, type UiRecord, type UiTree } from '@
 import { layoutOracleReporter } from '../src/capture/with-layout-oracle.ts';
 import { agentDeviceAdapter, toTree, type RawSnapshot } from '../src/index.ts';
 import { loadSample, sampleNames } from '../src/samples.ts';
-import { checkCaptures, drawn, elementsOf, type Drawn } from './helpers.ts';
+import { checkCaptures, drawn, drawnOnAndroid, elementsOf, type Drawn } from './helpers.ts';
 
 /** What the adapter gives for a run of one test with these captures. */
 function translate(captures: object[], options: AdapterOptions = {}): readonly UiRecord[] {
@@ -79,11 +79,14 @@ test('old captures miss values, and are read as before', () => {
 });
 
 test('a run from before there were several sources gives the same keyboard findings', () => {
-  const { snapshot } = loadSample('checkout-scrolled-from-field');
+  const snapshot = {
+    ...drawn(['scroll-area', '', [0, 100, 402, 1200]], ['text-field', 'CVC', [16, 600, 370, 44], 1, 'cvc', { focused: true }]),
+    keyboard: { kind: 'visible', frame: { x: 0, y: 563, width: 402, height: 311 } },
+  };
   const covered = (capture: object, info?: object) =>
     checkCaptures([{ version: 1, snapshot, ...capture }], {}, info).findings.filter(({ rule }) => rule === 'under-keyboard').map(({ elements }) => Object.keys(elements));
-  assert.deepEqual(covered({}), [['checkout-expiry', '$keyboard']]);
-  assert.deepEqual(covered({ scrolled: false }, { source: 'agent-device' }), [['checkout-expiry', '$keyboard']]);
+  assert.deepEqual(covered({}), [['cvc', '$keyboard']]);
+  assert.deepEqual(covered({ scrolled: false }, { source: 'agent-device' }), [['cvc', '$keyboard']]);
   assert.deepEqual(covered({ scrolled: true }), []);
 });
 
@@ -111,20 +114,18 @@ test('a number that JSON cannot hold counts as 0, and does not stop the run', ()
 });
 
 test('android: what a scroll view or the screen cuts has the edge that is not real', () => {
-  const edges = (sample: string, id: string) => elementsOf(loadSample(sample).snapshot).find(({ testId }) => testId === id)!.clippedEdges;
-  assert.deepEqual(edges('android-product-all-bugs', 'size-44'), ['right']);
-  assert.equal(edges('android-product-all-bugs', 'size-43'), undefined);
-  const { snapshot } = loadSample('android-cart');
-  const list = elementsOf(snapshot).find(({ testId }) => testId === 'cart-list')!;
-  const cut = (hiddenContentBelow: boolean) => {
-    const density = snapshot.androidSnapshot!.pixelDensity!;
-    const height = 10 * density;
-    const y = (list.rect.y + list.rect.height) * density - height;
-    const nodes = snapshot.nodes.map((node) => (node.identifier === 'cart-list' ? { ...node, hiddenContentBelow } : node.identifier === 'cart-line-p01-M' ? { ...node, rect: { ...node.rect!, y, height } } : node));
-    return elementsOf({ ...snapshot, nodes }).find(({ testId }) => testId === 'cart-line-p01-M')!.clippedEdges;
-  };
-  assert.deepEqual(cut(true), ['bottom']);
-  assert.equal(cut(false), undefined);
+  const edges = (id: string, ...nodes: Drawn[]) => elementsOf(drawnOnAndroid(...nodes)).find(({ testId }) => testId === id)!.clippedEdges;
+  assert.deepEqual(edges('size-44', ['button', '44', [366, 300, 36, 36], 0, 'size-44']), ['right']);
+  assert.deepEqual(edges('size-45', ['button', '45', [422, 300, 0, 36], 0, 'size-45']), ['right'], 'completely past the side');
+  assert.equal(edges('size-43', ['button', '43', [310, 300, 48, 36], 0, 'size-43']), undefined);
+  assert.equal(edges('all', ['button', 'All', [0, 300, 402, 36], 0, 'all']), undefined, 'as wide as the screen');
+  const inList = (y: number, more: object) => edges('line', ['scroll-area', '', [0, 100, 402, 500], 0, 'list', more], ['group', '', [16, y, 370, 10], 1, 'line']);
+  assert.deepEqual(inList(590, { hiddenContentBelow: true }), ['bottom']);
+  assert.equal(inList(590, { hiddenContentBelow: false }), undefined);
+  assert.deepEqual(inList(100, { hiddenContentAbove: true }), ['top']);
+  assert.equal(inList(100, { hiddenContentAbove: false }), undefined);
+  const inRow = (x: number) => edges('chip', ['scroll-area', '', [0, 100, 402, 36], 0, '', { type: 'android.widget.HorizontalScrollView' }], ['button', 'Shoes', [x, 100, 60, 36], 1, 'chip']);
+  assert.deepEqual([inRow(0), inRow(100), inRow(342)], [['left'], undefined, ['right']]);
 });
 
 test('each kind has a role, and one it does not know is a group', () => {

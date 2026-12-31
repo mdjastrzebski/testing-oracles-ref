@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkRun, checkTree, loadDesign, loadSpecs, type RunReport, type Spec, type UiNode } from '@layout-oracle/core';
 
+import type { RawNode } from '../src/capture/format.ts';
 import { agentDeviceAdapter, toTree, type RawSnapshot } from '../src/index.ts';
 
 /** The folder with the shop's own files, which these tests read. The packages do not know it. */
@@ -21,12 +22,21 @@ export const findings = (snapshot: RawSnapshot, specs: Spec[] = shopSpecs) =>
   checkTree(toTree(snapshot), { design, specs, scrolledSinceFocus: false }).findings.map((f) => `${f.rule}: ${Object.keys(f.elements).join(', ')}`);
 
 /** A node of agent-device. Boxes are x, y, width, height, and 0 as the parent is the application. */
-export type Drawn = [kind: string, label: string, box: number[], parent?: number, id?: string];
+export type Drawn = [kind: string, label: string, box: number[], parent?: number, id?: string, more?: Partial<RawNode>];
 
 /** An iOS capture of its own, for layouts the shop does not have. */
 export const drawn = (...nodes: Drawn[]): RawSnapshot => ({
-  nodes: ([['application', '', [0, 0, 402, 874]], ...nodes] as Drawn[]).map(([kind, label, [x, y, width, height], parentIndex = 0, identifier], index) => ({
-    index, kind, label, rect: { x: x!, y: y!, width: width!, height: height! }, ...(index ? { parentIndex } : {}), ...(identifier ? { identifier } : {}),
+  nodes: ([['application', '', [0, 0, 402, 874]], ...nodes] as Drawn[]).map(([kind, label, [x, y, width, height], parentIndex = 0, identifier, more], index) => ({
+    index, kind, label, rect: { x: x!, y: y!, width: width!, height: height! }, ...(index ? { parentIndex } : {}), ...(identifier ? { identifier } : {}), ...more,
+  })),
+});
+
+/** An Android capture of its own. Boxes are in dp here, and saved in pixels, two for each dp. */
+export const drawnOnAndroid = (...nodes: Drawn[]): RawSnapshot => ({
+  appBundleId: 'shop',
+  androidSnapshot: { pixelDensity: 2 },
+  nodes: drawn(...nodes).nodes.map(({ rect, ...node }) => ({
+    ...node, ...(node.index ? {} : { kind: 'group' }), bundleId: 'shop', rect: { x: rect!.x * 2, y: rect!.y * 2, width: rect!.width * 2, height: rect!.height * 2 },
   })),
 });
 

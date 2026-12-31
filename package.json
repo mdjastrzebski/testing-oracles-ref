@@ -4,12 +4,10 @@
   "workspaces": [
     "apps/*",
     "e2e",
-    "oracles/layout/core",
-    "oracles/layout/adapter-agent-device",
-    "oracles/layout/adapter-dom",
-    "oracles/layout/cli"
+    "packages/*"
   ],
   "scripts": {
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'packages/*/tests/*.test.ts'",
     "typecheck": "bun run --filter '*' typecheck",
     "ios": "bun run --cwd apps/shop ios",
     "ios:release": "bun run --cwd apps/shop ios:release",

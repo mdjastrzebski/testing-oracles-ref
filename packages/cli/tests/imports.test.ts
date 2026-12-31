@@ -3,17 +3,17 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
 
-import { SHOP } from './helpers.ts';
+import { PACKAGES, SHOP } from './helpers.ts';
 
-/** A file of a package, by its path from `oracles/layout`, with what is in it. */
+/** A file of a package, by its path from `packages`, with what is in it. */
 interface Source {
   path: string;
   code: string;
 }
 
 const SCOPE = '@layout-oracle/';
-const NAMES = readdirSync(SHOP, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory() && readdirSync(join(SHOP, entry.name)).includes('package.json'))
+const NAMES = readdirSync(PACKAGES, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && readdirSync(join(PACKAGES, entry.name)).includes('package.json'))
   .map(({ name }) => name);
 
 /** The packages of this scope that each one may import. An adapter that is not listed may import the core. */
@@ -24,7 +24,7 @@ const IN_CORE: Record<string, string[]> = { 'ui-tree': [], run: ['ui-tree'], lay
 
 /** The packages that each one lists. The code in src can't count on those for development. */
 const DEPENDENCIES = Object.fromEntries(NAMES.map((name) => {
-  const { dependencies = {}, peerDependencies = {}, devDependencies = {} } = JSON.parse(readFileSync(join(SHOP, name, 'package.json'), 'utf8')) as Record<string, Record<string, string>>;
+  const { dependencies = {}, peerDependencies = {}, devDependencies = {} } = JSON.parse(readFileSync(join(PACKAGES, name, 'package.json'), 'utf8')) as Record<string, Record<string, string>>;
   return [name, { src: Object.keys({ ...dependencies, ...peerDependencies }), all: Object.keys({ ...dependencies, ...peerDependencies, ...devDependencies }) }];
 }));
 
@@ -57,14 +57,14 @@ function broken({ path, code }: Source): string[] {
 }
 
 const files = (dir: string): Source[] =>
-  readdirSync(join(SHOP, dir), { recursive: true, encoding: 'utf8' })
+  readdirSync(join(PACKAGES, dir), { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.ts'))
-    .map((file) => ({ path: join(dir, file), code: readFileSync(join(SHOP, dir, file), 'utf8') }));
+    .map((file) => ({ path: join(dir, file), code: readFileSync(join(PACKAGES, dir, file), 'utf8') }));
 const sources = NAMES.flatMap((name) => files(`${name}/src`));
 
 test('every package keeps to the import rules, its tests too', () => {
   assert.deepEqual([...NAMES].sort(), ['adapter-agent-device', 'adapter-dom', 'cli', 'core']);
-  const all = [...sources, ...NAMES.flatMap((name) => files(`${name}/tests`))].filter(({ path }) => path !== relative(SHOP, import.meta.filename));
+  const all = [...sources, ...NAMES.flatMap((name) => files(`${name}/tests`))].filter(({ path }) => path !== relative(PACKAGES, import.meta.filename));
   assert.ok(all.length > 40 && all.some(({ code }) => importsOf(code).length > 3));
   assert.deepEqual(all.flatMap(broken), []);
 });
@@ -74,7 +74,7 @@ for (const [path, line] of [
   ['core/src/index.ts', "export * from '@layout-oracle/cli';"],
   ['core/src/run/format.ts', "const adapter = await import('@layout-oracle/adapter-agent-device');"],
   ['core/src/layout/check.ts', "import type { RawNode } from '../../../adapter-agent-device/src/index.ts';"],
-  ['core/src/layout/check.ts', "import config from '../../../../../e2e/e2e.config.ts';"],
+  ['core/src/layout/check.ts', "import config from '../../../../e2e/e2e.config.ts';"],
   ['core/src/ui-tree/tree.ts', "import type { RunInfo } from '../run/format.ts';"],
   ['core/src/ui-tree/tree.ts', "import '../layout/check.ts';"],
   ['core/src/ui-tree/tree.ts', "import { checkRun } from '../index.ts';"],
@@ -100,20 +100,20 @@ for (const [path, line] of [
 }
 
 test('the e2e tests import only the capture', () => {
-  const e2e = join(SHOP, '../../e2e');
+  const e2e = join(PACKAGES, '../e2e');
   const code = readdirSync(e2e, { recursive: true, encoding: 'utf8' })
     .filter((file) => /\.(ts|mjs)$/.test(file) && !file.includes('node_modules'))
     .flatMap((file) => importsOf(readFileSync(join(e2e, file), 'utf8')));
-  assert.deepEqual([...new Set(code.filter((module) => module.includes('layout-oracle') || module.includes('oracles/layout')))], ['@layout-oracle/adapter-agent-device/capture']);
+  assert.deepEqual([...new Set(code.filter((module) => module.includes('layout-oracle') || module.includes('packages/')))], ['@layout-oracle/adapter-agent-device/capture']);
 });
 
 test('the core and the adapters name no file of the shop or of the test page, and the core no raw node', () => {
   const shop = [
-    ...readdirSync(SHOP, { withFileTypes: true }).filter((entry) => entry.isFile() && !['package.json', 'README.md'].includes(entry.name)).map(({ name }) => name),
+    ...readdirSync(SHOP, { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name !== 'package.json').map(({ name }) => name),
     ...['specs', 'fonts', 'scripts'].flatMap((dir) => readdirSync(join(SHOP, dir)).map((file) => file.replace(/\..*$/, ''))).filter((name) => name.includes('-') || name === 'roboto'),
     ...readdirSync(join(SHOP, 'specs')),
   ];
-  const page = readdirSync(join(SHOP, 'adapter-dom/tests/page')).flatMap((file) => [file, file.replace(/\..*$/, '')]).filter((name) => !['design', 'tokens'].includes(name));
+  const page = readdirSync(join(PACKAGES, 'adapter-dom/tests/page')).flatMap((file) => [file, file.replace(/\..*$/, '')]).filter((name) => !['design', 'tokens'].includes(name));
   assert.ok(page.includes('basket.html') && page.includes('basket'));
   assert.ok(shop.includes('design.yaml') && shop.includes('cart.layout.yaml') && shop.includes('product-in-stock') && shop.includes('san-francisco'));
   const named = (list: Source[], words: string[]) => list.flatMap(({ path, code }) => words.filter((word) => code.includes(word)).map((word) => `${path}: ${word}`));

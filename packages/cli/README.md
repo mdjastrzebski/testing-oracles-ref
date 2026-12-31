@@ -6,7 +6,7 @@ picks one by the `source` in the run's `run.json`. A run from before there was a
 `source` is from agent-device.
 
 Run the commands in the folder with the app's own files, as the scripts in
-[`oracles/layout`](../package.json) do. Options name files that are somewhere
+[`e2e/layout`](../../e2e/layout/package.json) do. Options name files that are somewhere
 else:
 
 | Option | Default |

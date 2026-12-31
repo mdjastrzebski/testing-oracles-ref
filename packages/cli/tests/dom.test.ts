@@ -7,10 +7,10 @@ import { startRun } from '@layout-oracle/adapter-dom/capture';
 import type { RunReport } from '@layout-oracle/core';
 import { chromium } from 'playwright';
 
-import { cli, SHOP } from './helpers.ts';
+import { cli, PACKAGES } from './helpers.ts';
 
 /** The test page of the adapter, with its own spec and design. */
-const PAGE = `${SHOP}adapter-dom/tests/page/`;
+const PAGE = `${PACKAGES}adapter-dom/tests/page/`;
 const FILES = ['--design', `${PAGE}design.yaml`, '--specs', PAGE, '--waivers', `${PAGE}waivers.yaml`];
 
 test('a run of web pages goes from the browser to findings', async () => {

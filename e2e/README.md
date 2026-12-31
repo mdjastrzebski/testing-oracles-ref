@@ -4,7 +4,8 @@ Regular end-to-end tests for `apps/shop`, written with
 [e2e](https://github.com/e2e-inc/e2e) and exact locators only (no agent
 steps, no model, no API key). They check what a typical shop team checks:
 the outcome of each user journey. They deliberately do **not** check
-layout; that is the job of the oracles this repo explores.
+layout; that is the job of the [layout oracle](../packages/README.md). What it knows of
+the shop is in `layout/`.
 
 ## Run
 
@@ -43,7 +44,7 @@ Pixel 7 emulator (Android 16, API 36), with no retries: once with every
 local runs. The runners are slower than a Mac, so the config allows more time there.
 
 Both runs save their screens, and the `report` job has the
-[layout oracle](../oracles/layout/README.md) check them. The run's summary page on
+[layout oracle](../packages/README.md) check them. The run's summary page on
 GitHub then shows three things:
 
 - **Business scenarios:** the tests that passed with the bugs on.

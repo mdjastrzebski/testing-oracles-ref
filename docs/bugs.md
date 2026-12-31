@@ -66,7 +66,7 @@ setting that only iOS has.
 
 To plant another bug, add its id to `apps/shop/src/bugs/index.ts`, its test to
 `e2e/bugs.json`, and the finding that proves it to
-[`oracles/layout/planted.yaml`](../oracles/layout/planted.yaml).
+[`e2e/layout/planted.yaml`](../e2e/layout/planted.yaml).
 
 ## Verified
 

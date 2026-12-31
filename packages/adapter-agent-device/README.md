@@ -7,7 +7,7 @@ checks. It works on iOS and Android.
 ## Use
 
 Wrap the engine and add the reporter, as in
-[`e2e.config.ts`](../../../e2e/e2e.config.ts):
+[`e2e.config.ts`](../../e2e/e2e.config.ts):
 
 ```ts
 import { layoutOracleReporter, withLayoutOracle } from '@layout-oracle/adapter-agent-device/capture';

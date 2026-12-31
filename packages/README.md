@@ -26,21 +26,25 @@ The core never imports an adapter, so a new source of UI needs only a new
 adapter. A test fails when an import breaks this. The packages are private for
 now.
 
-The rest of this folder is the shop's own: `specs/`, `design.yaml`,
-`tokens.json`, `fonts/`, `waivers.yaml` and `planted.yaml`. Its `package.json`
-only has the scripts below, which start the CLI here.
+## The files of an app
+
+What the oracle knows of an app is not in the packages. The shop has it next to
+its tests, in `e2e/layout/`: `specs/`, `design.yaml`, `tokens.json`, `fonts/`,
+`waivers.yaml` and `planted.yaml`. The `package.json` there only has the scripts
+below, which start the CLI in that folder. This page names these files without
+the folder.
 
 ## Use
 
-From `e2e/`, save the screens of a run. From here, check them, as often as you
-like and without a simulator:
+From `e2e/`, save the screens of a run. From `e2e/layout/`, check them, as often
+as you like and without a simulator:
 
 ```bash
 E2E_LAYOUT_DIR=.e2e/layout/my-run bun run test:android --workers 1   # in e2e/, or `bun run test` for iOS
-bun run check ../../e2e/.e2e/layout/my-run                # here
+bun run check ../.e2e/layout/my-run                             # in e2e/layout/
 
 bun run bugs none cart-row-overflow --layout .e2e/layout/bugs   # in e2e/
-bun run score ../../e2e/.e2e/layout/bugs/*                      # here
+bun run score ../.e2e/layout/bugs/*                             # in e2e/layout/
 ```
 
 `detection` compares a run with planted bugs to one without, and writes a
@@ -48,7 +52,7 @@ Markdown page with the tests, the bugs that were found and the false alarms. CI
 adds it to the summary of each run, and to the pull request as a comment:
 
 ```bash
-bun run --silent detection <run with bugs> <run without> > report.md   # here
+bun run --silent detection <run with bugs> <run without> > report.md
 ```
 
 `translate` only does the first step, and writes the UI trees of a run to its
@@ -56,7 +60,7 @@ bun run --silent detection <run with bugs> <run without> > report.md   # here
 translates it first, so a better adapter can be tried on old runs:
 
 ```bash
-bun run translate ../../e2e/.e2e/layout/my-run   # here
+bun run translate ../.e2e/layout/my-run
 ```
 
 `planted.yaml` says which finding proves each bug. Any other finding doesn't
@@ -66,7 +70,7 @@ was missed or there is a false alarm.
 `report` writes the tests and the findings of one run as a Markdown page:
 
 ```bash
-bun run --silent report ../../e2e/.e2e/layout/my-run > report.md   # here
+bun run --silent report ../.e2e/layout/my-run > report.md
 ```
 
 In the report, findings of one rule on elements that differ only in a number or
@@ -81,7 +85,7 @@ passes.
 
 ### Waivers
 
-A finding the team accepts for now goes in [`waivers.yaml`](waivers.yaml):
+A finding the team accepts for now goes in [`waivers.yaml`](../e2e/layout/waivers.yaml):
 
 ```yaml
 - rule: cart/summary-column       # or one check of it: "cart/summary-column (gap)"
@@ -102,7 +106,7 @@ there, and the page lists it under "waived".
 
 `core/src/layout/rules/`, listed in `automatic.ts`. They hold for any app, so
 they never name an element. [Automatic checks and spec
-checks](../../docs/checks.md) introduces them. This is what each one reports and
+checks](../docs/checks.md) introduces them. This is what each one reports and
 allows:
 
 | Check | Reports | Allows |
@@ -117,7 +121,7 @@ allows:
 | `contrast` | Text, also in a field or as its hint, with a contrast under 4.5:1 | 3:1 for large text, and for what is inside a button on iOS. Anything that is disabled |
 
 A spec file can [turn a check off or change its
-limit](../../docs/layout-format.md#automatic). `core/src/layout/settings.ts` runs
+limit](../docs/layout-format.md#automatic). `core/src/layout/settings.ts` runs
 such a check with and without the setting, to list what the setting held back.
 
 Large text is 24 pt, or 18.66 pt in bold, as in WCAG, before the phone's text
@@ -235,7 +239,7 @@ ask.
 ## Spec files
 
 `specs/*.layout.yaml` say what is specific to one screen. [The layout spec
-format](../../docs/layout-format.md) explains how to read and write them.
+format](../docs/layout-format.md) explains how to read and write them.
 Check them without a run or a simulator:
 
 ```bash
@@ -280,7 +284,7 @@ translates](adapter-agent-device/README.md#how-it-translates).
 | Add a check for spec files | `core/src/layout/rules/relations.ts`, then `spec.ts` to read it and `spec-rules.ts` to run it |
 | Change text styles, colours or lengths | The app's tokens, then `bun run --cwd apps/shop export-tokens` |
 | Change fonts or what may be shortened | `design.yaml` |
-| Plant another bug | `planted.yaml`, next to the steps in [`docs/bugs.md`](../../docs/bugs.md) |
+| Plant another bug | `planted.yaml`, next to the steps in [`docs/bugs.md`](../docs/bugs.md) |
 | Change what counts as visible | `core/src/layout/screen.ts` |
 | Read more from a capture | `adapter-agent-device/src/translate.ts`, or `android.ts` for what Android does differently. For a web page, `adapter-dom/src/` |
 | Check another source of UI | [A new adapter](core/README.md#write-an-adapter), and `cli/src/adapters.ts` |
@@ -294,8 +298,9 @@ bun run sample <run> "full cart" 18 cart-full-keyboard
 ```
 
 After a change to the adapter, `bun run sample` without arguments translates them
-again. The diff shows what the change does. `bun run test` runs the tests of all
-packages. Those of `adapter-dom` need [a browser](adapter-dom/README.md#tests).
+again. The diff shows what the change does. In the root of the repo, `bun run
+test` runs the tests of all packages. Those of `adapter-dom` need [a
+browser](adapter-dom/README.md#tests).
 
 ## Limits
 

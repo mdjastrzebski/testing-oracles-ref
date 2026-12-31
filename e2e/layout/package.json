@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "validate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ../../packages/cli/src/cli.ts validate",
+    "check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ../../packages/cli/src/cli.ts check",
+    "translate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ../../packages/cli/src/cli.ts translate",
+    "report": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ../../packages/cli/src/cli.ts report",
+    "detection": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ../../packages/cli/src/cli.ts detection",
+    "score": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ../../packages/cli/src/cli.ts score",
+    "sample": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ../../packages/cli/src/cli.ts sample"
+  }
+}

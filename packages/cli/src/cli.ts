@@ -10,14 +10,14 @@ import {
 
 import { adapterFor } from './adapters.ts';
 
-const USAGE = `bun run validate                  whether the spec files are right, without a run
-bun run check <run>...            what is wrong on the screens of each run
-bun run translate <run>...        only turn the captures of each run into UI trees, in its ui-tree/
-bun run report <run>              the tests and the findings of a run as one Markdown page, for CI
-bun run detection <run with bugs> <run without>
+const USAGE = `bun run layout validate           whether the spec files are right, without a run
+bun run layout check <run>...     what is wrong on the screens of each run
+bun run layout translate <run>... only turn the captures of each run into UI trees, in its ui-tree/
+bun run layout report <run>       the tests and the findings of a run as one Markdown page, for CI
+bun run layout detection <run with bugs> <run without>
                                   the tests, the planted bugs that were found and the false alarms, for CI
-bun run score <run>...            which seeded bugs were found; needs runs without a bug too
-bun run sample <run> <part of a test title> <step> <name>
+bun run layout score <run>...     which seeded bugs were found; needs runs without a bug too
+bun run layout sample <run> <part of a test title> <step> <name>
                                   keep the capture of one screen for the tests of these packages
 
 A run is a directory written by an e2e run with E2E_LAYOUT_DIR set. Its run.json says which adapter

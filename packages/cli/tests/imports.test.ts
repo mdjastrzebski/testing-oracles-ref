@@ -74,7 +74,7 @@ for (const [path, line] of [
   ['core/src/index.ts', "export * from '@layout-oracle/cli';"],
   ['core/src/run/format.ts', "const adapter = await import('@layout-oracle/adapter-agent-device');"],
   ['core/src/layout/check.ts', "import type { RawNode } from '../../../adapter-agent-device/src/index.ts';"],
-  ['core/src/layout/check.ts', "import config from '../../../../e2e/e2e.config.ts';"],
+  ['core/src/layout/check.ts', "import config from '../../../../apps/shop/e2e.config.ts';"],
   ['core/src/ui-tree/tree.ts', "import type { RunInfo } from '../run/format.ts';"],
   ['core/src/ui-tree/tree.ts', "import '../layout/check.ts';"],
   ['core/src/ui-tree/tree.ts', "import { checkRun } from '../index.ts';"],
@@ -95,10 +95,10 @@ for (const [path, line] of [
 }
 
 test('the e2e tests import only the capture', () => {
-  const e2e = join(PACKAGES, '../e2e');
-  const code = readdirSync(e2e, { recursive: true, encoding: 'utf8' })
-    .filter((file) => /\.(ts|mjs)$/.test(file) && !file.includes('node_modules'))
-    .flatMap((file) => importsOf(readFileSync(join(e2e, file), 'utf8')));
+  const shop = join(PACKAGES, '../apps/shop');
+  const code = ['e2e.config.ts', ...readdirSync(join(shop, 'e2e'), { recursive: true, encoding: 'utf8' }).map((file) => join('e2e', file))]
+    .filter((file) => /\.(ts|mjs)$/.test(file))
+    .flatMap((file) => importsOf(readFileSync(join(shop, file), 'utf8')));
   assert.deepEqual([...new Set(code.filter((module) => module.includes('layout-oracle') || module.includes('packages/')))], ['@layout-oracle/adapter-agent-device/capture']);
 });
 

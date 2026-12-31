@@ -14,6 +14,6 @@ adb logcat > "$logs/logcat.log" 2>&1 &
 logcat=$!
 trap 'kill $load $logcat || true' EXIT
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 # The config has a worker per iOS simulator; there is one emulator.
-bun run test:android --workers 1
+bun run e2e:android --workers 1

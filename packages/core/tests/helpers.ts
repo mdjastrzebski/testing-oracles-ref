@@ -8,7 +8,7 @@ import { loadDesign } from '../src/layout/design.ts';
 import { toScreen } from '../src/layout/screen.ts';
 
 /** The folder with the shop's own files, which these tests read. The packages do not know it. */
-export const SHOP = new URL('../../../e2e/layout/', import.meta.url).pathname;
+export const SHOP = new URL('../../../apps/shop/e2e/layout/', import.meta.url).pathname;
 export const design = await loadDesign(`${SHOP}design.yaml`);
 
 /** A tree as the rules see it. */

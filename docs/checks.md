@@ -58,7 +58,7 @@ allows and what it can't see.
 
 A spec file names the elements of a screen by their `testID`s, and says what
 must be true of them. In this part of the shop's
-[cart](../e2e/layout/specs/cart.layout.yaml), a name with `$` is an element
+[cart](../apps/shop/e2e/layout/specs/cart.layout.yaml), a name with `$` is an element
 that the file declares, and `color.primary` is one of the app's design tokens:
 
 ```yaml
@@ -104,8 +104,8 @@ automatic:
   overlap: { on: $pin, enabled: false, why: Stores in one street share a spot }
 ```
 
-Save it as `e2e/layout/specs/map.layout.yaml`, and run `bun run validate` in
-`e2e/layout` to check it. `overlap` now skips every overlap with a pin,
+Save it as `apps/shop/e2e/layout/specs/map.layout.yaml`, and run `bun run layout
+validate` in `apps/shop` to check it. `overlap` now skips every overlap with a pin,
 also one with something else, such as a button drawn over it. It still checks
 everything else on the map. A file needs no `rules` when it has settings.
 
@@ -127,7 +127,7 @@ units and defaults.
 Two cases have a better place than a setting:
 
 - **A text that the design shortens with "…"**: list its test id under
-  `may-shorten` in [`design.yaml`](../e2e/layout/design.yaml), with the lines
+  `may-shorten` in [`design.yaml`](../apps/shop/e2e/layout/design.yaml), with the lines
   it keeps. `text-fit` then still finds it when it is cut off sooner.
 - **A larger size for one control**: use the spec rule
   [`min-size`](layout-format.md#rules), such as `min-size: size.touch`. A stricter

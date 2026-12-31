@@ -3,7 +3,6 @@
   "private": true,
   "workspaces": [
     "apps/*",
-    "e2e",
     "packages/*"
   ],
   "scripts": {
@@ -11,6 +10,6 @@
     "typecheck": "bun run --filter '*' typecheck",
     "ios": "bun run --cwd apps/shop ios",
     "ios:release": "bun run --cwd apps/shop ios:release",
-    "ios:install": "bun run --cwd e2e install-app"
+    "ios:install": "bun run --cwd apps/shop e2e:install-app"
   }
 }

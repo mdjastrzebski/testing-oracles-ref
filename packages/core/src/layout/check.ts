@@ -9,7 +9,7 @@ import { readPixels } from './colors.ts';
 import { toScreen } from './screen.ts';
 import { appliesTo, scrolledIn, specRules } from './spec-rules.ts';
 import type { Spec } from './spec.ts';
-import type { Design } from './design.ts';
+import { NO_DESIGN, type Design } from './design.ts';
 import type { Waivers } from './waivers.ts';
 
 /** A finding, and where it was first seen. The same one on later screens only adds to `seenOn` and `variants`. */
@@ -56,7 +56,8 @@ export interface RunReport {
 }
 
 export interface CheckOptions {
-  readonly design: Design;
+  /** Without it, `text-fit` only checks texts that their source measured, and a spec can't name a token. */
+  readonly design?: Design;
   /** The rules for the screens of this app. Without them, only the automatic checks run. */
   readonly specs?: readonly Spec[];
 }
@@ -74,7 +75,7 @@ export interface TreeReport {
  * Translates a run through the adapter, then checks every screen of it. The same run and rules always give the same
  * report. Without `appName`, the app is the one that the design names.
  */
-export function checkRun(dir: string, adapter: UiAdapter, { design, specs = [], appName = design.iosAppLabel }: CheckOptions & AdapterOptions): RunReport {
+export function checkRun(dir: string, adapter: UiAdapter, { design = NO_DESIGN, specs = [], appName = design.iosAppLabel }: CheckOptions & AdapterOptions = {}): RunReport {
   // Always again, so a change to the adapter never meets old trees.
   const { info, records } = translateRun(dir, adapter, appName === undefined ? {} : { appName });
   return checkRecords(info, records, specs, design, (screenshot) => join(dir, screenshot)).report;
@@ -86,12 +87,12 @@ export function checkRun(dir: string, adapter: UiAdapter, { design, specs = [], 
  */
 export function checkTree(
   tree: UiTree,
-  { design, specs = [], screenshot, scrolledSinceFocus }: CheckOptions & {
+  { design = NO_DESIGN, specs = [], screenshot, scrolledSinceFocus }: CheckOptions & {
     /** The path of a PNG of the screen, for the colours. */
     readonly screenshot?: string;
     /** Whether the test scrolled since the focused field got the focus or text. */
     readonly scrolledSinceFocus?: boolean;
-  },
+  } = {},
 ): TreeReport {
   validateTree(tree);
   const title = 'the tree';

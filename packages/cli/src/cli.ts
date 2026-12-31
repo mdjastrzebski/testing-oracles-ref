@@ -4,13 +4,13 @@ import { parseArgs } from 'node:util';
 
 import { saveSample } from '@layout-oracle/adapter-agent-device/samples';
 import {
-  applyWaivers, automaticChecks, checkRun, count, describeWaiver, loadDesign, loadPlanted, loadSpecs, loadWaivers, namesRule, parseSpec, readRunInfo,
+  applyWaivers, automaticChecks, checkRun, count, describeWaiver, loadDesign, loadPlanted, loadSpecs, loadWaivers, namesRule, NO_DESIGN, parseSpec, readRunInfo,
   renderDetection, renderReport, score, specFiles, specRules, translateRun, TREES_DIR, writeTrees, type RunReport, type Waiver,
 } from '@layout-oracle/core';
 
 import { adapterFor } from './adapters.ts';
 
-const USAGE = `bun run layout validate           whether the spec files are right, without a run
+const USAGE = `bun run layout validate           whether the design and the spec files are right, without a run
 bun run layout check <run>...     what is wrong on the screens of each run
 bun run layout translate <run>... save the UI trees of each run in its ui-tree/, to look at
 bun run layout report <run>       the tests and the findings of a run as one Markdown page, for CI
@@ -26,8 +26,8 @@ never reads or writes ui-tree/.
 check and report leave out what the waivers waive, and list it; detection counts everything.
 
 The app's own files are looked for in the current folder, or where these say:
-  --design <file>   the design of the app (default: design.yaml)
-  --specs <dir>     spec files to use (default: specs)
+  --design <file>   the design of the app (default: design.yaml, if there is one)
+  --specs <dir>     spec files to use (default: specs, if there is one)
   --waivers <file>  waivers to use (default: waivers.yaml, if there is one)
   --planted <file>  the planted bugs, for detection (default: planted.yaml)`;
 
@@ -60,7 +60,11 @@ const found = (option: 'design' | 'specs' | 'planted', usual: string): string =>
   process.exit(2);
 };
 
-const design = await loadDesign(found('design', 'design.yaml'));
+/** A file that an app can do without. Named with an option, it has to be there. */
+const optional = (option: 'design' | 'specs', usual: string) => (values[option] !== undefined || existsSync(usual) ? found(option, usual) : undefined);
+
+const designFile = optional('design', 'design.yaml');
+const design = designFile === undefined ? NO_DESIGN : await loadDesign(designFile);
 if (command === 'translate') {
   const appName = design.iosAppLabel;
   for (const dir of dirs) {
@@ -70,11 +74,14 @@ if (command === 'translate') {
   }
   process.exit(0);
 }
-const specsDir = found('specs', 'specs');
+const specsDir = optional('specs', 'specs');
+const missing = [...(designFile === undefined ? ['design.yaml'] : []), ...(specsDir === undefined ? ['specs'] : [])].join(' and no ');
+// To stderr, as the report goes to a file. In the wrong folder, this is what tells.
+if (missing && command !== 'validate') console.error(`layout: there is no ${missing} in ${process.cwd()}, so the checks that need ${missing.includes(' and ') ? 'them' : 'it'} do not run`);
 const waiversFile = values.waivers ?? 'waivers.yaml';
 const today = new Date();
 if (command === 'validate') process.exit(validate(specsDir) ? 0 : 1);
-const specs = loadSpecs(specsDir, design);
+const specs = specsDir === undefined ? [] : loadSpecs(specsDir, design);
 const waivers = loadWaivers(waiversFile, today);
 const check = (dir: string) => {
   const report = checkRun(dir, adapterFor(dir), { design, specs });
@@ -140,7 +147,7 @@ function print(name: string, { bugs, screens, findings, unchecked, uncheckedBy =
 }
 
 /** Checks every file, so one mistake does not hide those in the next. */
-function validate(dir: string): boolean {
+function validate(dir: string | undefined): boolean {
   let ok = true;
   const attempt = (check: () => string) => {
     try {
@@ -150,20 +157,29 @@ function validate(dir: string): boolean {
       console.error(`✗ ${(error as Error).message}`);
     }
   };
-  const files = specFiles(dir);
-  if (!files.length) {
-    console.error(`✗ no *.layout.yaml files in ${dir}`);
+  const files = dir === undefined ? [] : specFiles(dir);
+  if (designFile === undefined && !files.length) {
+    console.error(`✗ there is no design.yaml and no *.layout.yaml file in ${dir ?? process.cwd()}`);
     return false;
   }
+  if (designFile !== undefined) console.log(`✓ ${basename(designFile)}: ${describeDesign()}`);
   for (const file of files) {
     attempt(() => {
-      const { elements, rules } = parseSpec(readFileSync(join(dir, file), 'utf8'), file, design);
+      const { elements, rules } = parseSpec(readFileSync(join(dir!, file), 'utf8'), file, design);
       return `✓ ${file}: ${elements.size} elements, ${rules.length} rules`;
     });
   }
-  if (ok) attempt(() => `${loadSpecs(dir, design).length} spec files are valid`);
-  if (ok) attempt(() => checkWaivers(loadSpecs(dir, design)));
+  const all = () => (dir === undefined ? [] : loadSpecs(dir, design));
+  if (ok && files.length) attempt(() => `${count(all().length, 'spec file')} ${all().length === 1 ? 'is' : 'are'} valid`);
+  if (ok) attempt(() => checkWaivers(all()));
   return ok;
+}
+
+/** What the design has, so that a part that was left out shows. */
+function describeDesign(): string {
+  const { android, ios } = design.styles;
+  const colors = Object.entries(design.colors).map(([scheme, own]) => `${count(Object.keys(own).length, `${scheme} colour`)}`);
+  return [...(colors.length ? colors : ['no colours']), count(Object.keys(design.sizes).length, 'length'), `${count(ios.length, 'text style')} for iOS`, `${count(android.length, 'text style')} for Android`].join(', ');
 }
 
 /** The waivers file is valid, and each waiver names a rule there is. */

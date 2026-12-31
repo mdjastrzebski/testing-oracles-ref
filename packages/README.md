@@ -167,7 +167,8 @@ setting to check all iOS captures. Android uses each node's bundle id.
 
 A capture has the full text and its box, also when the phone shows "Gesamt…".
 The rule works out how many lines the text takes in a box that wide, and
-compares that with the height of the box. `design.yaml` says what it needs:
+compares that with the height of the box. `design.yaml` says what it needs, and
+without fonts there the rule is listed as not checked:
 
 | Fact | Where it comes from |
 |---|---|
@@ -283,6 +284,7 @@ translates](adapter-agent-device/README.md#how-it-translates).
 | Add a check for spec files | `core/src/layout/rules/relations.ts`, then `spec.ts` to read it and `spec-rules.ts` to run it |
 | Change text styles, colours or lengths | The app's tokens, then `bun run --cwd apps/shop export-tokens` |
 | Change fonts or what may be shortened | `design.yaml` |
+| Create the design or the specs of another app | [The skills for a coding agent](cli/README.md#skills-for-a-coding-agent) |
 | Plant another bug | `planted.yaml`, next to the steps in [`docs/bugs.md`](../docs/bugs.md) |
 | Change what counts as visible | `core/src/layout/screen.ts` |
 | Read more from a capture | `adapter-agent-device/src/translate.ts`, or `android.ts` for what Android does differently. For a web page, `adapter-dom/src/` |

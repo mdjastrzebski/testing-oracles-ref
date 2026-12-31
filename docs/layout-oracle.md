@@ -197,14 +197,20 @@ and adapt them, if your app has e2e mobile tests. The packages, `core`,
 
 1. Wrap the engine and add the reporter, as in
    [`e2e.config.ts`](../apps/shop/e2e.config.ts).
-2. Write your design tokens to `tokens.json` in the W3C Design Tokens format,
+2. Optional: describe your design, for the check on cut-off text and for the
+   tokens in spec files. The other automatic checks run without it. A coding agent
+   can do this step with the [`create-layout-design`
+   skill](../packages/cli/skills/create-layout-design/SKILL.md). By hand,
+   write your design tokens to `tokens.json` in the W3C Design Tokens format,
    with a script like the shop's
    [`export-tokens.ts`](../apps/shop/scripts/export-tokens.ts): colours for
    each scheme, lengths, and text styles. Commit the file, and have CI run the
    script with `--check`. Name your fonts in
    [`design.yaml`](../apps/shop/e2e/layout/design.yaml).
 3. Replace the files in `specs/` with your own. Begin with none: the automatic
-   checks already run.
+   checks already run. A coding agent can write them from a saved run with the
+   [`create-layout-spec` skill](../packages/cli/skills/create-layout-spec/SKILL.md).
+   It lists what looks like a bug instead of making it a rule.
 
 The capture relies on parts of e2e that may change between versions, so check it
 when you upgrade. The adapter's README explains [which

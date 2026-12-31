@@ -50,13 +50,22 @@ test('the files of the app are those of the current folder, or where the options
   const app = mkdtempSync(join(tmpdir(), 'layout-app-'));
   try {
     withRun(CLEAN, (dir) => {
-      const lost = cli(['check', dir], app);
-      assert.equal(lost.code, 2);
-      assert.match(lost.out, /there is no design\.yaml in .*layout-app-.*use --design/);
+      const bare = cli(['check', dir], app);
+      assert.equal(bare.code, 0, bare.out);
+      assert.match(bare.out, /there is no design\.yaml and no specs in .*layout-app-.*the checks that need them do not run/);
+      assert.match(bare.out, /not checked: text-fit: the design has no font for android/);
+      assert.equal(cli(['validate'], app).code, 1, 'with nothing to validate, this is the wrong folder');
+      for (const option of ['--design', '--specs']) {
+        const lost = cli(['check', dir, option, 'not-there'], app);
+        assert.deepEqual([lost.code, lost.out.trim()], [2, '✗ there is no not-there']);
+      }
 
       for (const file of ['design.yaml', 'tokens.json']) copyFileSync(`${SHOP}${file}`, join(app, file));
       cpSync(`${SHOP}fonts`, join(app, 'fonts'), { recursive: true });
-      assert.match(cli(['check', dir], app).out, /there is no specs in .*use --specs/);
+      assert.match(cli(['check', dir], app).out, /there is no specs in .*the checks that need it do not run/);
+      const valid = cli(['validate'], app);
+      assert.equal(valid.code, 0, valid.out);
+      assert.match(valid.out, /✓ design\.yaml: 12 light colours, 12 dark colours, 7 lengths, 6 text styles for iOS, 6 text styles for Android/);
 
       cpSync(`${SHOP}specs`, join(app, 'specs'), { recursive: true });
       const own = cli(['check', dir], app);

@@ -137,4 +137,5 @@ Swap `cart-row-overflow` for any other bug in the [catalog](docs/bugs.md).
 | [`apps/shop/e2e/layout`](packages/README.md#the-files-of-an-app) | What the oracle knows of the shop: its specs, design and waivers |
 | [`docs/checks.md`](docs/checks.md) | What is checked automatically, what needs a spec, and how to adjust it |
 | [`docs/bugs.md`](docs/bugs.md) | The planted bugs and how to switch each one on |
+| [`docs/known-gaps.md`](docs/known-gaps.md) | What is not solved yet, and the workarounds |
 | [`SPEC.md`](SPEC.md) | The original plan, and the details of the mock backend |

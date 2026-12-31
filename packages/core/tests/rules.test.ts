@@ -6,7 +6,7 @@ import { possibleStyles, textFit } from '../src/layout/rules/text-fit.ts';
 import { classifyElements, toScreen, WHOLE, type Element, type Screen } from '../src/layout/screen.ts';
 import { appliesTo, specRules } from '../src/layout/spec-rules.ts';
 import { loadSpecs } from '../src/layout/spec.ts';
-import type { Rect, UiRole, UiTree } from '../src/ui-tree/index.ts';
+import type { Rect, UiNode, UiRole, UiTree } from '../src/ui-tree/index.ts';
 import { design, screenOf, SHOP, treeOf, type Shown } from './helpers.ts';
 import { cart, catalog, product, SCREENS } from './screens.ts';
 
@@ -152,6 +152,29 @@ test('the tab bar of the page says nothing about a dialog over it', () => {
   assert.deepEqual(found(...dialog('group')), ['text-fit: note']);
   assert.deepEqual(found(...dialog('tab-bar')), ['text-fit: note']);
   assert.deepEqual(found(['tab-bar', '', [0, 791, 402, 83]], ['scroll-area', '', [0, 300, 402, 574]], ['text', 'A long text that does not fit', [16, 820, 60, 20], 2, 'note']), [], 'covered in the page itself');
+});
+
+test('overlap takes the word of the source that a dialog covers the page', () => {
+  const overlaps = (more: Partial<UiNode>) => drawn(['button', 'Pay', [16, 400, 370, 48], 0, 'pay', more], ['window', '', [0, 300, 402, 300]], ['button', 'OK', [16, 400, 370, 48], 2, 'ok']);
+  assert.deepEqual(overlaps({ coveredBy: ['ok'] }), []);
+  assert.deepEqual(overlaps({}), ['overlap: pay, ok'], 'when the source does not know');
+  assert.deepEqual(drawn(['button', 'Pay', [16, 400, 370, 48], 0, 'pay', { coveredBy: ['ok'] }], ['button', 'OK', [16, 400, 370, 48], 0, 'ok']), ['overlap: pay, ok'], 'on the page itself it is a bug');
+});
+
+test('a dialog at the bottom is no bar of the list behind it', () => {
+  const list: Shown[] = [['scroll-area', '', [0, 100, 402, 774], 0, 'list'], ['group', '', [0, 100, 402, 774], 1], ['text', 'Last row', [16, 830, 370, 20], 2, 'last']];
+  assert.deepEqual(drawn(...list, ['window', '', [0, 600, 402, 274], 0, 'dialog']), []);
+  assert.deepEqual(drawn(...list, ['group', '', [0, 600, 402, 274], 0, 'bar']), ['stuck-under-bar: last, bar']);
+});
+
+test('a bar covers no content that the source says is clear', () => {
+  const under = (more: Partial<UiNode>) => drawn(
+    ['header', '', [0, 0, 402, 100]], ['scroll-area', '', [0, 0, 402, 874], 0, 'list'], ['group', '', [0, 0, 402, 874], 2],
+    ['text', 'First row', [16, 40, 370, 20], 3, 'first', more], ['text', 'Last row', [16, 830, 370, 20], 3, 'last', more], ['group', '', [0, 800, 402, 74], 0, 'bar'],
+  );
+  assert.deepEqual(under({}), ['stuck-under-bar: last, bar']);
+  assert.deepEqual(under({ coveredBy: ['bar'] }), ['stuck-under-bar: last, bar']);
+  assert.deepEqual(under({ coveredBy: [] }), []);
 });
 
 test('android: a control that starts exactly at the side of the screen is out of view', () => {

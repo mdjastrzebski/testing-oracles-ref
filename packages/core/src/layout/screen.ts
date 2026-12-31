@@ -214,10 +214,11 @@ function isContentIn(box: Rect, element: Element): boolean {
   );
 }
 
-/** The view with a test id, such as a card, that an element starts in and goes on past the side of. */
+/** The view with a test id in the same window, such as a card, that an element starts in and goes on past the side of. */
 function cardItSticksOutOf(screen: Screen, element: Element): Element | undefined {
   const { box } = element;
-  return screen.elements.slice(0, screen.elements.indexOf(element)).find(
+  const window = windowOf(element);
+  return screen.elements.slice(0, screen.elements.indexOf(element)).filter((view) => windowOf(view) === window).find(
     ({ id, scrolls, box: card, scroller }) =>
       id && !scrolls && scroller === element.scroller &&
       box.y >= card.y - 1 && bottom(box) <= bottom(card) + 1 &&
@@ -259,8 +260,14 @@ function classify(screen: Screen, element: Element): Visibility {
   // From here on, it is worked out from the boxes and their order, for a source that does not know.
   if (coveredBy) return as('whole');
 
-  // Behind a modal sheet is another page, with a header of its own. The one on top comes last.
-  const headers = screen.elements.filter(({ role }) => role === 'header');
+  // Behind a modal sheet is another page, with a header of its own. The one on top comes last. A window is
+  // over the page, so the page's headers say nothing about it, and its own only about what it lies on.
+  const window = windowOf(element);
+  const headers = screen.elements.filter((other) => {
+    if (other.role !== 'header') return false;
+    const own = windowOf(other);
+    return own === window || (screen.elements.indexOf(own) > screen.elements.indexOf(window) && overlap(box, own.box) > 0);
+  });
   const header = headerOf(screen, element);
   if (headers.length > 1 && header !== headers.at(-1)!.box) return as('covered', 'another page');
 
@@ -333,11 +340,14 @@ function inPartlyOpenSheet(screen: Screen, element: Element): boolean {
 
 /** Whether an element is in another window than the page. That one can be on a part of the phone that the page does not reach. */
 function inWindow(element: Element): boolean {
-  return topOf(element).role === 'window';
+  return windowOf(element).role === 'window';
 }
 
-/** The window or the page that an element is in. */
-function topOf(element: Element): Element {
+/**
+ * The window that an element is in, or the root for the page. What compares elements by their boxes has to ask for it:
+ * a window lies over the page, so what is in it is no bar, header or card of the page, and the other way round.
+ */
+export function windowOf(element: Element): Element {
   let top = element;
   while (top.parent) top = top.parent;
   return top;
@@ -345,9 +355,12 @@ function topOf(element: Element): Element {
 
 /** The tab bar of the window that an element is in. That of the page is behind a dialog, and says nothing about it. */
 export function tabBarOf(screen: Screen, element: Element): Rect | undefined {
-  const top = topOf(element);
-  return screen.elements.find((other) => other.role === 'tab-bar' && topOf(other) === top)?.box;
+  const window = windowOf(element);
+  return screen.elements.find((other) => other.role === 'tab-bar' && windowOf(other) === window)?.box;
 }
+
+/** Whether the source says that nothing lies on an element. It only knows that of one in view. */
+export const isClear = ({ coveredBy, seen }: Element) => coveredBy?.length === 0 && seen.state === 'whole';
 
 /** Whether an element is only a view around others. */
 const isPlain = ({ role, scrolls }: Element) => !scrolls && (role === 'group' || role === 'sheet' || role === 'tab-bar');

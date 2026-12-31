@@ -72,6 +72,20 @@ test('only what does not scroll, in a view with a size, is past the bottom of th
   assert.equal(pay(['group', '', [0, 850, 402, 0]]), undefined);
 });
 
+test('the headers and cards of the page say nothing about a dialog over it, and a dialog covers only what is behind it', () => {
+  const page: Shown[] = [
+    ['group', '', [0, 0, 402, 874]], ['header', 'Cart', [0, 47, 402, 54], 1], ['text', 'Total', [16, 200, 100, 20], 1, 'total'], ['text', 'Tax', [16, 760, 100, 20], 1, 'tax'],
+    ['group', '', [16, 400, 200, 60], 0, 'card'],
+  ];
+  const sheet: Shown[] = [['group', '', [0, 100, 402, 774]], ['header', 'Pay', [0, 100, 402, 54], 6]];
+  const dialog = (at: number, header: boolean): Shown[] => [['window', '', [0, 180, 402, 400]], ...(header ? [['header', 'Sure?', [0, 180, 402, 20], at] as Shown] : []), ['text', 'Delete it?', [30, 420, 300, 20], at, 'question']];
+  assert.equal(seen(treeOf([...page, ...sheet, ...dialog(8, false)]), 'question').state, 'whole', 'over a page and a sheet');
+  assert.equal(seen(treeOf([...page, ...dialog(6, true)]), 'question').state, 'whole', 'over a page with a card');
+  assert.equal(seen(treeOf([...page, ...dialog(6, true)]), 'total').cause, 'another page');
+  assert.equal(seen(treeOf([...page, ...dialog(6, true)]), 'tax').state, 'whole', 'next to the dialog');
+  assert.equal(seen(treeOf([...page, ...sheet]), 'total').cause, 'another page', 'behind a sheet');
+});
+
 test('content at the top of a page is only cut when the page has more above it', () => {
   const image = (clippedEdges?: Edge[]) => {
     const shown: Shown[] = [['scroll-area', '', [0, 108, 402, 766], 0, 'page'], ['image', 'Watch', [0, 108, 402, 274], 1, 'photo', clippedEdges ? { clippedEdges } : {}]];

@@ -1,13 +1,14 @@
 # Known gaps and workarounds
 
 What is not solved yet, so it can be fixed later. Remove a row when you fix it.
-Three lists are elsewhere, next to what they are about:
+Four lists are elsewhere, next to what they are about:
 
 - [What the checks can't see](../packages/README.md#limits), such as what an image shows
 - [Workarounds in the e2e tests](../apps/shop/e2e/README.md#workarounds-to-remove), each
   with the change in e2e or agent-device that makes it unnecessary
 - [How the agent-device adapter reads a phone](../packages/adapter-agent-device/README.md#how-it-translates),
   with what it has to guess
+- [What the DOM adapter can't read, and its false alarms](../packages/adapter-dom/README.md#limits)
 
 ## The UI tree and the checks
 
@@ -25,6 +26,7 @@ Three lists are elsewhere, next to what they are about:
 |---|---|---|
 | `withLayoutOracle` uses `context.unstable_raw` and the way engines are put together in one version of e2e. | An upgrade can break it, and the versions are pinned. | Ask e2e for a public way to read the raw screen. |
 | A capture makes agent-device forget the element that e2e was about to act on. | The wrapper answers `NODE_STALE` once, and e2e finds the element again. | Capture without a new snapshot session in agent-device. |
+| The browser gives no element for a `::before` or `::after`, and `coveredBy: []` comes from a few points of an element. | What lies between these points, or shows only as a pseudo-element, can be missed. | Look at more points, or at the pixels of a screenshot. |
 
 ## Tests and CI
 
@@ -34,6 +36,7 @@ Three lists are elsewhere, next to what they are about:
 | With a hardware keyboard connected to the iOS simulator, the on-screen keyboard stays below the screen, and tests that fill a form fail with "… does not stay in view in …". | Nothing in the code. Disconnect the hardware keyboard of the simulator before a run. | Check for it, or disconnect it, before the tests start. Find out why the helper gets no steady box then. |
 | `ios:install` installs the first `Shop-*` build in Xcode's DerivedData. | With several checkouts, that can be an old build of another one. Install the right `Shop.app` with `xcrun simctl install`. | Compare `WorkspacePath` in the `info.plist` of the build folder with this checkout. |
 | `ios:release` lets Expo choose the simulator. | Pass `--device <udid>` to choose it. | Take it from `E2E_DEVICE` or `devices.json`. |
+| The tests of `adapter-dom` need Playwright's Chromium. | Without it they fail and are not skipped, so `bun run test` fails on a new machine until you [install it](../packages/adapter-dom/README.md#tests). | Say so in the error, or install it with the packages. |
 | Some lines of the checks have no test that notices when they break. In a trial with 828 small breaks in the core, the tests missed 180. Some of those change nothing that matters. | Nothing. | Go through them, and add a small UI tree for each real gap. |
 
 ## Packages

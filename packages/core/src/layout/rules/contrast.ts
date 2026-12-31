@@ -1,7 +1,7 @@
 import type { UiRole } from '../../ui-tree/index.ts';
 
 import { colorsIn, contrast, hex, withoutEdges } from '../colors.ts';
-import { isControl, isDisabled, isText, nameOf, type Element, type Screen } from '../screen.ts';
+import { isControl, isDisabled, isText, nameOf, tabBarOf, type Element, type Screen } from '../screen.ts';
 import type { Design } from '../design.ts';
 import type { TextStyle } from '../text.ts';
 import { DEFAULTS, type Finding, type Rule } from './rule.ts';
@@ -75,7 +75,8 @@ function leastFor(screen: Screen, element: Element, stylesFor: (element: Element
   if (FIELDS.has(element.role)) return element.focused ? undefined : TEXT;
   // iOS does not list the text inside a button. It may be an icon just as well, so it gets the limit for those.
   // Buttons without a testID are the system's, and so are the tabs.
-  const inTabBar = screen.tabBar && element.box.y >= screen.tabBar.y;
+  const tabBar = tabBarOf(screen, element);
+  const inTabBar = tabBar && element.box.y >= tabBar.y;
   const alone = !screen.elements.some(({ parent }) => parent === element);
   return element.role === 'button' && element.id && alone && !inTabBar ? LARGE : undefined;
 }

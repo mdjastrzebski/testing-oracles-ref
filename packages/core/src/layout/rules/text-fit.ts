@@ -1,6 +1,6 @@
 import { bottom } from '../../ui-tree/index.ts';
 
-import { isText, nameOf, type Element, type Screen } from '../screen.ts';
+import { isText, nameOf, tabBarOf, type Element, type Screen } from '../screen.ts';
 import { IOS_FACTORS, scaled } from '../text-size.ts';
 import type { Design } from '../design.ts';
 import { linesOf, widthOf, type TextStyle } from '../text.ts';
@@ -91,7 +91,8 @@ function isChecked(element: Element, screen: Screen, design: Design): boolean {
   if (!style || !/[\p{L}\p{N}]/u.test(label) || widthOf(label, style) === undefined) return false;
   // The system draws the texts in its bars, in styles of its own.
   for (let parent = element.parent; parent; parent = parent.parent) if (parent.role === 'header') return false;
-  return !(screen.tabBar && box.y >= screen.tabBar.y && bottom(box) <= bottom(screen.tabBar));
+  const tabBar = tabBarOf(screen, element);
+  return !(tabBar && box.y >= tabBar.y && bottom(box) <= bottom(tabBar));
 }
 
 /**

@@ -1,6 +1,6 @@
 import { bottom, isEmpty, overlap, right, type Rect } from '../../ui-tree/index.ts';
 
-import { barOf, drawnOn, drawnOnCorner, headerOf, isAncestor, isControl, isText, nameOf, ROUNDING, WHOLE, type Element, type Screen } from '../screen.ts';
+import { barOf, drawnOn, drawnOnCorner, headerOf, isAncestor, isControl, isText, nameOf, ROUNDING, tabBarOf, WHOLE, type Element, type Screen } from '../screen.ts';
 import { DEFAULTS, points, tenth, TOLERANCE, type Finding, type FindingData, type Rule } from './rule.ts';
 
 /** Rules that hold on any screen of any app. They must not name elements of this one. */
@@ -148,7 +148,7 @@ const reachable: Rule = {
         // How far the content can scroll back down. A box that is cut doesn't say how much there is above.
         const start = Math.max(scroller.box.y, header ? bottom(header) : -Infinity);
         const back = seen.trusted.top ? Math.max(0, start - box.y) : Infinity;
-        const end = Math.min(bottom(scroller.box), bar?.box.y ?? Infinity, screen.tabBar?.y ?? Infinity);
+        const end = Math.min(bottom(scroller.box), bar?.box.y ?? Infinity, tabBarOf(screen, scroller)?.y ?? Infinity);
         const canScrollFrom = (float: Element, { box: covered }: Element) => {
           const down = bottom(float.box) - (covered.y + covered.height / 2);
           return down <= back && bottom(covered) + down <= end;
@@ -202,6 +202,7 @@ function bottomBar(screen: Screen, scroller: Element): Element | undefined {
 
 /** Buttons that float over a scroll view, such as a round "+". They are next to it in the tree; those of a sheet over the page are not. */
 function floatingOver(screen: Screen, scroller: Element, bar: Element | undefined): Element[] {
+  const tabBar = tabBarOf(screen, scroller);
   const outside = screen.elements.slice(screen.elements.indexOf(scroller) + 1).filter((element) => !isAncestor(scroller, element));
   return outside.filter(
     (element) =>
@@ -209,7 +210,7 @@ function floatingOver(screen: Screen, scroller: Element, bar: Element | undefine
       // What is taller is a backdrop.
       element.box.height < scroller.box.height / 2 &&
       [element.parent, element.parent?.parent].some((near) => near && isAncestor(near, scroller)) &&
-      !(bar && overlap(element.box, bar.box) > 0) && !(screen.tabBar && overlap(element.box, screen.tabBar) > 0) &&
+      !(bar && overlap(element.box, bar.box) > 0) && !(tabBar && overlap(element.box, tabBar) > 0) &&
       overlap(element.box, scroller.box) > TOLERANCE &&
       !inPanel(screen, outside, element),
   );

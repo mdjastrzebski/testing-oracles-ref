@@ -34,6 +34,8 @@ export interface UiNode {
   readonly coveredBy?: readonly string[];
   readonly state?: UiState;
   readonly scroll?: UiScrollArea;
+  readonly style?: UiStyle;
+  readonly textMetrics?: UiTextMetrics;
   readonly children?: readonly UiNode[];
 }
 
@@ -50,6 +52,28 @@ export interface UiScrollArea {
   readonly axis: 'vertical' | 'horizontal';
   /** All the content, where it is at this scroll position. Without it, the direct child that holds an element stands for it. */
   readonly content?: Rect;
+}
+
+/** Exact values, for a source that knows them. Without one, the checks read the screenshot and the design. */
+export interface UiStyle {
+  /** The colour of its text, as `#RRGGBB`. */
+  readonly color?: string;
+  /** The colour behind it, as `#RRGGBB`: its own, or that of what lies under it. Only when that is one solid colour. */
+  readonly backgroundColor?: string;
+  /** As drawn, so with the text size setting. */
+  readonly fontSize?: number;
+  /** The height of one line of its text, as drawn. */
+  readonly lineHeight?: number;
+  /** From 1 to 1000. 400 is normal, and 700 is bold. */
+  readonly fontWeight?: number;
+}
+
+/** For a text that its source measured. It is cut off when it needs more than there is, in width or in height. */
+export interface UiTextMetrics {
+  /** The full text, wrapped at the available width. */
+  readonly required: Size;
+  /** The room in the box that cuts it. The same as `required` when nothing does. */
+  readonly available: Size;
 }
 
 /**

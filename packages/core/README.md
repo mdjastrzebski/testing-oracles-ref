@@ -64,6 +64,9 @@ The types are in [`tree.ts`](src/ui-tree/tree.ts). Everything in them is
 - **`scroll.content` is all the content,** where it is at this scroll position.
   Without it, the direct child that holds an element stands for it. Set it when
   the rows themselves are the direct children.
+- **`style` and `textMetrics` are exact values,** for a source that knows them,
+  such as a browser. They count before the screenshot and the fonts of the
+  design. See [below](#exact-values).
 - **An unknown element is a `group`.** A link, a switch or a slider is a
   `control`.
 - **A second window of the app is a `window`,** such as a dialog or a popup.
@@ -90,6 +93,29 @@ element's own content and the elements around it don't cover it.
 
 It only counts for an element in view. One that is clipped or scrolled away stays
 so, whatever `coveredBy` says.
+
+### Exact values
+
+All of them are optional. Leave out what the source does not know: the checks
+then use the screenshot and the design.
+
+| Field | What it is | Who reads it |
+|---|---|---|
+| `style.color` | The colour of the text, as `#RRGGBB` | `contrast`, the colours of a spec |
+| `style.backgroundColor` | The one solid colour behind the element, as `#RRGGBB`. Leave it out over a picture, a gradient or something see-through | `contrast`, the colours of a spec |
+| `style.fontSize`, `style.fontWeight` | As drawn, with the text size setting | `contrast`, to tell what is large text |
+| `style.lineHeight` | The height of one line of its text, as drawn | `text-fit`, for a text that `may-shorten` lists |
+| `textMetrics.required` | The size of the full text, wrapped at the width it has | `text-fit` |
+| `textMetrics.available` | The room in the box that cuts the text. The same as `required` when nothing cuts it | `text-fit` |
+
+A text is cut off when `required` is more than 1 larger than `available`, in width
+or in height. One that `may-shorten` lists has to show the lines it keeps. Without
+`style.lineHeight`, a line counts as high as the `fontSize`, so a text that shows
+one line too few can pass. Without both, such a text is not checked, and the report
+says so.
+
+Without a screenshot, the scheme of the design that a screen is in, such as `dark`,
+comes from the `backgroundColor` that shows at each point of the screen.
 
 ## Write an adapter
 

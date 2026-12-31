@@ -13,7 +13,7 @@ export function validateTree(value: unknown): asserts value is UiTree {
 }
 
 function node(value: unknown, path: string) {
-  const { role, testId, text, state, scroll, clippedEdges, coveredBy, children, ...rest } = fields(value, path, ['role', 'testId', 'text', 'rect', 'clippedEdges', 'coveredBy', 'state', 'scroll', 'children']);
+  const { role, testId, text, state, scroll, clippedEdges, coveredBy, style, textMetrics, children, ...rest } = fields(value, path, ['role', 'testId', 'text', 'rect', 'clippedEdges', 'coveredBy', 'state', 'scroll', 'style', 'textMetrics', 'children']);
   oneOf(role, ROLES, `${path}.role`);
   rect(rest.rect, `${path}.rect`);
   for (const [name, one] of [['testId', testId], ['text', text]] as const) if (one !== undefined && typeof one !== 'string') fail(`${path}.${name}`, 'must be a string');
@@ -37,12 +37,27 @@ function node(value: unknown, path: string) {
     });
     once(names, `${path}.coveredBy`);
   }
+  if (style !== undefined) {
+    const { color, backgroundColor, fontSize, lineHeight, fontWeight } = fields(style, `${path}.style`, ['color', 'backgroundColor', 'fontSize', 'lineHeight', 'fontWeight']);
+    for (const [name, one] of [['color', color], ['backgroundColor', backgroundColor]] as const) if (one !== undefined && !(typeof one === 'string' && /^#[0-9a-f]{6}$/i.test(one))) fail(`${path}.style.${name}`, `must be a colour as #RRGGBB, and is ${JSON.stringify(one)}`);
+    for (const [name, one] of [['fontSize', fontSize], ['lineHeight', lineHeight], ['fontWeight', fontWeight]] as const) if (one !== undefined && !(number(one) && one > 0)) fail(`${path}.style.${name}`, 'must be a number above 0');
+  }
+  if (textMetrics !== undefined) {
+    const { required, available } = fields(textMetrics, `${path}.textMetrics`, ['required', 'available']);
+    size(required, `${path}.textMetrics.required`);
+    size(available, `${path}.textMetrics.available`);
+  }
   if (children !== undefined) list(children, `${path}.children`).forEach((child, i) => node(child, `${path}.children[${i}]`));
 }
 
 function rect(value: unknown, path: string) {
   const { x, y, width, height } = fields(value, path, ['x', 'y', 'width', 'height']);
   if (![x, y, width, height].every(number)) fail(path, 'needs x, y, width and height, all finite numbers');
+}
+
+function size(value: unknown, path: string) {
+  const { width, height } = fields(value, path, ['width', 'height']);
+  if (![width, height].every(number)) fail(path, 'needs width and height, both finite numbers');
 }
 
 /** The fields of an object, when it has none but these. A field with a typo would otherwise be a fact that no check sees. */

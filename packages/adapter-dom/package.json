@@ -1,0 +1,29 @@
+{
+  "name": "@layout-oracle/adapter-dom",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./capture": "./src/capture/capture.ts"
+  },
+  "scripts": {
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'tests/*.test.ts'",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@layout-oracle/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "playwright": ">=1.63.0"
+  },
+  "peerDependenciesMeta": {
+    "playwright": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "playwright": "1.63.0",
+    "typescript": "^7.0.2"
+  }
+}

@@ -65,14 +65,33 @@
         "e2e",
       ],
     },
-    "packages/cli": {
-      "name": "@layout-oracle/cli",
+    "packages/adapter-dom": {
+      "name": "@layout-oracle/adapter-dom",
       "dependencies": {
-        "@layout-oracle/adapter-agent-device": "workspace:*",
         "@layout-oracle/core": "workspace:*",
       },
       "devDependencies": {
         "@types/node": "^26.6.12",
+        "playwright": "1.63.0",
+        "typescript": "^7.0.2",
+      },
+      "peerDependencies": {
+        "playwright": ">=1.63.0",
+      },
+      "optionalPeers": [
+        "playwright",
+      ],
+    },
+    "packages/cli": {
+      "name": "@layout-oracle/cli",
+      "dependencies": {
+        "@layout-oracle/adapter-agent-device": "workspace:*",
+        "@layout-oracle/adapter-dom": "workspace:*",
+        "@layout-oracle/core": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/node": "^26.6.12",
+        "playwright": "1.63.0",
         "typescript": "^7.0.2",
       },
     },
@@ -378,6 +397,8 @@
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
     "@layout-oracle/adapter-agent-device": ["@layout-oracle/adapter-agent-device@workspace:packages/adapter-agent-device"],
+
+    "@layout-oracle/adapter-dom": ["@layout-oracle/adapter-dom@workspace:packages/adapter-dom"],
 
     "@layout-oracle/cli": ["@layout-oracle/cli@workspace:packages/cli"],
 
@@ -1434,6 +1455,10 @@
     "picocolors": ["picocolors@1.1.1", "", {}, "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA=="],
 
     "picomatch": ["picomatch@4.0.7", "", {}, "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA=="],
+
+    "playwright": ["playwright@1.63.0", "", { "dependencies": { "playwright-core": "1.63.0" }, "bin": { "playwright": "cli.js" } }, "sha512-+7ziBLidS4NaNCdt57SUDT+wYmmd5fmiQejUic/kb+YsYSCPyOOE9sebzMjNmQrsnNpDJqd4WHvV/8lfKfUDUg=="],
+
+    "playwright-core": ["playwright-core@1.63.0", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-rYCsBF/M5HjUch52bbtVONEFjv6Xu8sm8h72dNlR5bzIE1fvC/bxgspzkjSfU+MweEMmPM8KJebG6nnyxo5mCg=="],
 
     "plist": ["plist@3.1.1", "", { "dependencies": { "@xmldom/xmldom": "^0.9.10", "base64-js": "^1.5.1", "xmlbuilder": "^15.1.1" } }, "sha512-ZIfcLJC+7E7FBFnDxm9MPmt7D+DidyQ26lewieO75AdhA2ayMtsJSES0iWzqJQbcVRSrTufQoy0DR94xHue0oA=="],
 

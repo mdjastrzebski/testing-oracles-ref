@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { validateTree, type UiNode, type UiState, type UiTree } from '../src/index.ts';
+import { validateTree, type UiNode, type UiState, type UiStyle, type UiTextMetrics, type UiTree } from '../src/index.ts';
 
 const rect = { x: 0, y: 0, width: 402, height: 874 };
 /** A tree whose second element has these fields. */
@@ -10,7 +10,8 @@ const treeWith = (fields: object) => ({ platform: 'web', root: { role: 'group', 
 test('a tree with every field is valid', () => {
   const all = {
     testId: 'a', text: 'A', clippedEdges: ['left', 'top'], coveredBy: ['cart-summary', 'button "Pay"'],
-    state: { disabled: true, selected: false, checked: true, focused: false }, scroll: { axis: 'vertical', content: { ...rect, y: -100 } }, children: [],
+    state: { disabled: true, selected: false, checked: true, focused: false }, scroll: { axis: 'vertical', content: { ...rect, y: -100 } },
+    style: { color: '#1e5CFA', backgroundColor: '#FFFFFF', fontSize: 15.5, lineHeight: 20, fontWeight: 600 }, textMetrics: { required: { width: 90, height: 20 }, available: { width: 60, height: 20 } }, children: [],
   };
   validateTree({ ...treeWith(all), keyboard: rect, textScale: 1.5 });
   validateTree({ ...treeWith({}), drawOrder: 'approximate' });
@@ -39,6 +40,16 @@ for (const [what, fields, message] of [
   ['a name in coveredBy that is no text', { coveredBy: [1] }, /^root\.children\[1\]\.coveredBy\[0\] must be the name/],
   ['a name twice in coveredBy', { coveredBy: ['a', 'b', 'a'] }, /^root\.children\[1\]\.coveredBy\[2\] lists "a" again$/],
   ['a state that is no boolean', { state: { focused: 'yes' } }, /^root\.children\[1\]\.state\.focused must be true or false$/],
+  ['a colour by its name', { style: { color: 'red' } }, /^root\.children\[1\]\.style\.color must be a colour as #RRGGBB, and is "red"$/],
+  ['a short colour', { style: { backgroundColor: '#FFF' } }, /^root\.children\[1\]\.style\.backgroundColor must be a colour as #RRGGBB/],
+  ['a colour with an alpha', { style: { backgroundColor: '#FFFFFF80' } }, /^root\.children\[1\]\.style\.backgroundColor must be a colour as #RRGGBB/],
+  ['a colour that is no text', { style: { color: 0xffffff } }, /^root\.children\[1\]\.style\.color must be/],
+  ['a font size with a unit', { style: { fontSize: '16px' } }, /^root\.children\[1\]\.style\.fontSize must be a number above 0$/],
+  ['a line without a height', { style: { lineHeight: 0 } }, /^root\.children\[1\]\.style\.lineHeight must be a number above 0$/],
+  ['a font weight by its name', { style: { fontWeight: 'bold' } }, /^root\.children\[1\]\.style\.fontWeight must be a number above 0$/],
+  ['a style it does not know', { style: { letterSpacing: 1 } }, /^root\.children\[1\]\.style does not know "letterSpacing"$/],
+  ['a text that was measured in part', { textMetrics: { required: { width: 1, height: 1 } } }, /^root\.children\[1\]\.textMetrics\.available must be an object$/],
+  ['a measured size that is not finite', { textMetrics: { required: { width: 1, height: Infinity }, available: { width: 1, height: 1 } } }, /^root\.children\[1\]\.textMetrics\.required needs .* finite numbers$/],
   ['a text that is no string', { text: 7 }, /^root\.children\[1\]\.text must be a string$/],
   ['a field it does not know', { cutEdges: [] }, /^root\.children\[1\] does not know "cutEdges"$/],
   ['a child of a child that is wrong', { children: [{ role: 'text', rect: {} }] }, /^root\.children\[1\]\.children\[0\]\.rect needs/],
@@ -56,7 +67,7 @@ for (const [what, change, message] of [
 }
 
 /** Never runs: the type check fails when one of these writes is allowed, as its `@ts-expect-error` is then unused. */
-export function writes(tree: UiTree, node: UiNode, state: UiState) {
+export function writes(tree: UiTree, node: UiNode, state: UiState, style: UiStyle, metrics: UiTextMetrics) {
   // @ts-expect-error
   tree.root = node;
   // @ts-expect-error
@@ -103,6 +114,22 @@ export function writes(tree: UiTree, node: UiNode, state: UiState) {
   node.scroll!.axis = 'vertical';
   // @ts-expect-error
   node.scroll!.content = node.rect;
+  // @ts-expect-error
+  node.style = style;
+  // @ts-expect-error
+  style.color = '#FFFFFF';
+  // @ts-expect-error
+  style.backgroundColor = '#FFFFFF';
+  // @ts-expect-error
+  style.fontSize = 16;
+  // @ts-expect-error
+  style.fontWeight = 700;
+  // @ts-expect-error
+  node.textMetrics = metrics;
+  // @ts-expect-error
+  metrics.required = metrics.available;
+  // @ts-expect-error
+  metrics.available.width = 0;
   // @ts-expect-error
   node.children = [];
   // @ts-expect-error

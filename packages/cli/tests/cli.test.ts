@@ -41,7 +41,7 @@ for (const command of ['check', 'translate', 'report', 'score']) {
     withRun(CLEAN, (dir) => {
       const { code, out } = cli([command, dir]);
       assert.notEqual(code, 0);
-      assert.match(out, /there is no adapter for the source "smoke-signals", only for agent-device/);
+      assert.match(out, /there is no adapter for the source "smoke-signals", only for agent-device, dom/);
     }, { source: 'smoke-signals' });
   });
 }

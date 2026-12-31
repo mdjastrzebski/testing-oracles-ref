@@ -63,7 +63,7 @@ const files = (dir: string): Source[] =>
 const sources = NAMES.flatMap((name) => files(`${name}/src`));
 
 test('every package keeps to the import rules, its tests too', () => {
-  assert.deepEqual([...NAMES].sort(), ['adapter-agent-device', 'cli', 'core']);
+  assert.deepEqual([...NAMES].sort(), ['adapter-agent-device', 'adapter-dom', 'cli', 'core']);
   const all = [...sources, ...NAMES.flatMap((name) => files(`${name}/tests`))].filter(({ path }) => path !== relative(PACKAGES, import.meta.filename));
   assert.ok(all.length > 40 && all.some(({ code }) => importsOf(code).length > 3));
   assert.deepEqual(all.flatMap(broken), []);
@@ -82,6 +82,11 @@ for (const [path, line] of [
   ['adapter-agent-device/src/translate.ts', "import { cli } from '@layout-oracle/cli';"],
   ['adapter-agent-device/src/translate.ts', "import { domAdapter } from '@layout-oracle/adapter-dom';"],
   ['adapter-agent-device/src/translate.ts', "import { toScreen } from '../../core/src/layout/screen.ts';"],
+  ['core/src/run/translate.ts', "import { domAdapter } from '@layout-oracle/adapter-dom';"],
+  ['core/src/layout/check.ts', "import type { RawPage } from '../../../adapter-dom/src/index.ts';"],
+  ['adapter-dom/src/translate.ts', "import { toTree } from '@layout-oracle/adapter-agent-device';"],
+  ['adapter-dom/src/translate.ts', "import { cli } from '@layout-oracle/cli';"],
+  ['adapter-dom/src/capture/capture.ts', "import { test } from '@playwright/test';"],
   ['cli/src/cli.ts', "import { toScreen } from '../../core/src/layout/screen.ts';"],
   ['core/src/layout/check.ts', "import tokens from '@oracles/shop';"],
   ['core/src/layout/check.ts', "import type { E2EConfig } from 'e2e';"],
@@ -102,15 +107,17 @@ test('the e2e tests import only the capture', () => {
   assert.deepEqual([...new Set(code.filter((module) => module.includes('layout-oracle') || module.includes('packages/')))], ['@layout-oracle/adapter-agent-device/capture']);
 });
 
-test('the core and the adapters name no file of the shop, and the core no raw node', () => {
+test('the core and the adapters name no file of the shop or of the test page, and the core no raw node', () => {
   const shop = [
     ...readdirSync(SHOP, { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name !== 'package.json').map(({ name }) => name),
     ...['specs', 'fonts', 'scripts'].flatMap((dir) => readdirSync(join(SHOP, dir)).map((file) => file.replace(/\..*$/, ''))).filter((name) => name.includes('-') || name === 'roboto'),
     ...readdirSync(join(SHOP, 'specs')),
   ];
+  const page = readdirSync(join(PACKAGES, 'adapter-dom/tests/page')).flatMap((file) => [file, file.replace(/\..*$/, '')]).filter((name) => !['design', 'tokens'].includes(name));
+  assert.ok(page.includes('basket.html') && page.includes('basket'));
   assert.ok(shop.includes('design.yaml') && shop.includes('cart.layout.yaml') && shop.includes('product-in-stock') && shop.includes('san-francisco'));
   const named = (list: Source[], words: string[]) => list.flatMap(({ path, code }) => words.filter((word) => code.includes(word)).map((word) => `${path}: ${word}`));
-  assert.deepEqual(named(sources.filter(({ path }) => !path.startsWith('cli/')), shop), []);
+  assert.deepEqual(named(sources.filter(({ path }) => !path.startsWith('cli/')), [...shop, ...page]), []);
   assert.deepEqual(named(sources.filter(({ path }) => path.startsWith('core/')), ['RawNode', 'RawSnapshot']), []);
 });
 
@@ -118,4 +125,10 @@ test('the checks read the platform only for fonts and the text size', () => {
   const reads = sources.filter(({ path, code }) => path.startsWith('core/src/layout/') && /\bplatform\b/.test(code.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''))).map(({ path }) => path.slice('core/src/layout/'.length));
   // `screen.ts` hands it on, and `design.ts` loads the fonts for each. In `planted.ts` and `detection.ts` it is the target of the run.
   assert.deepEqual(reads.sort(), ['design.ts', 'detection.ts', 'planted.ts', 'rules/contrast.ts', 'rules/text-fit.ts', 'screen.ts', 'text-size.ts']);
+});
+
+test('the core has no branch for the web', () => {
+  const says = sources.filter(({ path, code }) => path.startsWith('core/src/') && /\bweb\b/.test(code.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''))).map(({ path, code }) => [path.slice('core/src/'.length), code.match(/.*\bweb\b.*/g)!.filter((line) => !/^\s*(\/\/|\*)/.test(line)).length]);
+  // The list of platforms, and the styles for each: none for the web.
+  assert.deepEqual(says, [['layout/design.ts', 1], ['ui-tree/tree.ts', 1]]);
 });

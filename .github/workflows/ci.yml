@@ -34,8 +34,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
-      # The tests of every package in oracles/layout.
-      - run: bun run --cwd oracles/layout test
+      # The tests of every package in packages/.
+      - run: bun run test
       # The layout oracle reads the design tokens from a committed copy. It fails when the copy is behind the app.
       - run: bun run --cwd apps/shop export-tokens --check
 
@@ -180,7 +180,7 @@ jobs:
         id: report
         run: |
           code=0
-          bun run --silent --cwd oracles/layout detection \
+          bun run --silent --cwd e2e/layout detection \
             "$RUNNER_TEMP/screens/screens-planted-bugs" "$RUNNER_TEMP/screens/screens-no-bugs" \
             > "$RUNNER_TEMP/report.md" || code=$?
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"

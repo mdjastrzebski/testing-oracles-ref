@@ -8,7 +8,7 @@
 //                                                with the tests of the others
 //   --record <dir>                               save a video of each run
 //   --layout <dir>                               save the layout of each run's
-//                                                screens, for oracles/layout
+//                                                screens, for the layout oracle
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

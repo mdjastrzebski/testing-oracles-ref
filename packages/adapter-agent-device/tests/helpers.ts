@@ -6,7 +6,7 @@ import { checkRun, checkTree, loadDesign, loadSpecs, type RunReport, type Spec, 
 import { agentDeviceAdapter, toTree, type RawSnapshot } from '../src/index.ts';
 
 /** The folder with the shop's own files, which these tests read. The packages do not know it. */
-export const SHOP = new URL('../../', import.meta.url).pathname;
+export const SHOP = new URL('../../../e2e/layout/', import.meta.url).pathname;
 export const design = await loadDesign(`${SHOP}design.yaml`);
 const shopSpecs = loadSpecs(`${SHOP}specs`, design);
 

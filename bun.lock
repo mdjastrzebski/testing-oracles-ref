@@ -53,7 +53,7 @@
         "typescript": "^7.0.2",
       },
     },
-    "oracles/layout/adapter-agent-device": {
+    "packages/adapter-agent-device": {
       "name": "@layout-oracle/adapter-agent-device",
       "dependencies": {
         "@layout-oracle/core": "workspace:*",
@@ -71,7 +71,7 @@
         "e2e",
       ],
     },
-    "oracles/layout/cli": {
+    "packages/cli": {
       "name": "@layout-oracle/cli",
       "dependencies": {
         "@layout-oracle/adapter-agent-device": "workspace:*",
@@ -82,7 +82,7 @@
         "typescript": "^7.0.2",
       },
     },
-    "oracles/layout/core": {
+    "packages/core": {
       "name": "@layout-oracle/core",
       "dependencies": {
         "pngjs": "^7.0.0",
@@ -383,11 +383,11 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
-    "@layout-oracle/adapter-agent-device": ["@layout-oracle/adapter-agent-device@workspace:oracles/layout/adapter-agent-device"],
+    "@layout-oracle/adapter-agent-device": ["@layout-oracle/adapter-agent-device@workspace:packages/adapter-agent-device"],
 
-    "@layout-oracle/cli": ["@layout-oracle/cli@workspace:oracles/layout/cli"],
+    "@layout-oracle/cli": ["@layout-oracle/cli@workspace:packages/cli"],
 
-    "@layout-oracle/core": ["@layout-oracle/core@workspace:oracles/layout/core"],
+    "@layout-oracle/core": ["@layout-oracle/core@workspace:packages/core"],
 
     "@modelcontextprotocol/core": ["@modelcontextprotocol/core@2.6.0", "", { "dependencies": { "zod": "^4.2.0" } }, "sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA=="],
 

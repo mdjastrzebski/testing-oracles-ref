@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { bug } from '@/bugs';
 import { AppText, Button, Card, Chip, EmptyState, Loading, Stepper } from '@/components/ui';
 import { fetchProduct } from '@/data/api';
+import { imageOf } from '@/data/product-images';
 import { isSoldOut, LOW_STOCK, stockFor, type Product } from '@/data/products';
 import { useColors, useFormatDate, useMoney, useT } from '@/state/prefs';
 import { FREE_SHIPPING_THRESHOLD_USD } from '@/state/pricing';
@@ -72,7 +73,7 @@ export default function ProductScreen() {
         contentContainerStyle={[styles.content, soldOut && bug('bar-covers-review') && { paddingBottom: 0 }]}>
         <Image
           testID="product-image"
-          source={product.image}
+          source={imageOf(product)}
           style={[styles.image, bug('image-stretched') && { aspectRatio: 1.5 }]}
           contentFit={bug('image-stretched') ? 'fill' : 'cover'}
           accessibilityLabel={product.name}

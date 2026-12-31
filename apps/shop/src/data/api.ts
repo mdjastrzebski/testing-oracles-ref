@@ -28,9 +28,7 @@ export function fetchProduct(id: string): Promise<Product | undefined> {
   return delay(PRODUCTS.find((p) => p.id === id));
 }
 
-export function getProduct(id: string): Product | undefined {
-  return PRODUCTS.find((p) => p.id === id);
-}
+export { getProduct } from './products';
 
 // ---------------------------------------------------------------------------
 // Accounts

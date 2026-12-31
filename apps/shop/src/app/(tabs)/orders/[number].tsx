@@ -6,6 +6,7 @@ import { bug } from '@/bugs';
 import { OrderStatusPill } from '@/components/order-status';
 import { AppText, Card, EmptyState, SectionTitle } from '@/components/ui';
 import { getProduct } from '@/data/api';
+import { imageOf } from '@/data/product-images';
 import { useColors, useFormatDate, useMoney, useT } from '@/state/prefs';
 import { useCurrentUser, useMyOrders } from '@/state/store';
 import { SignedOut } from '@/components/signed-out';
@@ -57,7 +58,7 @@ export default function OrderDetailsScreen() {
                 styles.line,
                 index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
               ]}>
-              {product ? <Image source={product.image} style={styles.thumb} /> : null}
+              {product ? <Image source={imageOf(product)} style={styles.thumb} /> : null}
               <View style={styles.flex}>
                 <AppText numberOfLines={2}>{line.name}</AppText>
                 <AppText variant="caption" muted>
